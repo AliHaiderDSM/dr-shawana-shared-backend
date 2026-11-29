@@ -13,6 +13,7 @@ import { auditService } from '../audit/audit.service';
 import { educationalResourcesService } from '../educational-resources/educational-resources.service';
 import { patientRequestsService } from './patient-requests.service';
 import { targetVisit } from './patient-intake.service';
+import { planHowToUse } from '../treatment-plans/treatment-plans.service';
 
 interface AppointmentRow {
   id: string;
@@ -296,12 +297,20 @@ export const patientAppService = {
       id: string;
       date: string;
       plan: string | null;
-      items: { kind: string; name: string; dose: string | null; groupName: string }[];
+      items: {
+        catalogItemId: string;
+        kind: string;
+        category: string;
+        name: string;
+        dose: string | null;
+        groupName: string;
+      }[];
       doctor: string | null;
       branch: string | null;
       createdAt: Date;
       updatedAt: Date;
     }[];
+    const howToUse = await planHowToUse(rows.flatMap((r) => r.items));
     return rows.map((r) => ({
       id: r.id,
       date: r.date,
@@ -312,7 +321,13 @@ export const patientAppService = {
       updatedAt: r.updatedAt.toISOString(),
       medicines: r.items
         .filter((i) => i.kind === 'medicine')
-        .map((i) => ({ name: i.name, dose: i.dose, groupName: i.groupName })),
+        .map((i) => ({
+          name: i.name,
+          dose: i.dose,
+          groupName: i.groupName,
+          category: i.category,
+          instructions: howToUse.get(i.catalogItemId) ?? null,
+        })),
       bloodWork: r.items
         .filter((i) => i.kind === 'blood_work')
         .map((i) => ({ name: i.name, groupName: i.groupName })),

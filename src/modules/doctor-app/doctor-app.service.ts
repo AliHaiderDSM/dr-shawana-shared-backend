@@ -1,4 +1,5 @@
 import { AppDataSource } from '../../database/data-source';
+import { planHowToUse } from '../treatment-plans/treatment-plans.service';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { sendExpoPush } from '../../lib/push';
@@ -528,6 +529,7 @@ export const doctorAppService = {
           [patientId, doctor.id],
         ) as Promise<Record<string, unknown>[]>,
       ]);
+    const planHowTo = await planHowToUse(plans.flatMap((t) => t.items as TreatmentPlanItem[]));
     const branchIds = [...new Set(records.map((r) => r.branchId))];
     const branchNames = new Map(
       (
@@ -554,6 +556,10 @@ export const doctorAppService = {
       })),
       plans: plans.map((t) => ({
         ...t,
+        items: (t.items as TreatmentPlanItem[]).map((i) => ({
+          ...i,
+          instructions: planHowTo.get(i.catalogItemId) ?? null,
+        })),
         createdAt: iso(t.createdAt as Date | null),
         editable: t.editable === true,
       })),

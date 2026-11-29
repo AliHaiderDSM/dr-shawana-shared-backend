@@ -11,6 +11,19 @@ interface PlanRow {
   updatedAt: Date;
 }
 
+export async function planHowToUse(items: { catalogItemId?: string; category?: string }[]) {
+  const ids = [
+    ...new Set(items.flatMap((i) => (i.category === 'bhrt' && i.catalogItemId ? [i.catalogItemId] : []))),
+  ];
+  if (ids.length === 0) return new Map<string, string>();
+  const rows = (await AppDataSource.query(
+    `SELECT id, default_instructions AS instructions FROM prescription_items_catalog
+      WHERE id = ANY($1::uuid[]) AND NULLIF(TRIM(default_instructions), '') IS NOT NULL`,
+    [ids],
+  )) as { id: string; instructions: string }[];
+  return new Map(rows.map((r) => [r.id, r.instructions.trim()]));
+}
+
 export const treatmentPlansService = {
   async list(branchId: string, patientId: string) {
     const rows = (await AppDataSource.query(
