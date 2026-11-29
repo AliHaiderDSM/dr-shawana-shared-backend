@@ -323,6 +323,11 @@ describe('consultations and clinical records', () => {
       expect(list.body.data.map((c: { id: string }) => c.id).sort()).toEqual(
         [consultationId, followupConsultationId].sort(),
       );
+      const byPhone = await api('get', '/branch/consultations?search=03001234567', doctorUser);
+      expect(byPhone.body.meta.total).toBe(list.body.meta.total);
+      expect((await api('get', '/branch/consultations?search=03119999999', doctorUser)).body.meta.total).toBe(
+        0,
+      );
       expect((await api('get', `/branch/consultations/${consultationId}`, islamabadAdmin)).status).toBe(404);
       expect((await api('get', '/branch/consultations', pharmacy)).status).toBe(403);
       expect((await api('delete', `/branch/consultations/${consultationId}`, frontDesk)).status).toBe(403);

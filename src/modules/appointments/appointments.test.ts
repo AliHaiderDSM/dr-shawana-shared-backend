@@ -265,6 +265,10 @@ describe('appointments and payments', () => {
     expect(typeof online.body.data[0].createdByName).toBe('string');
     const search = await api('get', '/branch/appointments?search=ayesha', admin);
     expect(search.body.meta.total).toBeGreaterThan(0);
+    for (const phone of ['923001234567', '%2B92%20300%201234567', '3001234']) {
+      const byPhone = await api('get', `/branch/appointments?search=${phone}`, admin);
+      expect(byPhone.body.meta.total).toBe(search.body.meta.total);
+    }
     const byNo = await api(
       'get',
       `/branch/appointments?search=APP%23${online.body.data[0].appointmentNo}`,

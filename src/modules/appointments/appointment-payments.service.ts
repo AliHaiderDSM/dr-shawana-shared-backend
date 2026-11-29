@@ -17,6 +17,7 @@ import { type Viewer } from '../doctors/doctors.service';
 import { getAppointmentRecord } from './appointment-access';
 import { AppointmentPayment } from './appointment-payment.entity';
 import { type PaymentInput, type PaymentReportQuery, type UpdatePaymentInput } from './appointments.schemas';
+import { phoneLike } from '../patients/phone';
 
 const payments = branchScopedRepository(AppointmentPayment, 'pay');
 
@@ -185,9 +186,10 @@ function applyReportFilters(
   if (query.city) qb.andWhere('a.patientCity ILIKE :city', { city: escapeLike(query.city) });
   if (query.search) {
     qb.andWhere(
-      `(p.name ILIKE :term OR p.phone ILIKE :term OR CONCAT('APP#', a.appointment_no, CASE WHEN a.repeat_no IS NULL THEN '' ELSE CONCAT('.', a.repeat_no) END) ILIKE :term)`,
+      `(p.name ILIKE :term OR p.phone ILIKE :term OR p.phone_normalized LIKE :phone OR CONCAT('APP#', a.appointment_no, CASE WHEN a.repeat_no IS NULL THEN '' ELSE CONCAT('.', a.repeat_no) END) ILIKE :term)`,
       {
         term: `%${escapeLike(query.search)}%`,
+        phone: phoneLike(query.search),
       },
     );
   }

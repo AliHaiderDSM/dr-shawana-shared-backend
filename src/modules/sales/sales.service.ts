@@ -52,6 +52,7 @@ import {
   type UpdateSaleInput,
   type UpdateSalePaymentInput,
 } from './sales.schemas';
+import { phoneLike } from '../patients/phone';
 
 const sales = branchScopedRepository(Sale, 'sale');
 const saleItems = branchScopedRepository(SaleItem, 'si');
@@ -656,9 +657,13 @@ function applyFilters(qb: SelectQueryBuilder<Sale>, query: SaleListQuery) {
     );
   }
   if (query.search) {
-    qb.andWhere('(sale.invoiceNo ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term)', {
-      term: `%${escapeLike(query.search)}%`,
-    });
+    qb.andWhere(
+      '(sale.invoiceNo ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone)',
+      {
+        term: `%${escapeLike(query.search)}%`,
+        phone: phoneLike(query.search),
+      },
+    );
   }
   return qb;
 }

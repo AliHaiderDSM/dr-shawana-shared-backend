@@ -14,6 +14,13 @@ export function normalizePhone(raw: string): NormalizedPhone | null {
   return { normalized: `+${digits}`, last9: digits.slice(-9) };
 }
 
+const NO_PHONE_MATCH = '-';
+
+export function phoneLike(search: string): string {
+  const core = digitsOf(search).replace(/^(00)?(92|0)?/, '');
+  return core.length >= 4 ? `%${core}%` : NO_PHONE_MATCH;
+}
+
 export function last9Of(raw: string): string | null {
   const digits = digitsOf(raw);
   return digits.length >= 9 ? digits.slice(-9) : null;

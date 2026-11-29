@@ -4,13 +4,14 @@ import { AppDataSource } from '../../database/data-source';
 import { repo, withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
-import { paginate } from '../../lib/pagination';
+import { escapeLike, paginate } from '../../lib/pagination';
 import { getAppointmentRecord } from '../appointments/appointment-access';
 import { auditService } from '../audit/audit.service';
 import { companyService } from '../company/company.service';
 import { type Viewer } from '../doctors/doctors.service';
 import { patientsService } from '../patients/patients.service';
 import { type Patient } from '../patients/patient.entity';
+import { phoneLike } from '../patients/phone';
 import { ConsultationSection, SECTION_KEYS, type SectionKey } from './consultation-section.entity';
 import { Consultation, type ConsultationStatus } from './consultation.entity';
 import { type ConsultationListQuery } from './consultations.schemas';
@@ -164,10 +165,18 @@ export const consultationsService = {
     if (query.status) qb.andWhere('c.status = :status', { status: query.status });
     if (query.from) qb.andWhere('appointment.date >= :from', { from: query.from });
     if (query.to) qb.andWhere('appointment.date <= :to', { to: query.to });
-    const { items, meta } = await paginate(qb, query, {
-      searchColumns: ['patient.name', 'patient.phone'],
-      sortMap: { date: 'appointment.date', createdAt: 'c.createdAt' },
-    });
+    if (query.search)
+      qb.andWhere(
+        '(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone)',
+        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
+      );
+    const { items, meta } = await paginate(
+      qb,
+      { ...query, search: undefined },
+      {
+        sortMap: { date: 'appointment.date', createdAt: 'c.createdAt' },
+      },
+    );
     return { items: items.map(toSummary), meta };
   },
 

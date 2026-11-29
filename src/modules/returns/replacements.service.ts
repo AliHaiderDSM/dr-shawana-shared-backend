@@ -25,6 +25,7 @@ import { SaleReplacementFile } from './sale-replacement-file.entity';
 import { SaleReplacementItem } from './sale-replacement-item.entity';
 import { SaleReplacement } from './sale-replacement.entity';
 import { SaleReturn, type ReturnReason } from './sale-return.entity';
+import { phoneLike } from '../patients/phone';
 
 export const REPLACEMENT_REFERENCE = 'sale_replacement';
 
@@ -401,8 +402,8 @@ export const replacementsService = {
     if (query.to) qb.andWhere('rp.date <= :to', { to: query.to });
     if (query.search) {
       qb.andWhere(
-        '(rp.replacementNo ILIKE :term OR ret.returnNo ILIKE :term OR sale.invoiceNo ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term)',
-        { term: `%${escapeLike(query.search)}%` },
+        '(rp.replacementNo ILIKE :term OR ret.returnNo ILIKE :term OR sale.invoiceNo ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone)',
+        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
       );
     }
     const { items, meta } = await paginate(

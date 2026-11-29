@@ -20,6 +20,7 @@ import {
   type StockReportQuery,
   type BranchStockQuery,
 } from './reports.schemas';
+import { phoneLike } from '../patients/phone';
 
 export interface ReportScope {
   branchId: string | null;
@@ -162,7 +163,13 @@ export const reportsService = {
       .add("(s.sale_type = 'office' OR s.delivery_status IN ('dispatched', 'delivered'))")
       .period('s.date', q)
       .when(q.patientId, 's.patient_id = ?', q.patientId)
-      .when(q.customer, '(p.name ILIKE ? OR p.phone ILIKE ?)', `%${q.customer}%`, `%${q.customer}%`)
+      .when(
+        q.customer,
+        '(p.name ILIKE ? OR p.phone ILIKE ? OR p.phone_normalized LIKE ?)',
+        `%${q.customer}%`,
+        `%${q.customer}%`,
+        phoneLike(q.customer ?? ''),
+      )
       .when(
         q.productId,
         `EXISTS (SELECT 1 FROM sale_items x WHERE x.sale_id = s.id AND x.deleted_at IS NULL

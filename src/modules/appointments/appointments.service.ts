@@ -44,6 +44,7 @@ import {
   type CreateAppointmentInput,
   type UpdateAppointmentInput,
 } from './appointments.schemas';
+import { phoneLike } from '../patients/phone';
 
 export interface AppointmentFiles {
   medicalRecordFiles?: Express.Multer.File[];
@@ -232,8 +233,8 @@ export const appointmentsService = {
     if (query.repeat === 'false') qb.andWhere('a.repeatNo IS NULL');
     if (query.search) {
       qb.andWhere(
-        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
-        { term: `%${escapeLike(query.search)}%` },
+        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
+        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
       );
     }
     applyListQuery(
@@ -271,7 +272,10 @@ export const appointmentsService = {
     };
   },
 
-  async listAllBranches(query: AppointmentListQuery, bookedElsewhereBy?: { userId: string; branchId: string }) {
+  async listAllBranches(
+    query: AppointmentListQuery,
+    bookedElsewhereBy?: { userId: string; branchId: string },
+  ) {
     const qb = AppDataSource.getRepository(Appointment)
       .createQueryBuilder('a')
       .leftJoinAndSelect('a.patient', 'patient')
@@ -293,8 +297,8 @@ export const appointmentsService = {
     if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
     if (query.search) {
       qb.andWhere(
-        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
-        { term: `%${escapeLike(query.search)}%` },
+        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
+        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
       );
     }
     applyListQuery(
@@ -366,8 +370,8 @@ export const appointmentsService = {
     if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
     if (query.search) {
       qb.andWhere(
-        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
-        { term: `%${escapeLike(query.search)}%` },
+        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
+        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
       );
     }
     const rows = (await qb.getRawMany()) as { status: string; count: number }[];
@@ -424,11 +428,14 @@ export const appointmentsService = {
     if (query.bhrtStatus) add('p.bhrt_status = ?', query.bhrtStatus);
     if (query.repeat === 'true') where.push('a.repeat_no IS NOT NULL');
     if (query.repeat === 'false') where.push('a.repeat_no IS NULL');
-    if (query.search)
+    if (query.search) {
+      params.push(phoneLike(query.search));
+      const phone = `$${params.length}`;
       add(
-        `(p.name ILIKE ? OR p.phone ILIKE ? OR CONCAT('APP#', a.appointment_no, CASE WHEN a.repeat_no IS NULL THEN '' ELSE CONCAT('.', a.repeat_no) END) ILIKE ?)`,
+        `(p.name ILIKE ? OR p.phone ILIKE ? OR p.phone_normalized LIKE ${phone} OR CONCAT('APP#', a.appointment_no, CASE WHEN a.repeat_no IS NULL THEN '' ELSE CONCAT('.', a.repeat_no) END) ILIKE ?)`,
         `%${escapeLike(query.search)}%`,
       );
+    }
     const [row] = (await AppDataSource.query(
       `SELECT COUNT(*) FILTER (WHERE a.repeat_no IS NULL)::int AS appointments,
               COUNT(*) FILTER (WHERE a.repeat_no IS NOT NULL)::int AS repeats,

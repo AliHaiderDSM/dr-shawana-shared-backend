@@ -30,6 +30,7 @@ import {
   type UpdateCatalogItemInput,
   type UpdatePrescriptionInput,
 } from './prescriptions.schemas';
+import { phoneLike } from '../patients/phone';
 
 const catalog = branchScopedRepository(PrescriptionCatalogItem, 'cat');
 const prescriptions = branchScopedRepository(Prescription, 'rx');
@@ -242,9 +243,10 @@ export const prescriptionsService = {
     if (query.to) qb.andWhere('rx.date <= :to', { to: query.to });
     if (query.search) {
       qb.andWhere(
-        `(CONCAT('PRE#', rx.prescriptionNo) ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term)`,
+        `(CONCAT('PRE#', rx.prescriptionNo) ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone)`,
         {
           term: `%${escapeLike(query.search)}%`,
+          phone: phoneLike(query.search),
         },
       );
     }

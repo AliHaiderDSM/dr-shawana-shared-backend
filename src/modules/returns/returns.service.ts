@@ -27,6 +27,7 @@ import {
 } from './returns.schemas';
 import { stockBranchOf, stockProducts } from '../sales/fulfilment';
 import { REPLACEMENT_REFERENCE, replacementsService } from './replacements.service';
+import { phoneLike } from '../patients/phone';
 
 const returns = branchScopedRepository(SaleReturn, 'sr');
 const returnItems = branchScopedRepository(SaleReturnItem, 'ri');
@@ -366,8 +367,8 @@ function applyFilters(qb: SelectQueryBuilder<SaleReturn>, query: ReturnListQuery
   }
   if (query.search) {
     qb.andWhere(
-      '(sr.returnNo ILIKE :term OR sale.invoiceNo ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term)',
-      { term: `%${escapeLike(query.search)}%` },
+      '(sr.returnNo ILIKE :term OR sale.invoiceNo ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone)',
+      { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
     );
   }
   return qb;

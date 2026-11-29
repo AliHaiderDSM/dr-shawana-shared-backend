@@ -22,6 +22,7 @@ import {
   type TreatmentPlanItem,
 } from '../treatment-plans/treatment-plan.entity';
 import { repo, withTransaction } from '../../database/transaction';
+import { phoneLike } from '../patients/phone';
 
 interface DoctorRow {
   id: string;
@@ -399,7 +400,8 @@ export const doctorAppService = {
     let filter = '';
     if (term) {
       params.push(`%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
-      filter = `AND (p.name ILIKE $3 OR p.phone ILIKE $3)`;
+      params.push(phoneLike(term));
+      filter = `AND (p.name ILIKE $3 OR p.phone ILIKE $3 OR p.phone_normalized LIKE $4)`;
     }
     const rows = (await AppDataSource.query(
       `SELECT p.id, p.name, p.phone, p.city, p.age,
