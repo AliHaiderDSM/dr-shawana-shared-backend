@@ -73,6 +73,11 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 | reports               | B7    | `GET /branch/reports/{sale-products,purchases,stock,appointments,appointment-payments,doctor-sales,patient-history,finance,accounts-balance,expenses}` (`format=csv`)                                                                                  | per report, see PROGRESS                                                               |
 | dashboard             | B7    | `GET /branch/dashboard?year=`, `GET /branch/dashboard/daily-revenue?month=YYYY-MM` (per-day sales and appointment payments for the revenue chart)                                                                                                          | `dashboard.view`                                                                       |
 
+## Optional paging
+
+- `GET /branch/stock-requests`, `GET /branch/incoming-stock` and `GET /branch/inventory/write-offs` take optional `page` and `pageSize`. With `page` they return one page plus `meta`; without it they return the whole list as before (capped at 300 / 300 / 500).
+- `GET /branch/sales/delivery-slips` takes the same fields; with `page` the data also carries `meta` and `totalQty` (all matching orders).
+
 ## Appointment rules
 
 - A doctor cannot have two appointments whose times overlap on the same date (409, `details.conflicts`). Touching ends (10:00–10:30 and 10:30–11:00) are allowed.

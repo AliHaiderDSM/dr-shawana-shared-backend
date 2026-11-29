@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Decimal from 'decimal.js';
 import { type EntityManager } from 'typeorm';
+import { pagedSql } from '../../lib/paged-sql';
 import { AppDataSource } from '../../database/data-source';
 import { branchScopedRepository } from '../../database/branch-scoped.repository';
 import { repo, withTransaction } from '../../database/transaction';
@@ -278,7 +279,7 @@ export const productBatchesService = {
         `(p.name ILIKE $${params.length} OR w.write_off_no ILIKE $${params.length} OR b.batch_no ILIKE $${params.length})`,
       );
     }
-    const rows: (Record<string, unknown> & { id: string; qty: string })[] = await AppDataSource.query(
+    const { rows, meta } = await pagedSql<Record<string, unknown> & { id: string; qty: string }>(
       `SELECT w.id, w.status, w.decision_note AS "decisionNote", w.decided_at AS "decidedAt",
               CASE WHEN d.id IS NULL THEN NULL ELSE json_build_object(
                 'id', d.id, 'name', TRIM(CONCAT(d.first_name, ' ', d.last_name)), 'role', d.role) END AS "decidedBy",
@@ -299,11 +300,12 @@ export const productBatchesService = {
          LEFT JOIN staff_profiles s ON s.id = w.created_by
          LEFT JOIN staff_profiles d ON d.id = w.decided_by
         WHERE ${where.join(' AND ')}
-        ORDER BY (w.status = 'pending') DESC, w.date DESC, w.created_at DESC
-        LIMIT 500`,
+        ORDER BY (w.status = 'pending') DESC, w.date DESC, w.created_at DESC`,
       params,
+      query,
+      500,
     );
-    return rows.map((r) => ({ ...r, qty: toQuantity(r.qty) }));
+    return { items: rows.map((r) => ({ ...r, qty: toQuantity(r.qty) })), meta };
   },
 
   async writeOff(actor: Actor, branchId: string, id: string, input: WriteOffInput) {
@@ -328,7 +330,7 @@ export const productBatchesService = {
       }
       return created;
     });
-    return (await this.writeOffs(branchId, {})).filter((w) => ids.includes(w.id as string));
+    return (await this.writeOffs(branchId, {})).items.filter((w) => ids.includes(w.id as string));
   },
 
   async pendingWriteOffs() {
@@ -381,7 +383,7 @@ export const productBatchesService = {
         em,
       );
     });
-    return (await this.writeOffs(null, {})).find((w) => w.id === id) ?? null;
+    return (await this.writeOffs(null, {})).items.find((w) => w.id === id) ?? null;
   },
 };
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalPageFields } from '../../lib/optional-page';
 import { listQuerySchema } from '../../lib/pagination';
 import {
   atLeastOneField,
@@ -242,6 +243,7 @@ export const deliverySlipsQuerySchema = z.object({
       'booked (default): from/to is the sale date. dispatched: from/to is the dispatch date of online orders',
   }),
   branchId: z.uuid().optional(),
+  ...optionalPageFields,
 });
 
 export const salePaymentParamsSchema = z.object({ id: z.uuid(), paymentId: z.uuid() });

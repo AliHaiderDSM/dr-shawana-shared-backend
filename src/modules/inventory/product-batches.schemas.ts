@@ -1,5 +1,6 @@
 import { WRITE_OFF_STATUSES } from './stock-write-off.entity';
 import { z } from 'zod';
+import { optionalPageEnvelope, optionalPageFields } from '../../lib/optional-page';
 import {
   branchQuerySchema,
   dataEnvelope,
@@ -54,6 +55,7 @@ export const writeOffListQuerySchema = z.object({
   to: dateInput.optional(),
   search: z.string().trim().max(100).optional(),
   branchId: z.uuid().optional(),
+  ...optionalPageFields,
 });
 
 export const writeOffRecordSchema = registry.register(
@@ -209,7 +211,7 @@ registry.registerPath({
     'Stock written off as expired, damaged or lost, with its number, batch, labels and who did it. The Super Admin sees every branch without ?branchId=.',
   request: { query: writeOffListQuerySchema },
   responses: {
-    200: { description: 'Write-offs', ...jsonContent(dataEnvelope(z.array(writeOffRecordSchema))) },
+    200: { description: 'Write-offs', ...jsonContent(optionalPageEnvelope(writeOffRecordSchema)) },
     ...errorResponses,
   },
 });

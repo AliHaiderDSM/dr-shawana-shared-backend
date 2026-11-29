@@ -1,6 +1,8 @@
-import { In } from 'typeorm';
+import { In, type SelectQueryBuilder } from 'typeorm';
+import { toQuantity } from '../../database/transformers';
 import { repo } from '../../database/transaction';
 import { AppError } from '../../lib/errors';
+import { DEFAULT_PAGE_SIZE, pageMeta } from '../../lib/pagination';
 import { today } from '../../lib/validation';
 import { Branch } from '../branches/branch.entity';
 import { companyService } from '../company/company.service';
@@ -82,32 +84,47 @@ export const saleDocumentsService = {
   async deliverySlips(branchId: string | null, query: DeliverySlipsQuery) {
     const from = query.from ?? (query.invoiceFrom || query.invoiceTo || query.saleIds ? undefined : today());
     const to = query.to ?? from;
-    const qb = repo(Sale)
-      .createQueryBuilder('sale')
-      .leftJoinAndSelect('sale.patient', 'patient')
-      .leftJoinAndSelect('sale.branch', 'branch')
-      .leftJoinAndSelect('sale.items', 'item', 'item.deletedAt IS NULL')
-      .leftJoinAndSelect('item.product', 'product')
-      .where("(sale.deliveryStatus IS NULL OR sale.deliveryStatus <> 'cancelled')");
     const viewer = branchId ? await repo(Branch).findOneBy({ id: branchId }) : null;
-    if (viewer?.kind === 'dispatch') qb.andWhere('sale.fulfillmentBranchId = :branchId', { branchId });
-    else if (branchId) qb.andWhere('sale.branchId = :branchId', { branchId });
-    if (query.saleIds) qb.andWhere('sale.id IN (:...saleIds)', { saleIds: query.saleIds });
-    if (query.patientId) qb.andWhere('sale.patientId = :patientId', { patientId: query.patientId });
-    if (query.saleType) qb.andWhere('sale.saleType = :saleType', { saleType: query.saleType });
-    const dateColumn =
-      query.dateBy === 'dispatched'
-        ? "COALESCE(sale.dispatchedOn, CASE WHEN sale.saleType = 'office' THEN sale.date END)"
-        : 'sale.date';
-    if (from) qb.andWhere(`${dateColumn} >= :from`, { from });
-    if (to) qb.andWhere(`${dateColumn} <= :to`, { to });
-    if (query.invoiceFrom) qb.andWhere('sale.invoiceSeq >= :invoiceFrom', { invoiceFrom: query.invoiceFrom });
-    if (query.invoiceTo) qb.andWhere('sale.invoiceSeq <= :invoiceTo', { invoiceTo: query.invoiceTo });
-    const rows = await qb
+    const filtered = (qb: SelectQueryBuilder<Sale>) => {
+      qb.andWhere("(sale.deliveryStatus IS NULL OR sale.deliveryStatus <> 'cancelled')");
+      if (viewer?.kind === 'dispatch') qb.andWhere('sale.fulfillmentBranchId = :branchId', { branchId });
+      else if (branchId) qb.andWhere('sale.branchId = :branchId', { branchId });
+      if (query.saleIds) qb.andWhere('sale.id IN (:...saleIds)', { saleIds: query.saleIds });
+      if (query.patientId) qb.andWhere('sale.patientId = :patientId', { patientId: query.patientId });
+      if (query.saleType) qb.andWhere('sale.saleType = :saleType', { saleType: query.saleType });
+      const dateColumn =
+        query.dateBy === 'dispatched'
+          ? "COALESCE(sale.dispatchedOn, CASE WHEN sale.saleType = 'office' THEN sale.date END)"
+          : 'sale.date';
+      if (from) qb.andWhere(`${dateColumn} >= :from`, { from });
+      if (to) qb.andWhere(`${dateColumn} <= :to`, { to });
+      if (query.invoiceFrom) qb.andWhere('sale.invoiceSeq >= :invoiceFrom', { invoiceFrom: query.invoiceFrom });
+      if (query.invoiceTo) qb.andWhere('sale.invoiceSeq <= :invoiceTo', { invoiceTo: query.invoiceTo });
+      return qb;
+    };
+    const listed = filtered(
+      repo(Sale)
+        .createQueryBuilder('sale')
+        .leftJoinAndSelect('sale.patient', 'patient')
+        .leftJoinAndSelect('sale.branch', 'branch')
+        .leftJoinAndSelect('sale.items', 'item', 'item.deletedAt IS NULL')
+        .leftJoinAndSelect('item.product', 'product'),
+    )
       .orderBy('sale.date', 'DESC')
       .addOrderBy('branch.code', 'ASC')
-      .addOrderBy('sale.invoiceSeq', 'DESC')
-      .getMany();
+      .addOrderBy('sale.invoiceSeq', 'DESC');
+    const size = query.pageSize ?? DEFAULT_PAGE_SIZE;
+    const [rows, total] = query.page
+      ? await listed
+          .skip((query.page - 1) * size)
+          .take(size)
+          .getManyAndCount()
+      : [await listed.getMany(), 0];
+    const summary = query.page
+      ? ((await filtered(repo(Sale).createQueryBuilder('sale'))
+          .select('COALESCE(SUM(sale.totalQty), 0)::text', 'totalQty')
+          .getRawOne()) as { totalQty: string } | undefined)
+      : undefined;
     const company = await companyService.get().catch(() => null);
     const fulfillers = new Map(
       (
@@ -125,6 +142,12 @@ export const saleDocumentsService = {
     return {
       logoPath: company?.logoPath ?? null,
       slipsPerPage: 2,
+      ...(query.page
+        ? {
+            meta: pageMeta({ page: query.page, pageSize: size }, total),
+            totalQty: toQuantity(summary?.totalQty ?? 0),
+          }
+        : {}),
       slips: rows.map((sale) => ({
         saleId: sale.id,
         invoiceNo: sale.invoiceNo,

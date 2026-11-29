@@ -32,10 +32,11 @@ stockRequestsRouter.get(
   canView,
   validate({ query: stockRequestListQuerySchema }),
   async (req, res) => {
-    sendOk(
-      res,
-      await stockRequestsService.list(req.branchId ?? null, validQuery(req, stockRequestListQuerySchema)),
+    const { items, meta } = await stockRequestsService.list(
+      req.branchId ?? null,
+      validQuery(req, stockRequestListQuerySchema),
     );
+    sendOk(res, items, meta);
   },
 );
 
@@ -158,10 +159,11 @@ stockRequestsRouter.get(
   canView,
   validate({ query: incomingStockQuerySchema }),
   async (req, res) => {
-    sendOk(
-      res,
-      await stockRequestsService.incoming(req.branchId ?? null, validQuery(req, incomingStockQuerySchema)),
+    const { items, meta } = await stockRequestsService.incoming(
+      req.branchId ?? null,
+      validQuery(req, incomingStockQuerySchema),
     );
+    sendOk(res, items, meta);
   },
 );
 

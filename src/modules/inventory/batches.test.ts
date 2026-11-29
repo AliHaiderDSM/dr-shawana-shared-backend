@@ -226,6 +226,8 @@ describe('product batches: stock in, FEFO sales, expiry and returns', () => {
     expect(writeOff.body.data.quantity).toBe('5.000');
     const waiting = (await api('get', '/branch/inventory/write-offs?status=pending')).body.data;
     expect(waiting).toHaveLength(1);
+    const waitingPage = await api('get', '/branch/inventory/write-offs?status=pending&page=1');
+    expect(waitingPage.body.meta).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 });
     const owner = await createStaff(fake, { role: 'super_admin', branchId: null });
     const approved = await request(app)
       .post(`/api/v1/admin/write-offs/${waiting[0].id}/approve`)

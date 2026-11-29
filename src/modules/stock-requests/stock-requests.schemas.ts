@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalPageEnvelope, optionalPageFields } from '../../lib/optional-page';
 import { STOCK_HOLD_REASONS, STOCK_HOLD_STATUSES } from '../stock-holds/stock-holds.schemas';
 import { branchQuerySchema, dataEnvelope, errorResponses, idParamsSchema, jsonContent } from '../../lib/http';
 import { registry } from '../../lib/openapi';
@@ -49,6 +50,7 @@ export const decideStockRequestSchema = registry.register(
 export const stockRequestListQuerySchema = z.object({
   status: z.enum(STOCK_REQUEST_STATUSES).optional(),
   branchId: z.uuid().optional(),
+  ...optionalPageFields,
 });
 
 export const stockRequestCatalogQuerySchema = z.object({
@@ -61,6 +63,7 @@ export const incomingStockQuerySchema = z.object({
   status: z.enum(['waiting', 'received']).optional(),
   transferNo: z.string().trim().min(1).max(30).optional(),
   branchId: z.uuid().optional(),
+  ...optionalPageFields,
 });
 
 export const transferParamsSchema = z.object({ transferNo: z.string().trim().min(1).max(30) });
@@ -214,7 +217,7 @@ registry.registerPath({
   summary: 'Stock requests. A branch sees its own; the Super Admin sees every branch without ?branchId=.',
   request: { query: stockRequestListQuerySchema },
   responses: {
-    200: { description: 'Requests', ...jsonContent(dataEnvelope(z.array(stockRequestSchema))) },
+    200: { description: 'Requests', ...jsonContent(optionalPageEnvelope(stockRequestSchema)) },
     ...errorResponses,
   },
 });
@@ -319,7 +322,7 @@ registry.registerPath({
     'Transfers from the Super Admin stock by transfer number. Stock reaches the branch only after the branch admin receives it.',
   request: { query: incomingStockQuerySchema },
   responses: {
-    200: { description: 'Transfers', ...jsonContent(dataEnvelope(z.array(incomingStockSchema))) },
+    200: { description: 'Transfers', ...jsonContent(optionalPageEnvelope(incomingStockSchema)) },
     ...errorResponses,
   },
 });

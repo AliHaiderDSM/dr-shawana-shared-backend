@@ -129,10 +129,11 @@ inventoryRouter.get(
   canViewStock,
   validate({ query: writeOffListQuerySchema }),
   async (req: Request, res: Response) => {
-    sendOk(
-      res,
-      await productBatchesService.writeOffs(req.branchId ?? null, validQuery(req, writeOffListQuerySchema)),
+    const { items, meta } = await productBatchesService.writeOffs(
+      req.branchId ?? null,
+      validQuery(req, writeOffListQuerySchema),
     );
+    sendOk(res, items, meta);
   },
 );
 

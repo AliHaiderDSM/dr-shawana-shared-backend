@@ -154,6 +154,9 @@ describe('Branch stock requests, Super Admin approval and branch receipt', () =>
     });
     const all = await as(superAdmin, 'get', '/branch/stock-requests?status=pending');
     expect(all.body.data.map((r: { requestNo: string }) => r.requestNo)).toEqual(['LHR-SR-000001']);
+    const paged = await as(superAdmin, 'get', '/branch/stock-requests?status=pending&page=1&pageSize=10');
+    expect(paged.body.meta).toEqual({ page: 1, pageSize: 10, total: 1, totalPages: 1 });
+    expect(paged.body.data).toHaveLength(1);
     const overAsked = await as(superAdmin, 'post', `/admin/stock-requests/${requestId}/approve`).send({
       items: [{ id: tonerLine.id, approvedQty: '1111' }],
     });

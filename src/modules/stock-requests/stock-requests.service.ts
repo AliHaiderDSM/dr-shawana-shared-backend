@@ -1,5 +1,6 @@
 import Decimal from 'decimal.js';
 import { type EntityManager } from 'typeorm';
+import { pagedSql } from '../../lib/paged-sql';
 import { AppDataSource } from '../../database/data-source';
 import { repo, withTransaction } from '../../database/transaction';
 import { toQuantity } from '../../database/transformers';
@@ -280,11 +281,13 @@ export const stockRequestsService = {
       params.push(query.status);
       where += ` AND r.status = $${params.length}`;
     }
-    const rows = (await AppDataSource.query(
-      `${SELECT}${where} ORDER BY (r.status = 'pending') DESC, r.created_at DESC LIMIT 300`,
+    const { rows, meta } = await pagedSql<Record<string, unknown> & { items: ItemRow[] }>(
+      `${SELECT}${where} ORDER BY (r.status = 'pending') DESC, r.created_at DESC`,
       params,
-    )) as (Record<string, unknown> & { items: ItemRow[] })[];
-    return rows.map(toDto);
+      query,
+      300,
+    );
+    return { items: rows.map(toDto), meta };
   },
 
   async pendingCount() {
@@ -527,7 +530,9 @@ export const stockRequestsService = {
         : query.status === 'received'
           ? 'HAVING bool_and(o.received_at IS NOT NULL)'
           : '';
-    const rows = (await AppDataSource.query(
+    const { rows, meta } = await pagedSql<
+      Record<string, unknown> & { transferNo: string; items: { qty: string }[] }
+    >(
       `SELECT o.transfer_no AS "transferNo", to_char(MIN(o.date), 'YYYY-MM-DD') AS date,
               MIN(o.created_at) AS "sentAt", bool_and(o.received_at IS NOT NULL) AS received,
               MAX(o.received_at) AS "receivedAt",
@@ -555,11 +560,15 @@ export const stockRequestsService = {
         WHERE ${where.join(' AND ')}
         GROUP BY o.transfer_no, tb.id, fb.id
         ${having}
-        ORDER BY bool_and(o.received_at IS NOT NULL) ASC, MIN(o.created_at) DESC
-        LIMIT 300`,
+        ORDER BY bool_and(o.received_at IS NOT NULL) ASC, MIN(o.created_at) DESC`,
       params,
-    )) as (Record<string, unknown> & { transferNo: string; items: { qty: string }[] })[];
-    return rows.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i, qty: toQuantity(i.qty) })) }));
+      query,
+      300,
+    );
+    return {
+      items: rows.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i, qty: toQuantity(i.qty) })) })),
+      meta,
+    };
   },
 
   async receive(actor: Actor, branchId: string, transferNo: string, input: ReceiveStockInput) {
@@ -640,7 +649,7 @@ export const stockRequestsService = {
         await this.refresh(em, actor, requestId);
       }
     });
-    const all = await this.incoming(branchId, {});
-    return all.find((t) => t.transferNo === transferNo) ?? null;
+    const { items } = await this.incoming(branchId, { transferNo });
+    return items.find((t) => t.transferNo === transferNo) ?? null;
   },
 };

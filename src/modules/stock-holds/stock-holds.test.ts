@@ -359,6 +359,9 @@ describe('Pieces under observation', () => {
     const incoming = (await as(lahoreAdmin, 'get', '/branch/incoming-stock')).body.data.find(
       (t: { transferNo: string }) => t.transferNo === transferNo,
     );
+    const incomingPage = await as(lahoreAdmin, 'get', '/branch/incoming-stock?page=1&pageSize=1');
+    expect(incomingPage.body.data).toHaveLength(1);
+    expect(incomingPage.body.meta).toMatchObject({ page: 1, pageSize: 1, total: expect.any(Number) });
     expect(incoming.items[0].issues).toEqual([
       expect.objectContaining({ serial: serials[8], reason: 'missing', status: 'open' }),
     ]);

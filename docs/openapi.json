@@ -53789,6 +53789,27 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Send to get one page and `meta`; leave out for the whole list"
+            },
+            "required": false,
+            "description": "Send to get one page and `meta`; leave out for the whole list",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
           }
         ],
         "responses": {
@@ -53804,6 +53825,9 @@
                       "items": {
                         "$ref": "#/components/schemas/WriteOffRecord"
                       }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
                     }
                   },
                   "required": [
@@ -56629,6 +56653,27 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Send to get one page and `meta`; leave out for the whole list"
+            },
+            "required": false,
+            "description": "Send to get one page and `meta`; leave out for the whole list",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
           }
         ],
         "responses": {
@@ -58485,6 +58530,27 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Send to get one page and `meta`; leave out for the whole list"
+            },
+            "required": false,
+            "description": "Send to get one page and `meta`; leave out for the whole list",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
           }
         ],
         "responses": {
@@ -58500,6 +58566,9 @@
                       "items": {
                         "$ref": "#/components/schemas/StockRequest"
                       }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
                     }
                   },
                   "required": [
@@ -59591,6 +59660,27 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Send to get one page and `meta`; leave out for the whole list"
+            },
+            "required": false,
+            "description": "Send to get one page and `meta`; leave out for the whole list",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
           }
         ],
         "responses": {
@@ -59606,6 +59696,9 @@
                       "items": {
                         "$ref": "#/components/schemas/IncomingStock"
                       }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
                     }
                   },
                   "required": [

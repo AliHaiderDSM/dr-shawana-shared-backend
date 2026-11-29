@@ -515,6 +515,19 @@ describe('POS sales', () => {
     expect(everywhere.status).toBe(200);
     expect(everywhere.body.data.slips.length).toBeGreaterThan(0);
     expect(everywhere.body.data.slips[0]).toMatchObject({ branch: { code: expect.any(String) } });
+    expect(everywhere.body.data.meta).toBeUndefined();
+    const paged = await api(
+      'get',
+      '/branch/sales/delivery-slips?from=2026-01-01&to=2030-12-31&page=1&pageSize=1',
+      superAdmin,
+    );
+    expect(paged.body.data.slips).toHaveLength(1);
+    expect(paged.body.data.meta).toMatchObject({
+      page: 1,
+      pageSize: 1,
+      total: everywhere.body.data.slips.length,
+    });
+    expect(paged.body.data.totalQty).toEqual(expect.any(String));
   });
 
   it('keeps roles and branches apart', async () => {
