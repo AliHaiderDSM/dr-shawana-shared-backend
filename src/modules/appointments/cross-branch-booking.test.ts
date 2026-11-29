@@ -1,0 +1,142 @@
+import request from 'supertest';
+import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
+import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
+import { createApp } from '../../app';
+
+const fake = installFakeSupabase();
+const app = createApp();
+
+describe('booking appointments for other branches', () => {
+  let lahoreId: string;
+  let islamabadId: string;
+  let booker: { id: string };
+  let lahoreDesk: { id: string };
+  let islamabadDesk: { id: string };
+  let owner: { id: string };
+  let islamabadDoctorId: string;
+  let islamabadCashId: string;
+  let bookedId: string;
+
+  const api = (method: 'get' | 'post' | 'patch', path: string, who: { id: string }) =>
+    request(app)[method](`/api/v1${path}`).set(bearer(who));
+
+  const booking = (overrides: object = {}) => ({
+    patient: { name: 'Sana Malik', phone: '03004445566', city: 'Islamabad' },
+    doctorId: islamabadDoctorId,
+    date: '2026-12-02',
+    timeFrom: '11:00',
+    timeTo: '11:30',
+    mode: 'physical',
+    visitType: 'new',
+    fee: '5000',
+    ...overrides,
+  });
+
+  beforeAll(async () => {
+    lahoreId = (await createBranch({ code: 'LHR' })).id;
+    islamabadId = (await createBranch({ code: 'ISB' })).id;
+    owner = await createStaff(fake, { role: 'super_admin', branchId: null });
+    booker = await createStaff(fake, { role: 'front_desk', branchId: lahoreId });
+    lahoreDesk = await createStaff(fake, { role: 'front_desk', branchId: lahoreId });
+    islamabadDesk = await createStaff(fake, { role: 'front_desk', branchId: islamabadId });
+    const doctorUser = await createStaff(fake, { role: 'doctor', branchId: islamabadId });
+    islamabadDoctorId = (
+      await api('post', `/branch/doctors?branchId=${islamabadId}`, owner).send({
+        staffId: doctorUser.id,
+        displayName: 'Dr. Islamabad',
+      })
+    ).body.data.id;
+    islamabadCashId = (
+      await api('post', `/branch/account-sheets?branchId=${islamabadId}`, owner).send({
+        accountName: 'ISB Cash',
+        accountCode: 'IC1',
+        type: 'cash',
+      })
+    ).body.data.id;
+  });
+
+  it('refuses other branches until the Super Admin turns the option on', async () => {
+    const res = await api('post', `/branch/appointments?branchId=${islamabadId}`, booker).send(booking());
+    expect(res.status).toBe(403);
+    expect((await api('get', '/branch/appointments/booked-by-me', booker)).status).toBe(403);
+
+    const self = await api('patch', `/branch/staff/${booker.id}`, lahoreDesk).send({
+      canBookAllBranches: true,
+    });
+    expect(self.status).toBe(403);
+
+    const granted = await api('patch', `/branch/staff/${booker.id}?branchId=${lahoreId}`, owner).send({
+      canBookAllBranches: true,
+    });
+    expect(granted.status).toBe(200);
+    expect(granted.body.data.canBookAllBranches).toBe(true);
+  });
+
+  it('lists the other branches to book for', async () => {
+    const res = await api('get', '/branch/appointments/booking-branches', booker);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([expect.objectContaining({ id: islamabadId, code: 'ISB' })]);
+    expect((await api('get', '/branch/appointments/booking-branches', lahoreDesk)).status).toBe(403);
+  });
+
+  it('books in the chosen branch with that branch doctor and account sheet', async () => {
+    const doctors = await api('get', `/branch/doctors/options?branchId=${islamabadId}`, booker);
+    expect(doctors.status).toBe(200);
+    expect(doctors.body.data.map((d: { id: string }) => d.id)).toEqual([islamabadDoctorId]);
+    const sheets = await api('get', `/branch/account-sheets/options?branchId=${islamabadId}`, booker);
+    expect(sheets.body.data.map((s: { id: string }) => s.id)).toContain(islamabadCashId);
+    expect((await api('get', `/branch/account-sheets?branchId=${islamabadId}`, booker)).status).toBe(403);
+
+    const res = await api('post', `/branch/appointments?branchId=${islamabadId}`, booker).send(
+      booking({
+        payments: [{ method: 'cash', amount: '2000', date: '2026-11-29', accountSheetId: islamabadCashId }],
+      }),
+    );
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ branchId: islamabadId, receivedAmount: '2000.00' });
+    bookedId = res.body.data.id;
+  });
+
+  it('shows the booking in that branch and in booked-by-me, not in the own branch', async () => {
+    const islamabad = await api('get', '/branch/appointments', islamabadDesk);
+    expect(islamabad.body.data.map((a: { id: string }) => a.id)).toContain(bookedId);
+    const lahore = await api('get', '/branch/appointments', lahoreDesk);
+    expect(lahore.body.data.map((a: { id: string }) => a.id)).not.toContain(bookedId);
+
+    const mine = await api('get', '/branch/appointments/booked-by-me', booker);
+    expect(mine.status).toBe(200);
+    expect(mine.body.data).toHaveLength(1);
+    expect(mine.body.data[0]).toMatchObject({ id: bookedId, branch: { id: islamabadId } });
+  });
+
+  it('lets the booker open and edit only their own bookings there', async () => {
+    const other = await api('post', '/branch/appointments', islamabadDesk).send(
+      booking({
+        patient: { name: 'Local Patient', phone: '03007778899', city: 'Islamabad' },
+        timeFrom: '12:00',
+        timeTo: '12:30',
+      }),
+    );
+    expect(other.status).toBe(201);
+
+    const list = await api('get', `/branch/appointments?branchId=${islamabadId}`, booker);
+    expect(list.body.data.map((a: { id: string }) => a.id)).toEqual([bookedId]);
+    expect(
+      (await api('get', `/branch/appointments/${other.body.data.id}?branchId=${islamabadId}`, booker)).status,
+    ).toBe(404);
+
+    const edit = await api('patch', `/branch/appointments/${bookedId}?branchId=${islamabadId}`, booker).send({
+      timeFrom: '11:30',
+      timeTo: '12:00',
+    });
+    expect(edit.status).toBe(200);
+    expect(edit.body.data.timeFrom).toBe('11:30:00');
+  });
+
+  it('keeps every other module locked to the own branch', async () => {
+    expect((await api('get', `/branch/patients?branchId=${islamabadId}`, booker)).status).toBe(403);
+    expect((await api('get', `/branch/appointment-payments?branchId=${islamabadId}`, booker)).status).toBe(
+      403,
+    );
+  });
+});

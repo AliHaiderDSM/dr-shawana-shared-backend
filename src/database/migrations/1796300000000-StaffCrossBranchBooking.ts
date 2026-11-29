@@ -1,0 +1,15 @@
+import type { MigrationInterface, QueryRunner } from 'typeorm';
+
+export class StaffCrossBranchBooking1796300000000 implements MigrationInterface {
+  name = 'StaffCrossBranchBooking1796300000000';
+
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `ALTER TABLE "staff_profiles" ADD "can_book_all_branches" boolean NOT NULL DEFAULT false`,
+    );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`ALTER TABLE "staff_profiles" DROP COLUMN "can_book_all_branches"`);
+  }
+}

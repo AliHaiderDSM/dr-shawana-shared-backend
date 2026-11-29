@@ -46,7 +46,7 @@ export const createBranchAdminSchema = registry.register(
 export const updateStaffSchema = registry.register(
   'UpdateStaff',
   staffDetailsSchema
-    .extend({ role: z.enum(BRANCH_ROLES) })
+    .extend({ role: z.enum(BRANCH_ROLES), canBookAllBranches: z.boolean() })
     .partial()
     .refine((v) => Object.keys(v).length > 0, 'Provide at least one field to update'),
 );
@@ -85,6 +85,7 @@ export const staffSchema = registry.register(
     avatarPath: z.string().nullable(),
     status: z.enum(STAFF_STATUSES),
     mustChangePassword: z.boolean(),
+    canBookAllBranches: z.boolean(),
     lastLoginAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),

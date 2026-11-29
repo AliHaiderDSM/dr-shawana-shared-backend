@@ -19,6 +19,7 @@ import { type CreateDoctorInput, type DoctorListQuery, type UpdateDoctorInput } 
 export interface Viewer {
   branchId: string;
   doctorId: string | null;
+  bookedBy?: string | null;
 }
 
 const doctors = branchScopedRepository(Doctor, 'doc');

@@ -64,6 +64,7 @@ export function mountBranchCrud<Q, C, U>(
     schemas: CrudSchemas;
     extraItemRoutes?: (byId: RequestHandler) => void;
     optionsAlsoFor?: Permission[];
+    optionsForOtherBranchBooking?: boolean;
     skipList?: boolean;
   },
 ): void {
@@ -72,7 +73,12 @@ export function mountBranchCrud<Q, C, U>(
   const byId = validate({ params: idParamsSchema });
   const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermission(`${module}.${action}`);
 
-  router.use(path, authenticate, branchScope());
+  const optionsLookup = (req: Request) => req.method === 'GET' && req.path === '/options';
+  router.use(
+    path,
+    authenticate,
+    branchScope({ otherBranchBooking: options.optionsForOtherBranchBooking ? optionsLookup : undefined }),
+  );
   if (!options.skipList) router.get(path, can('view'), validate({ query: schemas.list }), controller.list);
   router.get(
     `${path}/options`,

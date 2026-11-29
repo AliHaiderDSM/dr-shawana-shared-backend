@@ -7,6 +7,7 @@ declare global {
       role: Role;
       branchId: string | null;
       isSuperAdmin: boolean;
+      canBookAllBranches?: boolean;
       sessionId?: string | null;
     }
 
@@ -15,6 +16,7 @@ declare global {
       auth?: AuthContext;
       patient?: { patientId: string; sessionId: string };
       branchId?: string | null;
+      bookingElsewhere?: boolean;
       valid: { body?: unknown; query?: unknown; params?: unknown };
     }
   }

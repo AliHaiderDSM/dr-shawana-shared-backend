@@ -504,6 +504,32 @@ registry.registerPath({
 registry.registerPath({
   ...appointmentDocs,
   method: 'get',
+  path: '/branch/appointments/booking-branches',
+  summary: 'Other active branches the caller may book appointments for',
+  responses: {
+    200: {
+      description: 'Branches',
+      ...jsonContent(dataEnvelope(z.array(z.object({ id: z.uuid(), code: z.string(), name: z.string() })))),
+    },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...appointmentDocs,
+  method: 'get',
+  path: '/branch/appointments/booked-by-me',
+  summary: 'Appointments the caller booked for other branches (needs the book-for-all-branches option)',
+  request: { query: appointmentListQuerySchema },
+  responses: {
+    200: { description: 'Page', ...jsonContent(pageEnvelope(appointmentOverviewSchema)) },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...appointmentDocs,
+  method: 'get',
   path: '/admin/appointments',
   summary: 'Super Admin: appointments across every branch, with a branch filter',
   request: { query: appointmentListQuerySchema },

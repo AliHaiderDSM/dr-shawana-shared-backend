@@ -48,6 +48,7 @@ export function toStaffDto(profile: StaffProfile) {
     avatarPath: profile.avatarPath,
     status: profile.status,
     mustChangePassword: profile.mustChangePassword,
+    canBookAllBranches: profile.canBookAllBranches,
     lastLoginAt: profile.lastLoginAt,
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt,
@@ -203,6 +204,8 @@ export const staffService = {
       const profile = await getInBranch(branchId, id, em);
       assertNotSelf(actor, profile);
       assertCanManage(actor, profile.role);
+      if (input.canBookAllBranches !== undefined && !actor.isSuperAdmin)
+        throw AppError.forbidden('Only the Super Admin can allow booking for every branch');
       if (input.role) {
         assertCanManage(actor, input.role);
         const branch = await ensureBranchExists(branchId, em);

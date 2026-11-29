@@ -20,13 +20,14 @@ import { doctorsService } from './doctors.service';
 export const doctorsRouter = Router();
 
 const scoped = [authenticate, branchScope()];
+const bookingLookup = [authenticate, branchScope({ otherBranchBooking: () => true })];
 const canBook = requirePermission('doctors.view', 'appointments.view');
 
 doctorsRouter.get('/admin/doctors/options', authenticate, requireRole('super_admin'), async (_req, res) => {
   sendOk(res, await doctorsService.allBranchesOptions());
 });
 
-doctorsRouter.get('/branch/doctors/options', ...scoped, canBook, async (req, res) => {
+doctorsRouter.get('/branch/doctors/options', ...bookingLookup, canBook, async (req, res) => {
   sendOk(res, await doctorsService.options(branchIdOf(req)));
 });
 
@@ -36,7 +37,7 @@ doctorsRouter.get('/branch/doctors/me', ...scoped, requireRole('doctor'), async 
 
 doctorsRouter.get(
   '/branch/doctors/:id/slots',
-  ...scoped,
+  ...bookingLookup,
   canBook,
   validate({ params: idParamsSchema, query: doctorSlotsQuerySchema }),
   async (req, res) => {

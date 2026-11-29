@@ -8,6 +8,7 @@ export const appointments = branchScopedRepository(Appointment, 'a');
 
 export function visibleTo<T extends SelectQueryBuilder<Appointment>>(qb: T, viewer: Viewer): T {
   if (viewer.doctorId) qb.andWhere('a.doctorId = :viewerDoctorId', { viewerDoctorId: viewer.doctorId });
+  if (viewer.bookedBy) qb.andWhere('a.createdBy = :viewerBookedBy', { viewerBookedBy: viewer.bookedBy });
   return qb;
 }
 

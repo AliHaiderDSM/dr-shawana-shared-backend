@@ -19,6 +19,7 @@ mountBranchCrud(accountsRouter, {
     'sales.create',
     'sales.update',
   ],
+  optionsForOtherBranchBooking: true,
   schemas: {
     list: accountSheetListQuerySchema,
     create: createAccountSheetSchema,

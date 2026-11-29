@@ -83,6 +83,7 @@ export const authService = {
       role: profile.role,
       branchId: profile.branchId,
       isSuperAdmin: profile.role === 'super_admin',
+      canBookAllBranches: profile.canBookAllBranches,
       sessionId,
     };
   },

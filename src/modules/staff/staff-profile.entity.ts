@@ -58,6 +58,9 @@ export class StaffProfile extends AuditedEntity {
   @Column({ type: 'enum', enum: STAFF_STATUSES, enumName: 'staff_status', default: 'active' })
   status: StaffStatus;
 
+  @Column({ name: 'can_book_all_branches', type: 'boolean', default: false })
+  canBookAllBranches: boolean;
+
   @Column({ name: 'must_change_password', type: 'boolean', default: true })
   mustChangePassword: boolean;
 

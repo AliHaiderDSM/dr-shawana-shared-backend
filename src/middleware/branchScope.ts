@@ -1,11 +1,21 @@
-import { type RequestHandler } from 'express';
+import { type Request, type RequestHandler } from 'express';
 import { z } from 'zod';
+import { AppDataSource } from '../database/data-source';
 import { AppError } from '../lib/errors';
 
 const branchIdQuery = z.uuid();
 
 interface BranchScopeOptions {
   allowAllForSuperAdmin?: boolean;
+  otherBranchBooking?: (req: Request) => boolean;
+}
+
+async function isBookableBranch(branchId: string) {
+  const rows = (await AppDataSource.query(
+    `SELECT 1 FROM branches WHERE id = $1 AND kind::text = 'branch' AND status::text = 'active' AND deleted_at IS NULL`,
+    [branchId],
+  )) as unknown[];
+  return rows.length > 0;
 }
 
 export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
@@ -32,7 +42,17 @@ export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
 
     if (!auth.branchId) return next(AppError.forbidden('Your account is not assigned to a branch'));
     if (requested !== undefined && requested !== auth.branchId) {
-      return next(AppError.forbidden('You can only access your own branch'));
+      if (!auth.canBookAllBranches || !options.otherBranchBooking?.(req)) {
+        return next(AppError.forbidden('You can only access your own branch'));
+      }
+      const parsed = branchIdQuery.safeParse(requested);
+      if (!parsed.success) return next(AppError.badRequest('branchId must be a valid uuid'));
+      return void isBookableBranch(parsed.data).then((bookable) => {
+        if (!bookable) return next(AppError.notFound('Branch'));
+        req.branchId = parsed.data;
+        req.bookingElsewhere = true;
+        next();
+      }, next);
     }
     req.branchId = auth.branchId;
     next();

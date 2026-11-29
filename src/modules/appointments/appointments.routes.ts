@@ -49,10 +49,13 @@ const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermissi
 const canPay = (action: 'view' | 'create' | 'update' | 'delete') =>
   requirePermission(`appointmentPayments.${action}`);
 
-const viewerOf = (req: Request) => doctorsService.viewer(actorFrom(req), branchIdOf(req));
+const viewerOf = async (req: Request) => ({
+  ...(await doctorsService.viewer(actorFrom(req), branchIdOf(req))),
+  bookedBy: req.bookingElsewhere ? actorFrom(req).userId : null,
+});
 const paymentOf = (req: Request) => validParams(req, paymentParamsSchema);
 
-appointmentsRouter.use(path, authenticate, branchScope());
+appointmentsRouter.use(path, authenticate, branchScope({ otherBranchBooking: () => true }));
 appointmentsRouter.use('/branch/appointment-payments', authenticate, branchScope());
 
 appointmentsRouter.get(
@@ -101,6 +104,31 @@ appointmentsRouter.get(
   validate({ query: appointmentListQuerySchema }),
   async (req, res) => {
     sendOk(res, await appointmentsService.allBranchesSummary(validQuery(req, appointmentListQuerySchema)));
+  },
+);
+
+const otherBranchBooker = (req: Request) => {
+  const actor = actorFrom(req);
+  if (!actor.canBookAllBranches || !actor.branchId)
+    throw AppError.forbidden('You cannot book appointments for other branches');
+  return { userId: actor.userId, branchId: actor.branchId };
+};
+
+appointmentsRouter.get(`${path}/booking-branches`, can('create'), async (req, res) => {
+  sendOk(res, await appointmentsService.bookingBranches(otherBranchBooker(req).branchId));
+});
+
+appointmentsRouter.get(
+  `${path}/booked-by-me`,
+  can('view'),
+  validate({ query: appointmentListQuerySchema }),
+  async (req, res) => {
+    const booker = otherBranchBooker(req);
+    const { items, meta } = await appointmentsService.listAllBranches(
+      validQuery(req, appointmentListQuerySchema),
+      booker,
+    );
+    sendOk(res, items, meta);
   },
 );
 

@@ -271,13 +271,18 @@ export const appointmentsService = {
     };
   },
 
-  async listAllBranches(query: AppointmentListQuery) {
+  async listAllBranches(query: AppointmentListQuery, bookedElsewhereBy?: { userId: string; branchId: string }) {
     const qb = AppDataSource.getRepository(Appointment)
       .createQueryBuilder('a')
       .leftJoinAndSelect('a.patient', 'patient')
       .leftJoinAndSelect('a.doctor', 'doctor')
       .leftJoinAndMapOne('a.branch', Branch, 'branch', 'branch.id = a.branch_id')
       .where('a.deleted_at IS NULL');
+    if (bookedElsewhereBy)
+      qb.andWhere('a.createdBy = :bookedBy AND a.branch_id <> :ownBranchId', {
+        bookedBy: bookedElsewhereBy.userId,
+        ownBranchId: bookedElsewhereBy.branchId,
+      });
     if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
     if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.patientId) qb.andWhere('a.patientId = :patientId', { patientId: query.patientId });
@@ -333,6 +338,15 @@ export const appointmentsService = {
       }),
       meta,
     };
+  },
+
+  async bookingBranches(ownBranchId: string) {
+    return (await AppDataSource.query(
+      `SELECT id, code, name FROM branches
+        WHERE kind::text = 'branch' AND status::text = 'active' AND deleted_at IS NULL AND id <> $1
+        ORDER BY name`,
+      [ownBranchId],
+    )) as { id: string; code: string; name: string }[];
   },
 
   async allBranchesSummary(query: AppointmentListQuery) {
@@ -391,7 +405,13 @@ export const appointmentsService = {
 
   async summary(viewer: Viewer, query: AppointmentSummaryQuery) {
     const doctorId = viewer.doctorId ?? query.doctorId ?? null;
-    const params: unknown[] = [query.from ?? null, query.to ?? null, viewer.branchId, doctorId];
+    const params: unknown[] = [
+      query.from ?? null,
+      query.to ?? null,
+      viewer.branchId,
+      doctorId,
+      viewer.bookedBy ?? null,
+    ];
     const where: string[] = [];
     const add = (sql: string, value: unknown) => {
       params.push(value);
@@ -424,6 +444,7 @@ export const appointmentsService = {
           AND ($1::date IS NULL OR a.date >= $1::date)
           AND ($2::date IS NULL OR a.date <= $2::date)
           AND ($4::uuid IS NULL OR a.doctor_id = $4::uuid)
+          AND ($5::uuid IS NULL OR a.created_by = $5::uuid)
           ${where.map((w) => `AND ${w}`).join(' ')}`,
       params,
     )) as { appointments: number; repeats: number; newPatients: number }[];
