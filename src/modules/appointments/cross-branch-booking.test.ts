@@ -65,6 +65,13 @@ describe('booking appointments for other branches', () => {
     });
     expect(self.status).toBe(403);
 
+    const notLahore = await api(
+      'patch',
+      `/branch/staff/${islamabadDesk.id}?branchId=${islamabadId}`,
+      owner,
+    ).send({ canBookAllBranches: true });
+    expect(notLahore.status).toBe(400);
+
     const granted = await api('patch', `/branch/staff/${booker.id}?branchId=${lahoreId}`, owner).send({
       canBookAllBranches: true,
     });

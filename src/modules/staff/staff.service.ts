@@ -8,7 +8,7 @@ import { assertDoctorPhoneFree } from './doctor-phone';
 import { auditService } from '../audit/audit.service';
 import { branchesRepository } from '../branches/branches.repository';
 import { Doctor } from '../doctors/doctor.entity';
-import { type StaffProfile, type StaffStatus } from './staff-profile.entity';
+import { ALL_BRANCH_BOOKING_BRANCH_CODE, type StaffProfile, type StaffStatus } from './staff-profile.entity';
 import { staffAccounts } from './staff-accounts';
 import { staffRepository, type StaffListQuery } from './staff.repository';
 import { type UpdateStaffInput } from './staff.schemas';
@@ -53,6 +53,14 @@ export function toStaffDto(profile: StaffProfile) {
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt,
   };
+}
+
+async function isAllBranchBookingBranch(branchId: string, manager: EntityManager) {
+  const rows = (await manager.query(`SELECT 1 FROM branches WHERE id = $1 AND code = $2`, [
+    branchId,
+    ALL_BRANCH_BOOKING_BRANCH_CODE,
+  ])) as unknown[];
+  return rows.length > 0;
 }
 
 export function assertCanManage(actor: Actor, role: Role) {
@@ -206,6 +214,8 @@ export const staffService = {
       assertCanManage(actor, profile.role);
       if (input.canBookAllBranches !== undefined && !actor.isSuperAdmin)
         throw AppError.forbidden('Only the Super Admin can allow booking for every branch');
+      if (input.canBookAllBranches && !(await isAllBranchBookingBranch(branchId, em)))
+        throw AppError.badRequest('Only Lahore branch employees can book appointments for every branch');
       if (input.role) {
         assertCanManage(actor, input.role);
         const branch = await ensureBranchExists(branchId, em);

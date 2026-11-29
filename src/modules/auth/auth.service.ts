@@ -7,7 +7,7 @@ import { spendPasswordCheck } from '../../lib/password';
 import { permissionsFor } from '../../lib/permissions';
 import { assertDoctorPhoneFree } from '../staff/doctor-phone';
 import { auditService } from '../audit/audit.service';
-import { type StaffProfile } from '../staff/staff-profile.entity';
+import { ALL_BRANCH_BOOKING_BRANCH_CODE, type StaffProfile } from '../staff/staff-profile.entity';
 import { staffAccounts } from '../staff/staff-accounts';
 import { staffRepository } from '../staff/staff.repository';
 import { toStaffDto } from '../staff/staff.service';
@@ -83,7 +83,8 @@ export const authService = {
       role: profile.role,
       branchId: profile.branchId,
       isSuperAdmin: profile.role === 'super_admin',
-      canBookAllBranches: profile.canBookAllBranches,
+      canBookAllBranches:
+        profile.canBookAllBranches && profile.branch?.code === ALL_BRANCH_BOOKING_BRANCH_CODE,
       sessionId,
     };
   },

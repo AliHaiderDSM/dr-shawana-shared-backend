@@ -3,6 +3,8 @@ import { AuditedEntity } from '../../database/base.entity';
 import { ROLES, type Role } from '../../lib/permissions';
 import { Branch } from '../branches/branch.entity';
 
+export const ALL_BRANCH_BOOKING_BRANCH_CODE = 'LHR';
+
 export const STAFF_STATUSES = ['active', 'inactive'] as const;
 export type StaffStatus = (typeof STAFF_STATUSES)[number];
 
