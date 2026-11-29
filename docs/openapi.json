@@ -47111,6 +47111,27 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Send to get one page and `meta`; leave out for the whole list"
+            },
+            "required": false,
+            "description": "Send to get one page and `meta`; leave out for the whole list",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
           }
         ],
         "responses": {
@@ -47126,6 +47147,9 @@
                       "items": {
                         "$ref": "#/components/schemas/StockHold"
                       }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
                     }
                   },
                   "required": [
@@ -60225,6 +60249,27 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Send to get one page and `meta`; leave out for the whole list"
+            },
+            "required": false,
+            "description": "Send to get one page and `meta`; leave out for the whole list",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
           }
         ],
         "responses": {
@@ -60240,6 +60285,68 @@
                       "items": {
                         "$ref": "#/components/schemas/StockOutTransfer"
                       }
+                    },
+                    "meta": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/PageMeta"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "summary": {
+                              "type": "object",
+                              "properties": {
+                                "transfers": {
+                                  "type": "integer"
+                                },
+                                "qty": {
+                                  "type": "string"
+                                },
+                                "serials": {
+                                  "type": "integer"
+                                },
+                                "onTheWay": {
+                                  "type": "integer"
+                                },
+                                "destinations": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "code": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "code"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "transfers",
+                                "qty",
+                                "serials",
+                                "onTheWay",
+                                "destinations"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "summary"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [

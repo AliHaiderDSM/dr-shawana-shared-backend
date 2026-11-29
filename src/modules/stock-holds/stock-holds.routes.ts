@@ -31,7 +31,11 @@ stockHoldsRouter.get(
   canView,
   validate({ query: stockHoldListQuerySchema }),
   async (req, res) => {
-    sendOk(res, await stockHoldsService.list(viewerOf(req), validQuery(req, stockHoldListQuerySchema)));
+    const { items, meta } = await stockHoldsService.list(
+      viewerOf(req),
+      validQuery(req, stockHoldListQuerySchema),
+    );
+    sendOk(res, items, meta);
   },
 );
 

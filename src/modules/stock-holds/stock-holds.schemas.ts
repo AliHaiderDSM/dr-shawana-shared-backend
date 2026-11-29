@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalPageEnvelope, optionalPageFields } from '../../lib/optional-page';
 import { branchQuerySchema, dataEnvelope, errorResponses, idParamsSchema, jsonContent } from '../../lib/http';
 import { registry } from '../../lib/openapi';
 import { securedDocs } from '../../lib/openapi-crud';
@@ -60,6 +61,7 @@ export const stockHoldListQuerySchema = z.object({
   stockRequestId: z.uuid().optional(),
   search: z.string().trim().max(100).optional(),
   branchId: z.uuid().optional(),
+  ...optionalPageFields,
 });
 
 const person = z.object({ id: z.uuid(), name: z.string(), role: z.string() }).nullable();
@@ -107,7 +109,7 @@ registry.registerPath({
     'Labelled pieces under observation. The Super Admin and the Warehouse Keeper see every one, Dispatch Department staff see their own, other branches see the ones held on their stock requests.',
   request: { query: stockHoldListQuerySchema },
   responses: {
-    200: { description: 'Pieces', ...jsonContent(dataEnvelope(z.array(stockHoldSchema))) },
+    200: { description: 'Pieces', ...jsonContent(optionalPageEnvelope(stockHoldSchema)) },
     ...errorResponses,
   },
 });

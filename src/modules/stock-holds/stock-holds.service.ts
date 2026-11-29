@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type EntityManager } from 'typeorm';
 import { AppDataSource } from '../../database/data-source';
+import { pagedSql } from '../../lib/paged-sql';
 import { withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
@@ -327,12 +328,14 @@ export const stockHoldsService = {
         `(i.serial ILIKE ${n} OR p.name ILIKE ${n} OR h.hold_no ILIKE ${n} OR s.invoice_no ILIKE ${n} OR r.request_no ILIKE ${n})`,
       );
     }
-    const rows = (await AppDataSource.query(
+    const { rows, meta } = await pagedSql<HoldRow>(
       `${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-        ORDER BY (h.status = 'open') DESC, h.created_at DESC LIMIT 500`,
+        ORDER BY (h.status = 'open') DESC, h.created_at DESC`,
       params,
-    )) as HoldRow[];
-    return rows.map((r) => withActions(viewer, r));
+      query,
+      500,
+    );
+    return { items: rows.map((r) => withActions(viewer, r)), meta };
   },
 
   async openCount(viewer: HoldViewer) {

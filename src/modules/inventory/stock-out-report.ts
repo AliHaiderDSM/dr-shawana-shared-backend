@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AppDataSource } from '../../database/data-source';
 import { toQuantity } from '../../database/transformers';
-import { dataEnvelope, errorResponses, jsonContent, sendOk } from '../../lib/http';
+import { AppDataSource } from '../../database/data-source';
+import { errorResponses, jsonContent, pageMetaSchema, sendOk } from '../../lib/http';
+import { optionalPageFields } from '../../lib/optional-page';
+import { pagedSql } from '../../lib/paged-sql';
 import { registry } from '../../lib/openapi';
 import { securedDocs } from '../../lib/openapi-crud';
 import { dateInput } from '../../lib/validation';
@@ -17,6 +19,7 @@ const querySchema = z.object({
   toBranchId: z.uuid().optional(),
   status: z.enum(['received', 'on_the_way']).optional(),
   branchId: z.uuid().optional(),
+  ...optionalPageFields,
 });
 type Query = z.infer<typeof querySchema>;
 
@@ -47,7 +50,25 @@ registry.registerPath({
     'One line per transfer sent from stock: transfer and request numbers, destination, products with the scanned labels, who sent it and who received it. The Super Admin sees every branch without ?branchId=; a branch sees what it sent or got.',
   request: { query: querySchema },
   responses: {
-    200: { description: 'Transfers', ...jsonContent(dataEnvelope(z.array(transferSchema))) },
+    200: {
+      description: 'Transfers',
+      ...jsonContent(
+        z.object({
+          data: z.array(transferSchema),
+          meta: pageMetaSchema
+            .extend({
+              summary: z.object({
+                transfers: z.number().int(),
+                qty: z.string(),
+                serials: z.number().int(),
+                onTheWay: z.number().int(),
+                destinations: z.array(z.object({ id: z.uuid(), name: z.string(), code: z.string() })),
+              }),
+            })
+            .optional(),
+        }),
+      ),
+    },
     ...errorResponses,
   },
 });
@@ -84,14 +105,15 @@ async function report(viewer: string | null, query: Query) {
   if (query.status === 'received') where.push('so.received_at IS NOT NULL');
   if (query.status === 'on_the_way') where.push('so.received_at IS NULL');
 
-  const rows = (await AppDataSource.query(
-    `WITH lines AS (
+  const lines = `WITH lines AS (
        SELECT so.transfer_no, so.branch_id, so.to_branch_id, so.stock_request_id, so.received_at, so.received_by,
               so.created_by, so.created_at, so.date, so.product_id, so.qty,
               (SELECT array_agg(ii.serial ORDER BY ii.serial_no) FROM inventory_items ii WHERE ii.stock_out_id = so.id) AS serials
          FROM stock_outs so
         WHERE ${where.join(' AND ')}
-     )
+     )`;
+  const { rows, meta } = await pagedSql<Row>(
+    `${lines}
      SELECT l.transfer_no AS "transferNo", MIN(l.date)::text AS date, MIN(l.created_at) AS "sentAt",
             fb.name AS "fromName", fb.code AS "fromCode", tb.id AS "toId", tb.name AS "toName", tb.code AS "toCode",
             sr.request_no AS "requestNo",
@@ -109,12 +131,13 @@ async function report(viewer: string | null, query: Query) {
        LEFT JOIN staff_profiles rb ON rb.id = l.received_by
       GROUP BY l.transfer_no, fb.name, fb.code, tb.id, tb.name, tb.code, sr.request_no,
                cb.first_name, cb.last_name, cb.role, rb.first_name, rb.last_name
-      ORDER BY MIN(l.created_at) DESC
-      LIMIT 1000`,
+      ORDER BY MIN(l.created_at) DESC`,
     params,
-  )) as Row[];
+    query,
+    1000,
+  );
 
-  return rows.map((r) => {
+  const items = rows.map((r) => {
     const items = r.items.map((i) => ({
       product: i.product,
       qty: toQuantity(i.qty),
@@ -136,6 +159,37 @@ async function report(viewer: string | null, query: Query) {
       items,
     };
   });
+  return { items, meta: meta ? { ...meta, summary: await summaryOf(lines, params) } : undefined };
+}
+
+async function summaryOf(lines: string, params: unknown[]) {
+  const [[totals], destinations] = (await Promise.all([
+    AppDataSource.query(
+      `${lines}
+       SELECT COUNT(*)::int AS transfers, COALESCE(SUM(qty), 0)::text AS qty,
+              COALESCE(SUM(serials), 0)::int AS serials,
+              COUNT(*) FILTER (WHERE received IS NULL)::int AS "onTheWay"
+         FROM (SELECT transfer_no, SUM(qty) AS qty, SUM(COALESCE(cardinality(serials), 0)) AS serials,
+                      MAX(received_at) AS received
+                 FROM lines GROUP BY transfer_no) t`,
+      params,
+    ),
+    AppDataSource.query(
+      `${lines}
+       SELECT DISTINCT tb.id, tb.name, tb.code FROM lines l JOIN branches tb ON tb.id = l.to_branch_id ORDER BY tb.name`,
+      params,
+    ),
+  ])) as [
+    { transfers: number; qty: string; serials: number; onTheWay: number }[],
+    { id: string; name: string; code: string }[],
+  ];
+  return {
+    transfers: totals?.transfers ?? 0,
+    qty: toQuantity(totals?.qty ?? 0),
+    serials: totals?.serials ?? 0,
+    onTheWay: totals?.onTheWay ?? 0,
+    destinations,
+  };
 }
 
 export const stockOutReportRouter = Router();
@@ -148,6 +202,7 @@ stockOutReportRouter.get(
   validate({ query: querySchema }),
   async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    sendOk(res, await report(req.branchId ?? null, validQuery(req, querySchema)));
+    const { items, meta } = await report(req.branchId ?? null, validQuery(req, querySchema));
+    sendOk(res, items, meta);
   },
 );

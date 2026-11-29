@@ -76,6 +76,7 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 ## Optional paging
 
 - `GET /branch/stock-requests`, `GET /branch/incoming-stock` and `GET /branch/inventory/write-offs` take optional `page` and `pageSize`. With `page` they return one page plus `meta`; without it they return the whole list as before (capped at 300 / 300 / 500).
+- `GET /branch/stock-holds` and `GET /branch/inventory/stock-out-report` take them too (whole list capped at 500 / 1000). The stock-out report's paged `meta` also carries `summary` (transfers, qty, serials, onTheWay, destinations) for all matching transfers.
 - `GET /branch/sales/delivery-slips` takes the same fields; with `page` the data also carries `meta` and `totalQty` (all matching orders).
 
 ## Appointment rules

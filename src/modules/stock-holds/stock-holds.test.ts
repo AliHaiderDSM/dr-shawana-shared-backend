@@ -184,6 +184,9 @@ describe('Pieces under observation', () => {
       }),
     ]);
     const branchList = await as(lahoreAdmin, 'get', '/branch/stock-holds');
+    const branchPage = await as(lahoreAdmin, 'get', '/branch/stock-holds?page=1&pageSize=1');
+    expect(branchPage.body.data).toHaveLength(Math.min(1, branchList.body.data.length));
+    expect(branchPage.body.meta).toMatchObject({ page: 1, total: branchList.body.data.length });
     expect(branchList.body.data).toHaveLength(1);
     expect(branchList.body.data[0].canDecide).toBe(false);
     expect((await as(dispatcher, 'get', '/branch/stock-holds')).body.data).toEqual([]);

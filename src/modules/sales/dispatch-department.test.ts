@@ -300,6 +300,14 @@ describe('Dispatch Department ships every online order from its own stock', () =
       receivedAt: expect.any(String),
     });
 
+    const firstPage = await as(superAdmin, 'get', '/branch/inventory/stock-out-report?page=1&pageSize=1');
+    expect(firstPage.body.data).toHaveLength(1);
+    expect(firstPage.body.meta).toMatchObject({ page: 1, pageSize: 1, total: all.body.data.length });
+    expect(firstPage.body.meta.summary).toMatchObject({
+      transfers: all.body.data.length,
+      destinations: expect.arrayContaining([expect.objectContaining({ id: dispatchId })]),
+    });
+
     const seenByDispatch = await as(dispatcher, 'get', '/branch/inventory/stock-out-report');
     expect(seenByDispatch.body.data.map((t: { to: { id: string } }) => t.to.id)).toContain(dispatchId);
     const onTheWay = await as(
