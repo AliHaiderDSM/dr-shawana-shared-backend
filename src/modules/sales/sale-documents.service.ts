@@ -38,12 +38,12 @@ async function header(branchId: string) {
 
 export const saleDocumentsService = {
   async bill(branchId: string, id: string) {
-    const sale = await salesService.getRecord(branchId, id);
+    const sale = await salesService.getOrderRecord(branchId, id);
     const patient = await repo(Patient).findOneBy({ id: sale.patientId });
     const dto = salesService.toDto(sale);
     const payments = (sale.payments ?? []).map(toSalePaymentDto);
     return {
-      ...(await header(branchId)),
+      ...(await header(sale.branchId)),
       customer: patient
         ? { name: patient.name, phone: patient.phone, address: patient.address, city: patient.city }
         : null,

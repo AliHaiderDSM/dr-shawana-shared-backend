@@ -328,6 +328,10 @@ describe('Dispatch Department ships every online order from its own stock', () =
       tracked: true,
     });
 
+    const bill = await as(dispatcher, 'get', `/branch/sales/${order.id}/bill`);
+    expect(bill.status).toBe(200);
+    expect(bill.body.data.branch.name).toBe('Lahore');
+
     const calendar = await as(dispatcher, 'get', '/branch/sales/delivery-calendar?month=2026-10');
     expect(calendar.body.data.awaiting.orders).toBe(2);
 

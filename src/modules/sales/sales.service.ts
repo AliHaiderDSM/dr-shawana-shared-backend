@@ -679,6 +679,7 @@ async function audit(
 
 export const salesService = {
   getRecord: getSale,
+  getOrderRecord: getOrder,
   toDto: toSaleDto,
 
   async list(branchId: string | null, query: SaleListQuery) {
