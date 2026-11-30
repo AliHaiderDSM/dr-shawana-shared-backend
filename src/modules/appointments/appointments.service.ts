@@ -82,12 +82,39 @@ function balanceOf(fee: Decimal | string | null | undefined, paid: AppointmentPa
 }
 
 const ENTRY_NAME_SQL = `COALESCE(NULLIF(trim((SELECT sp.first_name || ' ' || sp.last_name FROM staff_profiles sp WHERE sp.id = a.created_by)), ''), a.entered_by_name)`;
-const ENTRY_KEY_SQL = `trim(regexp_replace(lower(${ENTRY_NAME_SQL}), '[^a-z0-9]+', ' ', 'g'))`;
-const entryKey = (name: string) =>
+const SAME_PERSON: Record<string, string> = {
+  'amna rafiq': 'amna rafique',
+  ayesha: 'ayesha malik',
+};
+const RAW_ENTRY_KEY_SQL = `trim(regexp_replace(lower(${ENTRY_NAME_SQL}), '[^a-z0-9]+', ' ', 'g'))`;
+const ENTRY_KEY_SQL = `CASE ${RAW_ENTRY_KEY_SQL} ${Object.entries(SAME_PERSON)
+  .map(([alias, key]) => `WHEN '${alias}' THEN '${key}'`)
+  .join(' ')} ELSE ${RAW_ENTRY_KEY_SQL} END`;
+const rawEntryKey = (name: string) =>
   name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+const entryKey = (name: string) => SAME_PERSON[rawEntryKey(name)] ?? rawEntryKey(name);
+
+interface EntryName {
+  name: string;
+  staff: boolean;
+  count: number;
+}
+
+const entryRank = (entry: EntryName) => [
+  entry.staff ? 1 : 0,
+  rawEntryKey(entry.name) === entryKey(entry.name) ? 1 : 0,
+  entry.count,
+];
+
+function outranks(candidate: EntryName, current: EntryName | undefined) {
+  if (!current) return true;
+  const [a, b] = [entryRank(candidate), entryRank(current)];
+  const at = a.findIndex((value, i) => value !== b[i]);
+  return at !== -1 && a[at]! > b[at]!;
+}
 
 function toAppointmentDto(a: Appointment, paid: AppointmentPayment[] = []) {
   const { patient, doctor, payments: _payments, ...rest } = withoutInternals(a);
@@ -441,17 +468,13 @@ export const appointmentsService = {
         GROUP BY 1, 2`,
       [branchId],
     )) as { name: string | null; staff: boolean; count: number }[];
-    const best = new Map<string, { name: string; staff: boolean; count: number }>();
+    const best = new Map<string, EntryName>();
     for (const row of rows) {
       if (!row.name) continue;
       const key = entryKey(row.name);
       if (!key) continue;
-      const current = best.get(key);
-      const better =
-        !current ||
-        (row.staff && !current.staff) ||
-        (row.staff === current.staff && row.count > current.count);
-      if (better) best.set(key, { name: row.name, staff: row.staff, count: row.count });
+      const candidate = { name: row.name, staff: row.staff, count: row.count };
+      if (outranks(candidate, best.get(key))) best.set(key, candidate);
     }
     return [...best.values()]
       .map((b) => b.name)
