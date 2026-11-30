@@ -501,6 +501,26 @@ describe('Main Warehouse transfers to branches', () => {
     });
     const branch = await asBranch('get', '/branch/inventory/report?from=2026-10-01&to=2026-12-31');
     expect(branch.body.data.perBranch).toBe(false);
+
+    await AppDataSource.query(
+      `INSERT INTO products (branch_id, name, category_id, status)
+       SELECT branch_id, 'Retired Copy', category_id, 'inactive' FROM products WHERE id = $1`,
+      [lahoreToner],
+    );
+    await AppDataSource.query(`UPDATE products SET status = 'inactive' WHERE id = $1`, [lahoreToner]);
+    const names = (
+      (await asBranch('get', '/branch/inventory/report?from=2026-10-01&to=2026-12-31')).body.data.rows as {
+        productId: string;
+        name: string;
+      }[]
+    ).map((r) => r.productId);
+    expect(names).toContain(lahoreToner);
+    expect(
+      (await AppDataSource.query(`SELECT id FROM products WHERE name = 'Retired Copy'`)).map(
+        (r: { id: string }) => names.includes(r.id),
+      ),
+    ).toEqual([false]);
+    await AppDataSource.query(`UPDATE products SET status = 'active' WHERE id = $1`, [lahoreToner]);
   });
 
   it('filters the inventory report by stock to, and lists every branch sale for the Super Admin', async () => {

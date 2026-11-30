@@ -293,7 +293,9 @@ export const inventoryService = {
            FROM products p
            LEFT JOIN categories c ON c.id = p.category_id
            LEFT JOIN stock_movements m ON m.product_id = p.id AND m.branch_id = p.branch_id
-          WHERE p.branch_id = $1 AND p.deleted_at IS NULL ${filters.map((f) => `AND ${f}`).join(' ')}
+          WHERE p.branch_id = $1 AND p.deleted_at IS NULL
+            AND (p.status = 'active' OR EXISTS (SELECT 1 FROM stock_movements x WHERE x.product_id = p.id))
+            ${filters.map((f) => `AND ${f}`).join(' ')}
           GROUP BY p.id, p.name, c.name
           ORDER BY p.name ASC`,
       params,
