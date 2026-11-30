@@ -528,6 +528,10 @@ describe('POS sales', () => {
       total: everywhere.body.data.slips.length,
     });
     expect(paged.body.data.totalQty).toEqual(expect.any(String));
+    const allDates = await api('get', '/branch/sales/delivery-slips', deliveryPrint);
+    const numbers = (allDates.body.data.slips as { invoiceNo: string }[]).map((r) => r.invoiceNo);
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(numbers).toEqual([...numbers].sort().reverse());
   });
 
   it('keeps roles and branches apart', async () => {

@@ -3,7 +3,6 @@ import { toQuantity } from '../../database/transformers';
 import { repo } from '../../database/transaction';
 import { AppError } from '../../lib/errors';
 import { DEFAULT_PAGE_SIZE, pageMeta } from '../../lib/pagination';
-import { today } from '../../lib/validation';
 import { Branch } from '../branches/branch.entity';
 import { companyService } from '../company/company.service';
 import { Patient } from '../patients/patient.entity';
@@ -82,7 +81,7 @@ export const saleDocumentsService = {
   },
 
   async deliverySlips(branchId: string | null, query: DeliverySlipsQuery) {
-    const from = query.from ?? (query.invoiceFrom || query.invoiceTo || query.saleIds ? undefined : today());
+    const from = query.from;
     const to = query.to ?? from;
     const viewer = branchId ? await repo(Branch).findOneBy({ id: branchId }) : null;
     const filtered = (qb: SelectQueryBuilder<Sale>) => {
@@ -98,7 +97,8 @@ export const saleDocumentsService = {
           : 'sale.date';
       if (from) qb.andWhere(`${dateColumn} >= :from`, { from });
       if (to) qb.andWhere(`${dateColumn} <= :to`, { to });
-      if (query.invoiceFrom) qb.andWhere('sale.invoiceSeq >= :invoiceFrom', { invoiceFrom: query.invoiceFrom });
+      if (query.invoiceFrom)
+        qb.andWhere('sale.invoiceSeq >= :invoiceFrom', { invoiceFrom: query.invoiceFrom });
       if (query.invoiceTo) qb.andWhere('sale.invoiceSeq <= :invoiceTo', { invoiceTo: query.invoiceTo });
       return qb;
     };
@@ -110,8 +110,7 @@ export const saleDocumentsService = {
         .leftJoinAndSelect('sale.items', 'item', 'item.deletedAt IS NULL')
         .leftJoinAndSelect('item.product', 'product'),
     )
-      .orderBy('sale.date', 'DESC')
-      .addOrderBy('branch.code', 'ASC')
+      .orderBy('branch.code', 'ASC')
       .addOrderBy('sale.invoiceSeq', 'DESC');
     const size = query.pageSize ?? DEFAULT_PAGE_SIZE;
     const [rows, total] = query.page

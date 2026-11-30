@@ -227,7 +227,7 @@ export const saleListQuerySchema = listQuerySchema(['date', 'createdAt', 'invoic
 export const deliverySlipsQuerySchema = z.object({
   patientId: z.uuid().optional(),
   saleType: z.enum(SALE_TYPES).optional(),
-  from: dateInput.optional().openapi({ description: 'Defaults to today, as posSoft' }),
+  from: dateInput.optional().openapi({ description: 'Left out: every date' }),
   to: dateInput.optional(),
   invoiceFrom: z.coerce.number().int().positive().optional(),
   invoiceTo: z.coerce.number().int().positive().optional(),

@@ -56986,10 +56986,10 @@
               "type": "string",
               "format": "date",
               "example": "2026-09-30",
-              "description": "Defaults to today, as posSoft"
+              "description": "Left out: every date"
             },
             "required": false,
-            "description": "Defaults to today, as posSoft",
+            "description": "Left out: every date",
             "name": "from",
             "in": "query"
           },
