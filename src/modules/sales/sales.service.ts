@@ -59,7 +59,7 @@ const saleItems = branchScopedRepository(SaleItem, 'si');
 const salePayments = branchScopedRepository(SalePayment, 'sp');
 const paymentProofs = branchScopedRepository(SalePaymentProof, 'proof');
 
-const OWN_ONLY_ROLES = new Set(['front_desk', 'team_manager']);
+const OWN_ONLY_ROLES = new Set(['front_desk', 'team_manager', 'sales']);
 const REFERENCE = 'sale';
 
 interface Line {

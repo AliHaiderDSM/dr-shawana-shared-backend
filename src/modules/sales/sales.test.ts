@@ -995,4 +995,29 @@ describe('POS sales', () => {
     expect(res.body.data.payments[0].date).toBe(yesterday);
     await api('delete', `/branch/sales/${res.body.data.id}`, admin).expect(204);
   });
+
+  it('gives the Sales role sales, customers and returns but no appointments', async () => {
+    const salesUser = await createStaff(fake, { role: 'sales', branchId: ownerBranch });
+    const sale = await api('post', '/branch/sales', salesUser).send({
+      patientId,
+      saleType: 'office',
+      items: [{ productId: toner, qty: '1' }],
+      payments: pay(),
+    });
+    expect(sale.status).toBe(201);
+    expect((await api('get', '/branch/patients', salesUser)).status).toBe(200);
+    expect((await api('get', '/branch/returns', salesUser)).status).toBe(200);
+    expect((await api('get', '/branch/appointments', salesUser)).status).toBe(403);
+    expect((await api('get', '/branch/consultations', salesUser)).status).toBe(403);
+    const byAdmin = await api('post', '/branch/sales', admin).send({
+      patientId,
+      saleType: 'office',
+      items: [{ productId: toner, qty: '1' }],
+      payments: pay(),
+    });
+    expect(byAdmin.status).toBe(201);
+    expect((await api('delete', `/branch/sales/${byAdmin.body.data.id}`, salesUser)).status).toBe(403);
+    expect((await api('delete', `/branch/sales/${byAdmin.body.data.id}`, admin)).status).toBe(204);
+    expect((await api('delete', `/branch/sales/${sale.body.data.id}`, salesUser)).status).toBe(204);
+  });
 });

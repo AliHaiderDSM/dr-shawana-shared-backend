@@ -39,6 +39,17 @@ describe('permission matrix (posSoft menus)', () => {
     expect(hasPermission('front_desk', 'expenses.view')).toBe(false);
   });
 
+  it('gives the Sales role only sales work', () => {
+    expect(hasPermission('sales', 'sales.create')).toBe(true);
+    expect(hasPermission('sales', 'patients.create')).toBe(true);
+    expect(hasPermission('sales', 'patients.delete')).toBe(false);
+    expect(hasPermission('sales', 'returns.create')).toBe(true);
+    expect(hasPermission('sales', 'appointments.view')).toBe(false);
+    expect(hasPermission('sales', 'prescriptions.view')).toBe(false);
+    expect(hasPermission('sales', 'stock.update')).toBe(false);
+    expect(canManageRole('branch_admin', 'sales')).toBe(true);
+  });
+
   it('limits delivery print to delivery slips', () => {
     expect(permissionsFor('delivery_print')).toEqual(['dashboard.view', 'deliveryReport.view']);
   });
