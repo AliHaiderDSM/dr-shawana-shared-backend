@@ -124,6 +124,7 @@ describe('GDN day-end report', () => {
       (o: { fromBefore: boolean; status: string }) => o.fromBefore && o.status === 'dispatched',
     );
     expect(early).toMatchObject({ date: '2026-10-20', dispatchedOn: '2026-10-21', waitingDays: 1 });
+    expect(Number.isNaN(Date.parse(early.enteredAt))).toBe(false);
 
     const third = (await report(dispatcher, '2026-10-22')).body.data.summary;
     expect(third).toMatchObject({

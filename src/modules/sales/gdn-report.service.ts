@@ -11,6 +11,7 @@ interface OrderRow {
   invoiceNo: string;
   gdnNo: string | null;
   date: string;
+  enteredAt: Date;
   dispatchedOn: string | null;
   cancelledOn: string | null;
   deliveryStatus: string;
@@ -55,7 +56,7 @@ export const gdnReportService = {
       branchId,
     ])) as { name: string; code: string }[];
     if (!branch) throw AppError.notFound('Branch');
-    const select = `SELECT s.id, s.sale_type AS "saleType", s.invoice_no AS "invoiceNo", s.gdn_no AS "gdnNo", s.date::text AS date,
+    const select = `SELECT s.id, s.sale_type AS "saleType", s.invoice_no AS "invoiceNo", s.gdn_no AS "gdnNo", s.date::text AS date, s.created_at AS "enteredAt",
               s.dispatched_on::text AS "dispatchedOn", s.cancelled_on::text AS "cancelledOn",
               s.delivery_status AS "deliveryStatus", s.payment_status AS "paymentStatus",
               s.total::text AS total, s.received::text AS received, s.remaining::text AS remaining,
@@ -112,6 +113,7 @@ export const gdnReportService = {
         invoiceNo: r.invoiceNo,
         gdnNo: dispatchedToday ? r.gdnNo : null,
         date: r.date,
+        enteredAt: new Date(r.enteredAt).toISOString(),
         saleType: r.saleType,
         dispatchedOn: dispatchedToday ? (r.dispatchedOn ?? r.date) : null,
         status: dispatchedToday ? 'dispatched' : cancelledToday ? 'cancelled' : 'pending',
