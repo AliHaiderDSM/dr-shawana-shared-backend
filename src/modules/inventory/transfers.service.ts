@@ -52,13 +52,18 @@ async function productIn(manager: EntityManager, actor: Actor, branchId: string,
   if (!source) throw AppError.notFound('Product');
   const originId = (source.origin_product_id as string | null) ?? sourceProductId;
   const [linked] = (await manager.query(
-    'SELECT id FROM products WHERE branch_id = $1 AND (origin_product_id = $2 OR id = $2) AND deleted_at IS NULL',
+    `SELECT id FROM products WHERE branch_id = $1 AND (origin_product_id = $2 OR id = $2) AND deleted_at IS NULL
+      ORDER BY (status = 'active') DESC, created_at DESC LIMIT 1`,
     [branchId, originId],
   )) as { id: string }[];
   if (linked) return linked.id;
   const [sameName] = (await manager.query(
-    `SELECT id FROM products WHERE branch_id = $1 AND lower(name) = lower($2)
-        AND origin_product_id IS NULL AND deleted_at IS NULL LIMIT 1`,
+    `SELECT p.id FROM products p
+       LEFT JOIN products o ON o.id = p.origin_product_id
+       LEFT JOIN branches ob ON ob.id = o.branch_id
+      WHERE p.branch_id = $1 AND lower(trim(p.name)) = lower(trim($2)) AND p.deleted_at IS NULL
+        AND (p.origin_product_id IS NULL OR ob.kind::text IS DISTINCT FROM 'warehouse')
+      ORDER BY (p.status = 'active') DESC, p.created_at LIMIT 1`,
     [branchId, source.name],
   )) as { id: string }[];
   if (sameName) {

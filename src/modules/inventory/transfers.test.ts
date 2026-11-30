@@ -101,6 +101,7 @@ describe('Main Warehouse transfers to branches', () => {
         categoryId: lahoreCategory,
       })
     ).body.data.id;
+    await AppDataSource.query(`UPDATE products SET origin_product_id = id WHERE id = $1`, [lahoreToner]);
     patientId = (
       await asBranch('post', '/branch/patients', lahoreDesk).send({
         name: 'Sana',
@@ -219,6 +220,11 @@ describe('Main Warehouse transfers to branches', () => {
     const lahoreSerum = lahoreProducts.find((p) => p.name === 'Vitamin C Serum')!;
     expect(lahoreSerum).toMatchObject({ trackSerials: true, category: { name: 'Skin' } });
     expect(lahoreProducts.filter((p) => p.name.toLowerCase() === 'rose toner')).toHaveLength(1);
+    const [relinked] = (await AppDataSource.query(
+      `SELECT origin_product_id AS origin FROM products WHERE id = $1`,
+      [lahoreToner],
+    )) as { origin: string }[];
+    expect(relinked?.origin).toBe(toner);
     expect(await stockOf(lahoreSerum.id, lahoreId)).toBe('4.000');
     expect(await stockOf(lahoreToner, lahoreId)).toBe('30.000');
 
