@@ -1,3 +1,4 @@
+import { AppDataSource } from '../../database/data-source';
 import request from 'supertest';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
@@ -198,6 +199,37 @@ describe('booking appointments for other branches', () => {
       booker,
     );
     expect(byDoctor.status).toBe(200);
+    const names = await api('get', '/branch/appointments/entry-names?otherBranches=true', booker);
+    expect(names.status).toBe(200);
+    const bookerName = (everyone.body.data as { id: string; createdByName: string }[]).find(
+      (a) => a.id === bookedId,
+    )!.createdByName;
+    expect(names.body.data).toContain(bookerName);
+    const byEntry = await api(
+      'get',
+      `/branch/appointments/other-branches?enteredBy=${encodeURIComponent(bookerName)}`,
+      booker,
+    );
+    expect(byEntry.body.data.map((a: { id: string }) => a.id)).toEqual([bookedId]);
+
+    await AppDataSource.query(
+      `UPDATE appointments SET created_by = NULL, entered_by_name = 'Zainab Yaseen' WHERE id = $1`,
+      [other.body.data.id],
+    );
+    const ownNames = await api('get', '/branch/appointments/entry-names', islamabadDesk);
+    expect(ownNames.body.data).toEqual(expect.arrayContaining(['Zainab Yaseen', bookerName]));
+    const imported = await api('get', '/branch/appointments?enteredBy=Zainab%20Yaseen', islamabadDesk);
+    expect(imported.body.data.map((a: { id: string }) => a.id)).toEqual([other.body.data.id]);
+    const counted = await api(
+      'get',
+      '/branch/appointments/summary?enteredBy=Zainab%20Yaseen&status=completed',
+      islamabadDesk,
+    );
+    expect(counted.body.data.appointments).toBe(1);
+    expect((await api('get', '/branch/appointments/entry-names?otherBranches=true', lahoreDesk)).status).toBe(
+      403,
+    );
+
     const mine = await api('get', '/branch/appointments/other-branches?mine=true', booker);
     expect(mine.body.data).toEqual([expect.objectContaining({ id: bookedId, bookedByMe: true })]);
   });

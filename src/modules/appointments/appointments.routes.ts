@@ -26,6 +26,7 @@ import { appointmentRefundsService } from './appointment-refunds.service';
 import {
   appointmentListQuerySchema,
   otherBranchesQuerySchema,
+  entryNamesQuerySchema,
   appointmentStatusSchema,
   appointmentSummaryQuerySchema,
   attachmentParamsSchema,
@@ -117,6 +118,17 @@ const otherBranchBooker = (req: Request) => {
 appointmentsRouter.get(`${path}/booking-branches`, can('create'), async (req, res) => {
   sendOk(res, await appointmentsService.bookingBranches(otherBranchBooker(req).branchId));
 });
+
+appointmentsRouter.get(
+  `${path}/entry-names`,
+  can('view'),
+  validate({ query: entryNamesQuerySchema }),
+  async (req, res) => {
+    const otherBranches = validQuery(req, entryNamesQuerySchema).otherBranches === 'true';
+    const branchId = otherBranches ? otherBranchBooker(req).branchId : branchIdOf(req);
+    sendOk(res, await appointmentsService.entryNames(branchId, otherBranches));
+  },
+);
 
 appointmentsRouter.get(`${path}/booking-doctors`, can('view'), async (req, res) => {
   sendOk(res, await appointmentsService.bookingDoctors(otherBranchBooker(req).branchId));

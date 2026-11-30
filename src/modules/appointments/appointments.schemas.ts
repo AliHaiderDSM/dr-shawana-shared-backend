@@ -170,6 +170,15 @@ export const appointmentListQuerySchema = listQuerySchema(
   to: dateInput.optional(),
   visitType: z.enum(VISIT_TYPES).optional(),
   createdBy: z.uuid().optional(),
+  enteredBy: z
+    .string()
+    .trim()
+    .min(1)
+    .max(150)
+    .optional()
+    .openapi({
+      description: 'Entry By name: the staff member who booked it, or the posSoft user for imported ones',
+    }),
   createdOn: dateInput
     .optional()
     .openapi({ description: 'Booking date (posSoft "appointment date" filter)' }),
@@ -201,11 +210,19 @@ export const appointmentSummaryQuerySchema = z
     bhrtStatus: z.enum(BHRT_STATUSES).optional(),
     repeat: z.enum(['true', 'false']).optional(),
     search: z.string().trim().max(100).optional(),
+    enteredBy: z.string().trim().min(1).max(150).optional(),
   })
   .refine((v) => !v.from || !v.to || v.to >= v.from, {
     message: '"to" must not be before "from"',
     path: ['to'],
   });
+
+export const entryNamesQuerySchema = z.object({
+  otherBranches: z
+    .enum(['true', 'false'])
+    .optional()
+    .openapi({ description: 'true: names from the other branches (book-for-all-branches staff)' }),
+});
 
 export const appointmentSummarySchema = registry.register(
   'AppointmentSummary',
@@ -537,6 +554,18 @@ registry.registerPath({
       description: 'Branches',
       ...jsonContent(dataEnvelope(z.array(z.object({ id: z.uuid(), code: z.string(), name: z.string() })))),
     },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...appointmentDocs,
+  method: 'get',
+  path: '/branch/appointments/entry-names',
+  summary: 'Names for the Entry By filter: staff who booked appointments and posSoft users of imported ones',
+  request: { query: entryNamesQuerySchema },
+  responses: {
+    200: { description: 'Names', ...jsonContent(dataEnvelope(z.array(z.string()))) },
     ...errorResponses,
   },
 });

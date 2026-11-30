@@ -81,6 +81,8 @@ function balanceOf(fee: Decimal | string | null | undefined, paid: AppointmentPa
   };
 }
 
+const ENTRY_NAME_SQL = `COALESCE(NULLIF(trim((SELECT sp.first_name || ' ' || sp.last_name FROM staff_profiles sp WHERE sp.id = a.created_by)), ''), a.entered_by_name)`;
+
 function toAppointmentDto(a: Appointment, paid: AppointmentPayment[] = []) {
   const { patient, doctor, payments: _payments, ...rest } = withoutInternals(a);
   return {
@@ -238,6 +240,7 @@ export const appointmentsService = {
     if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
     if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
     if (query.createdBy) qb.andWhere('a.createdBy = :createdBy', { createdBy: query.createdBy });
+    if (query.enteredBy) qb.andWhere(`${ENTRY_NAME_SQL} = :enteredBy`, { enteredBy: query.enteredBy });
     if (query.bhrtStatus) qb.andWhere('patient.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
     if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
     if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
@@ -362,6 +365,7 @@ export const appointmentsService = {
       .andWhere("branch.kind::text = 'branch'")
       .andWhere('a.branch_id <> :ownBranchId', { ownBranchId: booker.branchId });
     if (booker.onlyMine) qb.andWhere('a.createdBy = :bookedBy', { bookedBy: booker.userId });
+    if (query.enteredBy) qb.andWhere(`${ENTRY_NAME_SQL} = :enteredBy`, { enteredBy: query.enteredBy });
     if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
     if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.status) qb.andWhere('a.status = :status', { status: query.status });
@@ -418,6 +422,19 @@ export const appointmentsService = {
         ORDER BY name`,
       [ownBranchId],
     )) as { id: string; code: string; name: string }[];
+  },
+
+  async entryNames(branchId: string, otherBranches: boolean) {
+    const rows = (await AppDataSource.query(
+      `SELECT DISTINCT ${ENTRY_NAME_SQL} AS name
+         FROM appointments a JOIN branches b ON b.id = a.branch_id
+        WHERE a.deleted_at IS NULL
+          AND ${otherBranches ? "a.branch_id <> $1 AND b.kind::text = 'branch'" : 'a.branch_id = $1'}`,
+      [branchId],
+    )) as { name: string | null }[];
+    return rows
+      .flatMap((r) => (r.name ? [r.name] : []))
+      .sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
   },
 
   async bookingDoctors(ownBranchId: string) {
@@ -498,6 +515,7 @@ export const appointmentsService = {
     if (query.mode) add('a.mode = ?', query.mode);
     if (query.visitType) add('a.visit_type = ?', query.visitType);
     if (query.bhrtStatus) add('p.bhrt_status = ?', query.bhrtStatus);
+    if (query.enteredBy) add(`${ENTRY_NAME_SQL} = ?`, query.enteredBy);
     if (query.repeat === 'true') where.push('a.repeat_no IS NOT NULL');
     if (query.repeat === 'false') where.push('a.repeat_no IS NULL');
     if (query.search) {

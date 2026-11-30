@@ -37022,6 +37022,18 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
+              "maxLength": 150,
+              "description": "Entry By name: the staff member who booked it, or the posSoft user for imported ones"
+            },
+            "required": false,
+            "description": "Entry By name: the staff member who booked it, or the posSoft user for imported ones",
+            "name": "enteredBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "date",
               "example": "2026-09-30",
               "description": "Booking date (posSoft \"appointment date\" filter)"
@@ -37294,6 +37306,108 @@
                           "code",
                           "name"
                         ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/appointments/entry-names": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Names for the Entry By filter: staff who booked appointments and posSoft users of imported ones",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true: names from the other branches (book-for-all-branches staff)"
+            },
+            "required": false,
+            "description": "true: names from the other branches (book-for-all-branches staff)",
+            "name": "otherBranches",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
                       }
                     }
                   },
@@ -37636,6 +37750,18 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
+              "maxLength": 150,
+              "description": "Entry By name: the staff member who booked it, or the posSoft user for imported ones"
+            },
+            "required": false,
+            "description": "Entry By name: the staff member who booked it, or the posSoft user for imported ones",
+            "name": "enteredBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "date",
               "example": "2026-09-30",
               "description": "Booking date (posSoft \"appointment date\" filter)"
@@ -37924,6 +38050,18 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
+              "maxLength": 150,
+              "description": "Entry By name: the staff member who booked it, or the posSoft user for imported ones"
+            },
+            "required": false,
+            "description": "Entry By name: the staff member who booked it, or the posSoft user for imported ones",
+            "name": "enteredBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "date",
               "example": "2026-09-30",
               "description": "Booking date (posSoft \"appointment date\" filter)"
@@ -38198,6 +38336,18 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
+              "maxLength": 150,
+              "description": "Entry By name: the staff member who booked it, or the posSoft user for imported ones"
+            },
+            "required": false,
+            "description": "Entry By name: the staff member who booked it, or the posSoft user for imported ones",
+            "name": "enteredBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "date",
               "example": "2026-09-30",
               "description": "Booking date (posSoft \"appointment date\" filter)"
@@ -38418,6 +38568,16 @@
             },
             "required": false,
             "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            },
+            "required": false,
+            "name": "enteredBy",
             "in": "query"
           }
         ],
