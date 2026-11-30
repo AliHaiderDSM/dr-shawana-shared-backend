@@ -18860,12 +18860,32 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "serial": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "serial",
+                      "reason"
+                    ]
+                  },
+                  "description": "Labels the branch marked missing or damaged on receipt; the rest arrived"
                 }
               },
               "required": [
                 "product",
                 "qty",
-                "serials"
+                "serials",
+                "issues"
               ]
             }
           }

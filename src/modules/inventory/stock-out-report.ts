@@ -38,7 +38,18 @@ const transferSchema = registry.register(
     products: z.number().int(),
     qty: z.string(),
     serials: z.number().int(),
-    items: z.array(z.object({ product: z.string(), qty: z.string(), serials: z.array(z.string()) })),
+    items: z.array(
+      z.object({
+        product: z.string(),
+        qty: z.string(),
+        serials: z.array(z.string()),
+        issues: z
+          .array(z.object({ serial: z.string(), reason: z.string() }))
+          .openapi({
+            description: 'Labels the branch marked missing or damaged on receipt; the rest arrived',
+          }),
+      }),
+    ),
   }),
 );
 
@@ -88,7 +99,12 @@ interface Row {
   receivedAt: Date | null;
   receivedBy: string | null;
   qty: string;
-  items: { product: string; qty: string; serials: string[] | null }[];
+  items: {
+    product: string;
+    qty: string;
+    serials: string[] | null;
+    issues: { serial: string; reason: string }[] | null;
+  }[];
 }
 
 async function report(viewer: string | null, query: Query) {
@@ -108,7 +124,10 @@ async function report(viewer: string | null, query: Query) {
   const lines = `WITH lines AS (
        SELECT so.transfer_no, so.branch_id, so.to_branch_id, so.stock_request_id, so.received_at, so.received_by,
               so.created_by, so.created_at, so.date, so.product_id, so.qty,
-              (SELECT array_agg(ii.serial ORDER BY ii.serial_no) FROM inventory_items ii WHERE ii.stock_out_id = so.id) AS serials
+              (SELECT array_agg(ii.serial ORDER BY ii.serial_no) FROM inventory_items ii WHERE ii.stock_out_id = so.id) AS serials,
+              (SELECT json_agg(json_build_object('serial', ii.serial, 'reason', h.reason) ORDER BY ii.serial_no)
+                 FROM stock_holds h JOIN inventory_items ii ON ii.id = h.item_id
+                WHERE h.transfer_no = so.transfer_no AND ii.stock_out_id = so.id) AS issues
          FROM stock_outs so
         WHERE ${where.join(' AND ')}
      )`;
@@ -121,7 +140,7 @@ async function report(viewer: string | null, query: Query) {
             MAX(l.received_at) AS "receivedAt",
             NULLIF(TRIM(CONCAT(rb.first_name, ' ', rb.last_name)), '') AS "receivedBy",
             SUM(l.qty)::text AS qty,
-            json_agg(json_build_object('product', p.name, 'qty', l.qty::text, 'serials', l.serials) ORDER BY p.name) AS items
+            json_agg(json_build_object('product', p.name, 'qty', l.qty::text, 'serials', l.serials, 'issues', l.issues) ORDER BY p.name) AS items
        FROM lines l
        JOIN branches fb ON fb.id = l.branch_id
        JOIN products p ON p.id = l.product_id
@@ -142,6 +161,7 @@ async function report(viewer: string | null, query: Query) {
       product: i.product,
       qty: toQuantity(i.qty),
       serials: i.serials ?? [],
+      issues: (i.issues ?? []).map((issue) => ({ serial: issue.serial, reason: String(issue.reason) })),
     }));
     return {
       transferNo: r.transferNo,

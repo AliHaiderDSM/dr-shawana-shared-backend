@@ -88,6 +88,7 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 - Stock booked by online orders: a pending online sale holds its stock (`reservedQuantity` in `GET /branch/inventory/stock`, and the shortage check on new sales) only when a staff member of this system created it. Pending online sales imported from posSoft (`created_by` empty) never hold stock.
 - Entry By filter: `enteredBy=<name>` on `GET /branch/appointments`, `/summary` and `/other-branches` matches the staff member who booked it, or the posSoft user (`entered_by_name`) for imported appointments. `GET /branch/appointments/entry-names` lists the names of the branch (`otherBranches=true`: of the other branches, for book-for-all-branches staff).
 - Labels of a document: `GET /branch/inventory/items?source=stock_in&sourceId=<id>` lists every piece that document created, also the ones this branch has since sent to other branches (like `includeSent=true`), so a store receipt reprints all its labels.
+- Stock out report: each item carries `issues` (labels the branch marked missing or damaged when it received the transfer); every other label of a received transfer arrived.
 - Product images: a branch product without its own image shows the image of the warehouse product it came from (`originProductId`).
 
 ## Consultation rules

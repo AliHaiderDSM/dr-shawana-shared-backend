@@ -368,6 +368,11 @@ describe('Pieces under observation', () => {
     expect(incoming.items[0].issues).toEqual([
       expect.objectContaining({ serial: serials[8], reason: 'missing', status: 'open' }),
     ]);
+    const report = await as(lahoreAdmin, 'get', '/branch/inventory/stock-out-report');
+    const line = (report.body.data as { transferNo: string; items: { issues: unknown[] }[] }[]).find(
+      (t) => t.transferNo === transferNo,
+    )!;
+    expect(line.items.flatMap((i) => i.issues)).toEqual([{ serial: serials[8], reason: 'missing' }]);
 
     const branchView = await as(lahoreAdmin, 'get', '/branch/stock-holds?status=open');
     const hold = branchView.body.data.find((h: { serial: string }) => h.serial === serials[8]);
