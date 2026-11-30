@@ -21,7 +21,7 @@ export const patientLinksRouter = Router();
 patientLinksRouter.get(
   '/branch/appointments/:id/patient-link',
   authenticate,
-  branchScope(),
+  branchScope({ otherBranchBooking: () => true }),
   requirePermission('consultations.view'),
   validate({ params: idParamsSchema }),
   async (req, res) => {

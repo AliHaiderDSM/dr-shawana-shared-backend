@@ -153,6 +153,22 @@ describe('booking appointments for other branches', () => {
       200,
     );
     expect((await api('get', `/branch/consultations?branchId=${islamabadId}`, booker)).status).toBe(200);
+    const link = await api(
+      'get',
+      `/branch/appointments/${other.body.data.id}/patient-link?branchId=${islamabadId}`,
+      booker,
+    );
+    expect(link.status).toBe(200);
+    expect(link.body.data.token).toEqual(expect.any(String));
+    expect(
+      (
+        await api(
+          'get',
+          `/branch/appointments/${other.body.data.id}/patient-link?branchId=${islamabadId}`,
+          lahoreDesk,
+        )
+      ).status,
+    ).toBe(403);
 
     const edit = await api('patch', `/branch/appointments/${bookedId}?branchId=${islamabadId}`, booker).send({
       timeFrom: '11:30',
