@@ -1227,7 +1227,8 @@ export const salesService = {
       reserved: string;
     }[] = await AppDataSource.query(
       `SELECT p.id, p.name, p.batch_no AS "batchNo", p.unit, p.sale_price::text AS "salePrice",
-              p.image_path AS "imagePath", p.track_serials AS "trackSerials", c.name AS "categoryName",
+              COALESCE(p.image_path, (SELECT o.image_path FROM products o WHERE o.id = p.origin_product_id)) AS "imagePath",
+              p.track_serials AS "trackSerials", c.name AS "categoryName",
               COALESCE((SELECT SUM(m.qty) FROM stock_movements m LEFT JOIN product_batches b ON b.id = m.batch_id
                          WHERE m.product_id = p.id AND (b.expiry_date IS NULL OR b.expiry_date >= $2::date + ${MIN_SHELF_DAYS})), 0)::text AS sellable,
               COALESCE((SELECT SUM(si.qty) FROM sale_items si

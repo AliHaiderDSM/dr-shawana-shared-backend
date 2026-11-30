@@ -104,7 +104,8 @@ function movementDetail(m: {
 }
 
 const BOOKED = `si.deleted_at IS NULL AND s.deleted_at IS NULL AND s.sale_type = 'online'
-  AND s.delivery_status = 'pending' AND s.date <= $3`;
+  AND s.delivery_status = 'pending' AND s.created_by IS NOT NULL AND s.date <= $3`;
+const STOCK_BRANCH = 'COALESCE(s.fulfillment_branch_id, s.branch_id)';
 
 async function branchBreakdown(params: unknown[], filters: string[]) {
   const rows: {
@@ -135,7 +136,7 @@ async function branchBreakdown(params: unknown[], filters: string[]) {
                        WHERE bp.branch_id = b.id AND bp.origin_product_id = p.id AND bm.date <= $3), 0)::text AS "inBranch",
             COALESCE((SELECT SUM(si.qty) FROM sale_items si JOIN sales s ON s.id = si.sale_id
                         JOIN products sp ON sp.id = si.product_id
-                       WHERE s.branch_id = b.id AND sp.origin_product_id = p.id AND ${BOOKED}), 0)::text AS booked
+                       WHERE ${STOCK_BRANCH} = b.id AND sp.origin_product_id = p.id AND ${BOOKED}), 0)::text AS booked
        FROM products p
        CROSS JOIN branches b
       WHERE p.branch_id = $1 AND p.deleted_at IS NULL AND b.kind::text IN ('branch', 'dispatch') AND b.deleted_at IS NULL
@@ -261,7 +262,7 @@ export const inventoryService = {
       : '0';
     const booked = `COALESCE((SELECT SUM(si.qty) FROM sale_items si JOIN sales s ON s.id = si.sale_id
             JOIN products sp ON sp.id = si.product_id
-           WHERE (si.product_id = p.id OR sp.origin_product_id = p.id) AND ${BOOKED}${target ? ` AND s.branch_id = ${target}` : ''}), 0)`;
+           WHERE (si.product_id = p.id OR sp.origin_product_id = p.id) AND ${BOOKED}${target ? ` AND ${STOCK_BRANCH} = ${target}` : ''}), 0)`;
     const inBranch = branchProducts
       ? `COALESCE((SELECT SUM(bm.qty) FROM stock_movements bm WHERE bm.product_id IN (${branchProducts})
             AND bm.date <= $3), 0)`

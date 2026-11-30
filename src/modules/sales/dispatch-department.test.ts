@@ -263,12 +263,11 @@ describe('Dispatch Department ships every online order from its own stock', () =
       expect(Number(r.total)).toBe(Number(r.inBranch) + Number(r.closing));
     }
     expect(report.body.data.totals.booked).toBe('4.000');
-    const lahoreShare = (
+    const shares = (
       report.body.data.rows as (Row & { branches: { branchId: string; booked: string }[] })[]
-    )
-      .find((r) => r.name === 'Rose Toner')!
-      .branches.find((b) => b.branchId === lahoreId);
-    expect(lahoreShare?.booked).toBe('3.000');
+    ).find((r) => r.name === 'Rose Toner')!.branches;
+    expect(shares.find((b) => b.branchId === dispatchId)?.booked).toBe('3.000');
+    expect(shares.find((b) => b.branchId === lahoreId)?.booked ?? '0.000').toBe('0.000');
     for (const who of [keeper, lab]) {
       expect((await as(who, 'get', query)).body.data.totals.booked).toBe('4.000');
     }
