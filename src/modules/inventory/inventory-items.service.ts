@@ -547,7 +547,7 @@ export const inventoryItemsService = {
 
   async list(branchId: string, query: InventoryItemListQuery) {
     const params: unknown[] = [branchId];
-    const sent = Boolean(query.includeSent);
+    const sent = Boolean(query.includeSent) || Boolean(query.source && query.sourceId);
     const productColumn = sent ? LINEAGE_PRODUCT : 'i.product_id';
     const batchColumn = sent ? `(${LINEAGE_BATCH})` : 'i.batch_id';
     const where = [sent ? LINEAGE_SCOPE : 'i.branch_id = $1', 'i.deleted_at IS NULL'];

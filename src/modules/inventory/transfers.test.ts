@@ -272,6 +272,15 @@ describe('Main Warehouse transfers to branches', () => {
       withSent.body.data.filter((i: { atBranch: string | null }) => i.atBranch === 'Lahore'),
     ).toHaveLength(4);
     expect((await asAdmin('get', `/branch/inventory/items?productId=${serum}`)).body.data).toHaveLength(6);
+    const [serumStockIn] = (await AppDataSource.query(
+      `SELECT id FROM stock_ins WHERE product_id = $1 AND deleted_at IS NULL`,
+      [serum],
+    )) as { id: string }[];
+    const fromReceipt = await asAdmin(
+      'get',
+      `/branch/inventory/items?source=stock_in&sourceId=${serumStockIn!.id}&pageSize=100`,
+    );
+    expect(fromReceipt.body.data).toHaveLength(10);
     const batchQuery = `productId=${serum}&batchId=${warehouseLabels.body.data[0].batchId}&includeSent=true`;
     for (const [group, count] of [
       ['in_stock', 6],
