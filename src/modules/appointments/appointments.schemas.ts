@@ -179,6 +179,13 @@ export const appointmentListQuerySchema = listQuerySchema(
     .openapi({ description: 'true: only repeat visits, false: only main appointments' }),
 });
 
+export const otherBranchesQuerySchema = appointmentListQuerySchema.extend({
+  mine: z
+    .enum(['true', 'false'])
+    .optional()
+    .openapi({ description: 'true: only the appointments the caller booked' }),
+});
+
 export const appointmentSummaryQuerySchema = z
   .object({
     from: dateInput.optional().openapi({ description: 'Left out with to: every date' }),
@@ -438,6 +445,10 @@ export const appointmentOverviewSchema = registry.register(
     fee: moneyOutput,
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
+    bookedByMe: z
+      .boolean()
+      .optional()
+      .openapi({ description: 'Other-branches view: the caller booked this appointment' }),
     patient: z
       .object({ id: z.uuid(), name: z.string(), phone: z.string(), city: z.string().nullable() })
       .nullable(),
@@ -518,9 +529,10 @@ registry.registerPath({
 registry.registerPath({
   ...appointmentDocs,
   method: 'get',
-  path: '/branch/appointments/booked-by-me',
-  summary: 'Appointments the caller booked for other branches (needs the book-for-all-branches option)',
-  request: { query: appointmentListQuerySchema },
+  path: '/branch/appointments/other-branches',
+  summary:
+    'Appointments of every other branch, for staff with the book-for-all-branches option (mine=true: only their own bookings)',
+  request: { query: otherBranchesQuerySchema },
   responses: {
     200: { description: 'Page', ...jsonContent(pageEnvelope(appointmentOverviewSchema)) },
     ...errorResponses,

@@ -274,7 +274,7 @@ export const appointmentsService = {
 
   async listAllBranches(
     query: AppointmentListQuery,
-    bookedElsewhereBy?: { userId: string; branchId: string },
+    otherBranches?: { userId: string; branchId: string; onlyMine: boolean },
   ) {
     const qb = AppDataSource.getRepository(Appointment)
       .createQueryBuilder('a')
@@ -282,11 +282,10 @@ export const appointmentsService = {
       .leftJoinAndSelect('a.doctor', 'doctor')
       .leftJoinAndMapOne('a.branch', Branch, 'branch', 'branch.id = a.branch_id')
       .where('a.deleted_at IS NULL');
-    if (bookedElsewhereBy)
-      qb.andWhere('a.createdBy = :bookedBy AND a.branch_id <> :ownBranchId', {
-        bookedBy: bookedElsewhereBy.userId,
-        ownBranchId: bookedElsewhereBy.branchId,
-      });
+    if (otherBranches) {
+      qb.andWhere('a.branch_id <> :ownBranchId', { ownBranchId: otherBranches.branchId });
+      if (otherBranches.onlyMine) qb.andWhere('a.createdBy = :bookedBy', { bookedBy: otherBranches.userId });
+    }
     if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
     if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.patientId) qb.andWhere('a.patientId = :patientId', { patientId: query.patientId });
@@ -333,6 +332,7 @@ export const appointmentsService = {
           fee: toMoney(a.fee),
           createdAt: a.createdAt,
           createdByName: (a.createdBy ? creatorName.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
+          ...(otherBranches ? { bookedByMe: a.createdBy === otherBranches.userId } : {}),
           patient: a.patient
             ? { id: a.patient.id, name: a.patient.name, phone: a.patient.phone, city: a.patient.city }
             : null,

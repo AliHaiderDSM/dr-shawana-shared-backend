@@ -6941,6 +6941,10 @@
               "null"
             ]
           },
+          "bookedByMe": {
+            "type": "boolean",
+            "description": "Other-branches view: the caller booked this appointment"
+          },
           "patient": {
             "type": [
               "object",
@@ -37268,7 +37272,7 @@
         }
       }
     },
-    "/branch/appointments/booked-by-me": {
+    "/branch/appointments/other-branches": {
       "get": {
         "tags": [
           "Appointments"
@@ -37278,7 +37282,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Appointments the caller booked for other branches (needs the book-for-all-branches option)",
+        "summary": "Appointments of every other branch, for staff with the book-for-all-branches option (mine=true: only their own bookings)",
         "parameters": [
           {
             "schema": {
@@ -37460,6 +37464,20 @@
             "required": false,
             "description": "true: only repeat visits, false: only main appointments",
             "name": "repeat",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true: only the appointments the caller booked"
+            },
+            "required": false,
+            "description": "true: only the appointments the caller booked",
+            "name": "mine",
             "in": "query"
           }
         ],

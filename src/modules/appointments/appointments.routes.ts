@@ -25,6 +25,7 @@ import { appointmentPaymentsService } from './appointment-payments.service';
 import { appointmentRefundsService } from './appointment-refunds.service';
 import {
   appointmentListQuerySchema,
+  otherBranchesQuerySchema,
   appointmentStatusSchema,
   appointmentSummaryQuerySchema,
   attachmentParamsSchema,
@@ -119,15 +120,15 @@ appointmentsRouter.get(`${path}/booking-branches`, can('create'), async (req, re
 });
 
 appointmentsRouter.get(
-  `${path}/booked-by-me`,
+  `${path}/other-branches`,
   can('view'),
-  validate({ query: appointmentListQuerySchema }),
+  validate({ query: otherBranchesQuerySchema }),
   async (req, res) => {
-    const booker = otherBranchBooker(req);
-    const { items, meta } = await appointmentsService.listAllBranches(
-      validQuery(req, appointmentListQuerySchema),
-      booker,
-    );
+    const query = validQuery(req, otherBranchesQuerySchema);
+    const { items, meta } = await appointmentsService.listAllBranches(query, {
+      ...otherBranchBooker(req),
+      onlyMine: query.mine === 'true',
+    });
     sendOk(res, items, meta);
   },
 );
