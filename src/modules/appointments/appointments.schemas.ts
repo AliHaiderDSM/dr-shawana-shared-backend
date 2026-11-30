@@ -358,6 +358,17 @@ export const appointmentDetailSchema = registry.register(
   'AppointmentDetail',
   z.object({
     ...appointmentBase,
+    branch: z
+      .object({
+        id: z.uuid(),
+        name: z.string(),
+        code: z.string(),
+        city: z.string().nullable(),
+        address: z.string().nullable(),
+        phone: z.string().nullable(),
+      })
+      .nullable()
+      .openapi({ description: 'The branch the appointment belongs to (printed on the slip)' }),
     payments: z.array(paymentSchema),
     refunds: z.array(refundSchema),
     refundedAmount: moneyOutput,
@@ -445,14 +456,18 @@ export const appointmentOverviewSchema = registry.register(
     fee: moneyOutput,
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
-    bookedByMe: z
-      .boolean()
-      .optional()
-      .openapi({ description: 'Other-branches view: the caller booked this appointment' }),
     patient: z
       .object({ id: z.uuid(), name: z.string(), phone: z.string(), city: z.string().nullable() })
       .nullable(),
     doctor: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+    branch: z.object({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),
+  }),
+);
+
+export const otherBranchAppointmentSchema = registry.register(
+  'OtherBranchAppointment',
+  appointmentSchema.extend({
+    bookedByMe: z.boolean().openapi({ description: 'The caller booked this appointment' }),
     branch: z.object({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),
   }),
 );
@@ -552,7 +567,7 @@ registry.registerPath({
     'Appointments of every other branch, for staff with the book-for-all-branches option (mine=true: only their own bookings)',
   request: { query: otherBranchesQuerySchema },
   responses: {
-    200: { description: 'Page', ...jsonContent(pageEnvelope(appointmentOverviewSchema)) },
+    200: { description: 'Page', ...jsonContent(pageEnvelope(otherBranchAppointmentSchema)) },
     ...errorResponses,
   },
 });

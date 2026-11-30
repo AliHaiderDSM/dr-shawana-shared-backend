@@ -52,7 +52,6 @@ const canPay = (action: 'view' | 'create' | 'update' | 'delete') =>
 
 const viewerOf = async (req: Request) => ({
   ...(await doctorsService.viewer(actorFrom(req), branchIdOf(req))),
-  bookedBy: req.bookingElsewhere ? actorFrom(req).userId : null,
 });
 const paymentOf = (req: Request) => validParams(req, paymentParamsSchema);
 
@@ -129,7 +128,7 @@ appointmentsRouter.get(
   validate({ query: otherBranchesQuerySchema }),
   async (req, res) => {
     const query = validQuery(req, otherBranchesQuerySchema);
-    const { items, meta } = await appointmentsService.listAllBranches(query, {
+    const { items, meta } = await appointmentsService.listOtherBranches(query, {
       ...otherBranchBooker(req),
       onlyMine: query.mine === 'true',
     });

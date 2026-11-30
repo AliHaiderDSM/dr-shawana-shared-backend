@@ -116,8 +116,21 @@ async function loadDetail(viewer: Viewer, id: string, manager?: EntityManager) {
     .andWhere('mr.appointmentId = :id', { id })
     .orderBy('mr.createdAt', 'ASC')
     .getMany();
+  const branch = await (manager ?? AppDataSource.manager)
+    .getRepository(Branch)
+    .findOneBy({ id: record.branchId });
   return {
     ...toAppointmentDto(record, paid),
+    branch: branch
+      ? {
+          id: branch.id,
+          name: branch.name,
+          code: branch.code,
+          city: branch.city,
+          address: branch.address,
+          phone: branch.phone,
+        }
+      : null,
     payments: paid.map(toPaymentDto),
     refunds: returned.map(toRefundDto),
     refundedAmount: refundedOf(returned),
@@ -272,20 +285,13 @@ export const appointmentsService = {
     };
   },
 
-  async listAllBranches(
-    query: AppointmentListQuery,
-    otherBranches?: { userId: string; branchId: string; onlyMine: boolean },
-  ) {
+  async listAllBranches(query: AppointmentListQuery) {
     const qb = AppDataSource.getRepository(Appointment)
       .createQueryBuilder('a')
       .leftJoinAndSelect('a.patient', 'patient')
       .leftJoinAndSelect('a.doctor', 'doctor')
       .leftJoinAndMapOne('a.branch', Branch, 'branch', 'branch.id = a.branch_id')
       .where('a.deleted_at IS NULL');
-    if (otherBranches) {
-      qb.andWhere('a.branch_id <> :ownBranchId', { ownBranchId: otherBranches.branchId });
-      if (otherBranches.onlyMine) qb.andWhere('a.createdBy = :bookedBy', { bookedBy: otherBranches.userId });
-    }
     if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
     if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.patientId) qb.andWhere('a.patientId = :patientId', { patientId: query.patientId });
@@ -332,7 +338,6 @@ export const appointmentsService = {
           fee: toMoney(a.fee),
           createdAt: a.createdAt,
           createdByName: (a.createdBy ? creatorName.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
-          ...(otherBranches ? { bookedByMe: a.createdBy === otherBranches.userId } : {}),
           patient: a.patient
             ? { id: a.patient.id, name: a.patient.name, phone: a.patient.phone, city: a.patient.city }
             : null,
@@ -341,6 +346,68 @@ export const appointmentsService = {
         };
       }),
       meta,
+    };
+  },
+
+  async listOtherBranches(
+    query: AppointmentListQuery,
+    booker: { userId: string; branchId: string; onlyMine: boolean },
+  ) {
+    const qb = AppDataSource.getRepository(Appointment)
+      .createQueryBuilder('a')
+      .leftJoinAndSelect('a.patient', 'patient')
+      .leftJoinAndSelect('a.doctor', 'doctor')
+      .leftJoinAndMapOne('a.branch', Branch, 'branch', 'branch.id = a.branch_id')
+      .where('a.deleted_at IS NULL')
+      .andWhere("branch.kind::text = 'branch'")
+      .andWhere('a.branch_id <> :ownBranchId', { ownBranchId: booker.branchId });
+    if (booker.onlyMine) qb.andWhere('a.createdBy = :bookedBy', { bookedBy: booker.userId });
+    if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
+    if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
+    if (query.status) qb.andWhere('a.status = :status', { status: query.status });
+    if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
+    if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
+    if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
+    if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
+    if (query.search) {
+      qb.andWhere(
+        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
+        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
+      );
+    }
+    applyListQuery(
+      qb,
+      { ...query, search: undefined },
+      { sortMap: { date: 'a.date', createdAt: 'a.createdAt', appointmentNo: 'a.appointmentNo' } },
+    );
+    if (query.sort.endsWith('date')) qb.addOrderBy('a.timeFrom', query.sort.startsWith('-') ? 'DESC' : 'ASC');
+    const [items, total] = await qb.getManyAndCount();
+    const paid = new Map<string, AppointmentPayment[]>();
+    for (const branchId of new Set(items.map((i) => i.branchId)))
+      for (const [id, rows] of await paymentsFor(
+        branchId,
+        items.filter((i) => i.branchId === branchId).map((i) => i.id),
+      ))
+        paid.set(id, rows);
+    const creatorIds = [...new Set(items.flatMap((i) => (i.createdBy ? [i.createdBy] : [])))];
+    const creators: { id: string; name: string }[] = creatorIds.length
+      ? await AppDataSource.query(
+          `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
+          [creatorIds],
+        )
+      : [];
+    const creatorName = new Map(creators.map((c) => [c.id, c.name]));
+    return {
+      items: items.map((i) => {
+        const branch = (i as Appointment & { branch?: Branch }).branch;
+        return {
+          ...toAppointmentDto(i, paid.get(i.id)),
+          createdByName: (i.createdBy ? creatorName.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
+          bookedByMe: i.createdBy === booker.userId,
+          branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
+        };
+      }),
+      meta: pageMeta(query, total),
     };
   },
 
@@ -420,13 +487,7 @@ export const appointmentsService = {
 
   async summary(viewer: Viewer, query: AppointmentSummaryQuery) {
     const doctorId = viewer.doctorId ?? query.doctorId ?? null;
-    const params: unknown[] = [
-      query.from ?? null,
-      query.to ?? null,
-      viewer.branchId,
-      doctorId,
-      viewer.bookedBy ?? null,
-    ];
+    const params: unknown[] = [query.from ?? null, query.to ?? null, viewer.branchId, doctorId];
     const where: string[] = [];
     const add = (sql: string, value: unknown) => {
       params.push(value);
@@ -462,7 +523,6 @@ export const appointmentsService = {
           AND ($1::date IS NULL OR a.date >= $1::date)
           AND ($2::date IS NULL OR a.date <= $2::date)
           AND ($4::uuid IS NULL OR a.doctor_id = $4::uuid)
-          AND ($5::uuid IS NULL OR a.created_by = $5::uuid)
           ${where.map((w) => `AND ${w}`).join(' ')}`,
       params,
     )) as { appointments: number; repeats: number; newPatients: number }[];

@@ -17,7 +17,7 @@ import { consultationsService } from './consultations.service';
 export const consultationsRouter = Router();
 
 const path = '/branch/consultations';
-const scoped = [authenticate, branchScope()];
+const scoped = [authenticate, branchScope({ otherBranchBooking: () => true })];
 const byId = validate({ params: idParamsSchema });
 const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermission(`consultations.${action}`);
 const viewerOf = (req: Request) => doctorsService.viewer(actorFrom(req), branchIdOf(req));

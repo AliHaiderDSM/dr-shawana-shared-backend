@@ -28,7 +28,7 @@ const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermissi
 patientsRouter.get(
   `${path}/:id/timeline`,
   authenticate,
-  branchScope({ allowAllForSuperAdmin: true }),
+  branchScope({ allowAllForSuperAdmin: true, otherBranchBooking: () => true }),
   requirePermission('consultations.view'),
   byId,
   async (req, res) => {
@@ -36,7 +36,7 @@ patientsRouter.get(
   },
 );
 
-patientsRouter.use(path, authenticate, branchScope());
+patientsRouter.use(path, authenticate, branchScope({ otherBranchBooking: () => true }));
 
 patientsRouter.get(path, can('view'), validate({ query: patientListQuerySchema }), async (req, res) => {
   const { items, meta } = await patientsService.list(

@@ -116,7 +116,7 @@ describe('booking appointments for other branches', () => {
     expect(mine.body.data[0]).toMatchObject({ id: bookedId, branch: { id: islamabadId } });
   });
 
-  it('lets the booker open and edit only their own bookings there', async () => {
+  it('lets the booker work on every appointment of that branch', async () => {
     const other = await api('post', '/branch/appointments', islamabadDesk).send(
       booking({
         patient: { name: 'Local Patient', phone: '03007778899', city: 'Islamabad' },
@@ -127,10 +127,32 @@ describe('booking appointments for other branches', () => {
     expect(other.status).toBe(201);
 
     const list = await api('get', `/branch/appointments?branchId=${islamabadId}`, booker);
-    expect(list.body.data.map((a: { id: string }) => a.id)).toEqual([bookedId]);
+    expect(list.body.data.map((a: { id: string }) => a.id).sort()).toEqual(
+      [bookedId, other.body.data.id].sort(),
+    );
+    const opened = await api(
+      'get',
+      `/branch/appointments/${other.body.data.id}?branchId=${islamabadId}`,
+      booker,
+    );
+    expect(opened.status).toBe(200);
+    expect(opened.body.data.branch).toMatchObject({ id: islamabadId, code: 'ISB' });
     expect(
-      (await api('get', `/branch/appointments/${other.body.data.id}?branchId=${islamabadId}`, booker)).status,
-    ).toBe(404);
+      (
+        await api(
+          'post',
+          `/branch/appointments/${other.body.data.id}/status?branchId=${islamabadId}`,
+          booker,
+        ).send({
+          status: 'completed',
+        })
+      ).status,
+    ).toBe(200);
+    const patientId = other.body.data.patientId as string;
+    expect((await api('get', `/branch/patients/${patientId}?branchId=${islamabadId}`, booker)).status).toBe(
+      200,
+    );
+    expect((await api('get', `/branch/consultations?branchId=${islamabadId}`, booker)).status).toBe(200);
 
     const edit = await api('patch', `/branch/appointments/${bookedId}?branchId=${islamabadId}`, booker).send({
       timeFrom: '11:30',
@@ -140,7 +162,13 @@ describe('booking appointments for other branches', () => {
     expect(edit.body.data.timeFrom).toBe('11:30:00');
 
     const all = await api('get', '/branch/appointments/other-branches?search=03007778899', booker);
-    expect(all.body.data).toEqual([expect.objectContaining({ id: other.body.data.id, bookedByMe: false })]);
+    expect(all.body.data).toEqual([
+      expect.objectContaining({
+        id: other.body.data.id,
+        bookedByMe: false,
+        branch: expect.objectContaining({ id: islamabadId }),
+      }),
+    ]);
     const everyone = await api('get', '/branch/appointments/other-branches', booker);
     expect(everyone.body.meta.total).toBe(2);
     const doctors = await api('get', '/branch/appointments/booking-doctors', booker);
@@ -158,8 +186,9 @@ describe('booking appointments for other branches', () => {
     expect(mine.body.data).toEqual([expect.objectContaining({ id: bookedId, bookedByMe: true })]);
   });
 
-  it('keeps every other module locked to the own branch', async () => {
-    expect((await api('get', `/branch/patients?branchId=${islamabadId}`, booker)).status).toBe(403);
+  it('keeps every non-clinical module locked to the own branch', async () => {
+    expect((await api('get', `/branch/patients?branchId=${islamabadId}`, lahoreDesk)).status).toBe(403);
+    expect((await api('get', `/branch/sales?branchId=${islamabadId}`, booker)).status).toBe(403);
     expect((await api('get', `/branch/appointment-payments?branchId=${islamabadId}`, booker)).status).toBe(
       403,
     );

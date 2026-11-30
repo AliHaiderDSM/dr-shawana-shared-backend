@@ -6518,6 +6518,51 @@
             "type": "string",
             "format": "date-time"
           },
+          "branch": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "code",
+              "city",
+              "address",
+              "phone"
+            ],
+            "description": "The branch the appointment belongs to (printed on the slip)"
+          },
           "payments": {
             "type": "array",
             "items": {
@@ -6655,6 +6700,7 @@
           "createdBy",
           "createdAt",
           "updatedAt",
+          "branch",
           "payments",
           "refunds",
           "refundedAmount",
@@ -6941,10 +6987,6 @@
               "null"
             ]
           },
-          "bookedByMe": {
-            "type": "boolean",
-            "description": "Other-branches view: the caller booked this appointment"
-          },
           "patient": {
             "type": [
               "object",
@@ -7034,6 +7076,49 @@
           "patient",
           "doctor",
           "branch"
+        ]
+      },
+      "OtherBranchAppointment": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Appointment"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bookedByMe": {
+                "type": "boolean",
+                "description": "The caller booked this appointment"
+              },
+              "branch": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "code",
+                  "name"
+                ]
+              }
+            },
+            "required": [
+              "bookedByMe",
+              "branch"
+            ]
+          }
         ]
       },
       "AppointmentOverviewSummary": {
@@ -37600,7 +37685,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/AppointmentOverview"
+                        "$ref": "#/components/schemas/OtherBranchAppointment"
                       }
                     },
                     "meta": {

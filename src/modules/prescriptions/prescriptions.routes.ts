@@ -27,8 +27,8 @@ const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermissi
 const branchAdmin = requireRole('branch_admin');
 const viewerOf = (req: Request) => doctorsService.viewer(actorFrom(req), branchIdOf(req));
 
-prescriptionsRouter.use(catalogPath, authenticate, branchScope());
-prescriptionsRouter.use(path, authenticate, branchScope());
+prescriptionsRouter.use(catalogPath, authenticate, branchScope({ otherBranchBooking: () => true }));
+prescriptionsRouter.use(path, authenticate, branchScope({ otherBranchBooking: () => true }));
 
 prescriptionsRouter.get(
   catalogPath,
