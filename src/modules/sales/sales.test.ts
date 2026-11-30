@@ -759,6 +759,29 @@ describe('POS sales', () => {
         (r: { productId: string }) => r.productId === productId,
       ) as { quantity: string; reservedQuantity: string };
 
+    it('does not book stock for pending online orders imported from posSoft', async () => {
+      const start = await balance(toner);
+      const imported = await api('post', '/branch/sales', admin).send({
+        patientId,
+        saleType: 'online',
+        date: '2026-10-02',
+        items: [{ productId: toner, qty: '2' }],
+        payments: [{ method: 'online', amount: '1000', accountSheetId: bankSheet, date: '2026-10-02' }],
+      });
+      expect(imported.status).toBe(201);
+      await AppDataSource.query(`UPDATE sales SET created_by = NULL WHERE id = $1`, [imported.body.data.id]);
+      expect((await balance(toner)).reservedQuantity).toBe(start.reservedQuantity);
+      const office = await api('post', '/branch/sales', admin).send({
+        patientId,
+        saleType: 'office',
+        items: [{ productId: toner, qty: '1' }],
+        payments: pay(),
+      });
+      expect(office.status).toBe(201);
+      for (const id of [office.body.data.id, imported.body.data.id])
+        expect((await api('delete', `/branch/sales/${id}`, admin)).status).toBe(204);
+    });
+
     it('books stock on Saturday, takes it out on Monday and keeps the dates apart', async () => {
       const start = await balance(toner);
       const order = await api('post', '/branch/sales', admin).send({

@@ -454,7 +454,8 @@ async function assertScanned(
 }
 
 const RESERVING = `s.sale_type = 'online' AND s.delivery_status = 'pending' AND s.deleted_at IS NULL`;
-const RESERVING_HERE = `${RESERVING} AND s.fulfillment_branch_id IS NULL`;
+const RESERVING_STOCK = `${RESERVING} AND s.created_by IS NOT NULL`;
+const RESERVING_HERE = `${RESERVING_STOCK} AND s.fulfillment_branch_id IS NULL`;
 
 async function assertAvailable(
   manager: EntityManager,
@@ -512,7 +513,7 @@ async function assertDispatchAvailable(manager: EntityManager, sale: Sale, wante
             COALESCE((SELECT SUM(si.qty) FROM sale_items si
                         JOIN sales s ON s.id = si.sale_id
                         JOIN products sp ON sp.id = si.product_id
-                       WHERE si.deleted_at IS NULL AND ${RESERVING} AND s.fulfillment_branch_id = $1
+                       WHERE si.deleted_at IS NULL AND ${RESERVING_STOCK} AND s.fulfillment_branch_id = $1
                          AND sp.origin_product_id = p.origin_product_id AND s.id <> $4::uuid), 0)::text AS reserved
        FROM products p WHERE p.branch_id = $1 AND p.id = ANY($2)`,
     [stockBranch, ids, today(), sale.id],
@@ -1232,7 +1233,7 @@ export const salesService = {
               COALESCE((SELECT SUM(si.qty) FROM sale_items si
                           JOIN sales s ON s.id = si.sale_id
                           JOIN products sp ON sp.id = si.product_id
-                         WHERE si.deleted_at IS NULL AND ${RESERVING} AND s.fulfillment_branch_id = $1
+                         WHERE si.deleted_at IS NULL AND ${RESERVING_STOCK} AND s.fulfillment_branch_id = $1
                            AND (si.product_id = p.id
                              OR (sp.origin_product_id IS NOT NULL AND sp.origin_product_id = p.origin_product_id))), 0)::text AS reserved
          FROM products p

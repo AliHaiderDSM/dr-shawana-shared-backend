@@ -196,6 +196,7 @@ export const inventoryService = {
                           JOIN products tp ON tp.id = b.product_id
                          WHERE si.deleted_at IS NULL AND s.deleted_at IS NULL
                            AND s.sale_type = 'online' AND s.delivery_status = 'pending'
+                           AND s.created_by IS NOT NULL
                            AND ((s.fulfillment_branch_id IS NULL AND si.product_id = b.product_id)
                              OR (s.fulfillment_branch_id = tp.branch_id AND tp.origin_product_id IS NOT NULL
                                  AND sp.origin_product_id = tp.origin_product_id))), 0)::numeric(12,3)::text AS "reservedQuantity",

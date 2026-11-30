@@ -1,6 +1,7 @@
 import { branchFolder } from '../../lib/branch-folder';
 import Decimal from 'decimal.js';
 import { type EntityManager } from 'typeorm';
+import { AppDataSource } from '../../database/data-source';
 import { withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
@@ -26,13 +27,32 @@ import {
 
 const PURCHASE_REFERENCE = 'product_purchase';
 
-export function toProductDto(product: Product) {
+export function toProductDto(product: Product, originImagePath: string | null = null) {
   const { category, ...rest } = withoutInternals(product);
   return {
     ...rest,
     category: category ? { id: category.id, name: category.name } : null,
-    imageUrl: publicUrl(BUCKETS.productImages, product.imagePath),
+    imageUrl: publicUrl(BUCKETS.productImages, product.imagePath ?? originImagePath),
   };
+}
+
+async function originImages(products: Product[]) {
+  const ids = [
+    ...new Set(products.flatMap((p) => (!p.imagePath && p.originProductId ? [p.originProductId] : []))),
+  ];
+  if (ids.length === 0) return new Map<string, string>();
+  const rows = (await AppDataSource.query(
+    `SELECT id, image_path AS "imagePath" FROM products WHERE id = ANY($1) AND image_path IS NOT NULL`,
+    [ids],
+  )) as { id: string; imagePath: string }[];
+  return new Map(rows.map((r) => [r.id, r.imagePath]));
+}
+
+async function withImages(products: Product[]) {
+  const images = await originImages(products);
+  return products.map((p) =>
+    toProductDto(p, p.originProductId ? (images.get(p.originProductId) ?? null) : null),
+  );
 }
 
 export function toPurchaseDto(entry: ProductPurchaseEntry) {
@@ -191,7 +211,7 @@ async function insertPurchase(
 export const productsService = {
   async list(branchId: string, query: ProductListQuery) {
     const { items, meta } = await productsRepository.list(branchId, query);
-    return { items: items.map(toProductDto), meta };
+    return { items: await withImages(items), meta };
   },
 
   options: (branchId: string) => productsRepository.options(branchId),
@@ -199,11 +219,13 @@ export const productsService = {
   async findByBarcode(branchId: string, barcode: string) {
     const product = await productsRepository.findByBarcode(branchId, barcode);
     if (!product) throw AppError.notFound(`No product has barcode ${barcode}`);
-    return toProductDto(product);
+    const [dto] = await withImages([product]);
+    return dto;
   },
 
   async get(branchId: string, id: string) {
-    return toProductDto(await getProduct(branchId, id));
+    const [dto] = await withImages([await getProduct(branchId, id)]);
+    return dto;
   },
 
   async create(actor: Actor, branchId: string, input: CreateProductInput) {

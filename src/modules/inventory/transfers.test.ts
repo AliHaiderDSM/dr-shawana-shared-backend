@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { AppDataSource } from '../../database/data-source';
 import { today } from '../../lib/validation';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
@@ -220,6 +221,21 @@ describe('Main Warehouse transfers to branches', () => {
     expect(lahoreProducts.filter((p) => p.name.toLowerCase() === 'rose toner')).toHaveLength(1);
     expect(await stockOf(lahoreSerum.id, lahoreId)).toBe('4.000');
     expect(await stockOf(lahoreToner, lahoreId)).toBe('30.000');
+
+    await AppDataSource.query(
+      `UPDATE products SET image_path = 'MAINWH/products/serum.png'
+        WHERE id = (SELECT origin_product_id FROM products WHERE id = $1)`,
+      [lahoreSerum.id],
+    );
+    const withImage = (await asBranch('get', `/branch/products/${lahoreSerum.id}`)).body.data as {
+      imageUrl: string | null;
+    };
+    expect(withImage.imageUrl).toContain('MAINWH/products/serum.png');
+    const listed = (await asBranch('get', '/branch/products?pageSize=100')).body.data as {
+      id: string;
+      imageUrl: string | null;
+    }[];
+    expect(listed.find((p) => p.id === lahoreSerum.id)?.imageUrl).toContain('MAINWH/products/serum.png');
 
     const batches = (await asBranch('get', `/branch/inventory/batches?productId=${lahoreToner}`)).body.data;
     expect(batches[0]).toMatchObject({ batchNo: 'T-01', expiryDate: '2027-06-30', quantity: '30.000' });
