@@ -232,6 +232,18 @@ describe('booking appointments for other branches', () => {
 
     const mine = await api('get', '/branch/appointments/other-branches?mine=true', booker);
     expect(mine.body.data).toEqual([expect.objectContaining({ id: bookedId, bookedByMe: true })]);
+
+    await AppDataSource.query(
+      `UPDATE appointments SET created_by = NULL, entered_by_name = 'zainab  yaseen .' WHERE id = $1`,
+      [bookedId],
+    );
+    const merged = (await api('get', '/branch/appointments/entry-names', islamabadDesk)).body
+      .data as string[];
+    expect(merged.filter((n) => n.toLowerCase().replace(/[^a-z]/g, '') === 'zainabyaseen')).toHaveLength(1);
+    const both = await api('get', '/branch/appointments?enteredBy=ZAINAB%20Yaseen', islamabadDesk);
+    expect(both.body.data.map((a: { id: string }) => a.id).sort()).toEqual(
+      [bookedId, other.body.data.id].sort(),
+    );
   });
 
   it('keeps every non-clinical module locked to the own branch', async () => {

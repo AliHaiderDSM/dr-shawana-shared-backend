@@ -82,6 +82,12 @@ function balanceOf(fee: Decimal | string | null | undefined, paid: AppointmentPa
 }
 
 const ENTRY_NAME_SQL = `COALESCE(NULLIF(trim((SELECT sp.first_name || ' ' || sp.last_name FROM staff_profiles sp WHERE sp.id = a.created_by)), ''), a.entered_by_name)`;
+const ENTRY_KEY_SQL = `trim(regexp_replace(lower(${ENTRY_NAME_SQL}), '[^a-z0-9]+', ' ', 'g'))`;
+const entryKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 
 function toAppointmentDto(a: Appointment, paid: AppointmentPayment[] = []) {
   const { patient, doctor, payments: _payments, ...rest } = withoutInternals(a);
@@ -240,7 +246,8 @@ export const appointmentsService = {
     if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
     if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
     if (query.createdBy) qb.andWhere('a.createdBy = :createdBy', { createdBy: query.createdBy });
-    if (query.enteredBy) qb.andWhere(`${ENTRY_NAME_SQL} = :enteredBy`, { enteredBy: query.enteredBy });
+    if (query.enteredBy)
+      qb.andWhere(`${ENTRY_KEY_SQL} = :enteredBy`, { enteredBy: entryKey(query.enteredBy) });
     if (query.bhrtStatus) qb.andWhere('patient.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
     if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
     if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
@@ -365,7 +372,8 @@ export const appointmentsService = {
       .andWhere("branch.kind::text = 'branch'")
       .andWhere('a.branch_id <> :ownBranchId', { ownBranchId: booker.branchId });
     if (booker.onlyMine) qb.andWhere('a.createdBy = :bookedBy', { bookedBy: booker.userId });
-    if (query.enteredBy) qb.andWhere(`${ENTRY_NAME_SQL} = :enteredBy`, { enteredBy: query.enteredBy });
+    if (query.enteredBy)
+      qb.andWhere(`${ENTRY_KEY_SQL} = :enteredBy`, { enteredBy: entryKey(query.enteredBy) });
     if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
     if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.status) qb.andWhere('a.status = :status', { status: query.status });
@@ -426,14 +434,27 @@ export const appointmentsService = {
 
   async entryNames(branchId: string, otherBranches: boolean) {
     const rows = (await AppDataSource.query(
-      `SELECT DISTINCT ${ENTRY_NAME_SQL} AS name
+      `SELECT ${ENTRY_NAME_SQL} AS name, (a.created_by IS NOT NULL) AS staff, COUNT(*)::int AS count
          FROM appointments a JOIN branches b ON b.id = a.branch_id
         WHERE a.deleted_at IS NULL
-          AND ${otherBranches ? "a.branch_id <> $1 AND b.kind::text = 'branch'" : 'a.branch_id = $1'}`,
+          AND ${otherBranches ? "a.branch_id <> $1 AND b.kind::text = 'branch'" : 'a.branch_id = $1'}
+        GROUP BY 1, 2`,
       [branchId],
-    )) as { name: string | null }[];
-    return rows
-      .flatMap((r) => (r.name ? [r.name] : []))
+    )) as { name: string | null; staff: boolean; count: number }[];
+    const best = new Map<string, { name: string; staff: boolean; count: number }>();
+    for (const row of rows) {
+      if (!row.name) continue;
+      const key = entryKey(row.name);
+      if (!key) continue;
+      const current = best.get(key);
+      const better =
+        !current ||
+        (row.staff && !current.staff) ||
+        (row.staff === current.staff && row.count > current.count);
+      if (better) best.set(key, { name: row.name, staff: row.staff, count: row.count });
+    }
+    return [...best.values()]
+      .map((b) => b.name)
       .sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
   },
 
@@ -515,7 +536,7 @@ export const appointmentsService = {
     if (query.mode) add('a.mode = ?', query.mode);
     if (query.visitType) add('a.visit_type = ?', query.visitType);
     if (query.bhrtStatus) add('p.bhrt_status = ?', query.bhrtStatus);
-    if (query.enteredBy) add(`${ENTRY_NAME_SQL} = ?`, query.enteredBy);
+    if (query.enteredBy) add(`${ENTRY_KEY_SQL} = ?`, entryKey(query.enteredBy));
     if (query.repeat === 'true') where.push('a.repeat_no IS NOT NULL');
     if (query.repeat === 'false') where.push('a.repeat_no IS NULL');
     if (query.search) {
