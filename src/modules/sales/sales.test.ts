@@ -55,7 +55,7 @@ describe('POS sales', () => {
     admin = await createStaff(fake, { role: 'branch_admin', branchId: lahore.id });
     owner = await createStaff(fake, { role: 'super_admin', branchId: null });
     ownerBranch = lahore.id;
-    frontDesk = await createStaff(fake, { role: 'front_desk', branchId: lahore.id });
+    frontDesk = await createStaff(fake, { role: 'team_manager', branchId: lahore.id });
     otherFrontDesk = await createStaff(fake, { role: 'team_manager', branchId: lahore.id });
     accountant = await createStaff(fake, { role: 'accountant', branchId: lahore.id });
     deliveryPrint = await createStaff(fake, { role: 'delivery_print', branchId: lahore.id });
@@ -600,7 +600,7 @@ describe('POS sales', () => {
       requestNo: expect.stringMatching(/^LHR-DR-/),
       status: 'pending',
       discountAmount: '500.00',
-      requestedBy: { id: frontDesk.id, role: 'front_desk' },
+      requestedBy: { id: frontDesk.id, role: 'team_manager' },
     });
     const requestId = asked.body.data.id as string;
     expect((await api('post', '/branch/sales', admin).send(body(requestId))).status).toBe(422);

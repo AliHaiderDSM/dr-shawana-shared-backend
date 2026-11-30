@@ -70,7 +70,7 @@ describe('Pieces under observation', () => {
     lahoreId = (await createBranch({ code: 'HLHR', name: 'Lahore' })).id;
     superAdmin = await createStaff(fake, { role: 'super_admin', branchId: null });
     lahoreAdmin = await createStaff(fake, { role: 'branch_admin', branchId: lahoreId });
-    lahoreDesk = await createStaff(fake, { role: 'front_desk', branchId: lahoreId });
+    lahoreDesk = await createStaff(fake, { role: 'team_manager', branchId: lahoreId });
     lahoreCash = (
       await as(superAdmin, 'post', '/branch/account-sheets', lahoreId).send({
         accountName: 'Cash',

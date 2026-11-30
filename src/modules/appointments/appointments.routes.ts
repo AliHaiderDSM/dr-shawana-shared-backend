@@ -119,6 +119,10 @@ appointmentsRouter.get(`${path}/booking-branches`, can('create'), async (req, re
   sendOk(res, await appointmentsService.bookingBranches(otherBranchBooker(req).branchId));
 });
 
+appointmentsRouter.get(`${path}/booking-doctors`, can('view'), async (req, res) => {
+  sendOk(res, await appointmentsService.bookingDoctors(otherBranchBooker(req).branchId));
+});
+
 appointmentsRouter.get(
   `${path}/other-branches`,
   can('view'),

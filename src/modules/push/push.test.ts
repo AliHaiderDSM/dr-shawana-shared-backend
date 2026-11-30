@@ -34,7 +34,7 @@ describe('staff web push', () => {
     env.WEB_PUSH_PRIVATE_KEY = undefined;
     lahoreId = (await createBranch({ code: 'LHR', city: 'Lahore' })).id;
     owner = await createStaff(fake, { role: 'super_admin', branchId: null });
-    frontDesk = await createStaff(fake, { role: 'front_desk', branchId: lahoreId });
+    frontDesk = await createStaff(fake, { role: 'team_manager', branchId: lahoreId });
     const categoryId = (
       await api('post', `/branch/categories?branchId=${lahoreId}`, owner).send({ name: 'Skin' })
     ).body.data.id;

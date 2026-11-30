@@ -120,7 +120,8 @@ describe('prescriptions', () => {
         isActive: false,
       });
       expect(off.body.data.isActive).toBe(false);
-      expect((await api('get', '/branch/prescription-catalog', frontDesk)).status).toBe(403);
+      expect((await api('get', '/branch/prescription-catalog', frontDesk)).status).toBe(200);
+      expect((await api('post', '/branch/prescription-catalog', frontDesk).send({})).status).toBe(403);
     });
   });
 
@@ -203,7 +204,7 @@ describe('prescriptions', () => {
       ).toBe(400);
     });
 
-    it('keeps doctors to their own prescriptions and front desk out', async () => {
+    it('keeps doctors to their own prescriptions and lets the front desk write them', async () => {
       const forOther = await api('post', '/branch/prescriptions', doctorUser).send({
         patientId,
         doctorId: otherDoctorId,
@@ -222,11 +223,17 @@ describe('prescriptions', () => {
       const own = await api('get', '/branch/prescriptions', doctorUser);
       expect(own.body.data.map((p: { id: string }) => p.id)).toEqual([prescriptionId]);
 
-      expect(
-        (await api('post', '/branch/prescriptions', frontDesk).send({ patientId, doctorId, diagnosis: 'x' }))
-          .status,
-      ).toBe(403);
-      expect((await api('get', '/branch/prescriptions', frontDesk)).status).toBe(403);
+      const byDesk = await api('post', '/branch/prescriptions', frontDesk).send({
+        patientId,
+        doctorId,
+        diagnosis: 'x',
+      });
+      expect(byDesk.status).toBe(201);
+      expect((await api('get', '/branch/prescriptions', frontDesk)).status).toBe(200);
+      expect((await api('delete', `/branch/prescriptions/${byDesk.body.data.id}`, frontDesk)).status).toBe(
+        403,
+      );
+      expect((await api('delete', `/branch/prescriptions/${byDesk.body.data.id}`, admin)).status).toBe(204);
       expect((await api('get', `/branch/prescriptions/${prescriptionId}`, islamabadAdmin)).status).toBe(404);
 
       const search = await api(

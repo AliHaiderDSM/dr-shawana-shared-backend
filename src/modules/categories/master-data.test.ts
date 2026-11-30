@@ -157,7 +157,7 @@ describe('master data', () => {
         .send({ name: 'Mine', items: [{ productId: shampoo, price: '1' }] });
       expect(byAdmin.status).toBe(403);
 
-      expect((await request(app).get('/api/v1/branch/bundles').set(bearer(frontDesk))).status).toBe(200);
+      expect((await request(app).get('/api/v1/branch/bundles').set(bearer(frontDesk))).status).toBe(403);
     });
   });
 

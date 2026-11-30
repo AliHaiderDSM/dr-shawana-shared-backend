@@ -43,9 +43,11 @@ describe('auth', () => {
         expect(res.body.data.refreshToken).toEqual(expect.any(String));
         expect(res.body.data.me).toMatchObject({ role: 'front_desk', branch: { id: branchId, code: 'LHR' } });
         expect(res.body.data.me.permissions).toEqual(
-          expect.arrayContaining(['sales.create', 'patients.view']),
+          expect.arrayContaining(['appointments.create', 'patients.view', 'prescriptions.create']),
         );
         expect(res.body.data.me.permissions).not.toContain('staff.view');
+        expect(res.body.data.me.permissions).not.toContain('sales.view');
+        expect(res.body.data.me.permissions).not.toContain('products.view');
       }
       const token = (await login('desk.one')).body.data.accessToken;
       const me = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);

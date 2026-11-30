@@ -529,6 +529,24 @@ registry.registerPath({
 registry.registerPath({
   ...appointmentDocs,
   method: 'get',
+  path: '/branch/appointments/booking-doctors',
+  summary: 'Doctors of the other active branches, for the other-branches doctor filter',
+  responses: {
+    200: {
+      description: 'Doctors',
+      ...jsonContent(
+        dataEnvelope(
+          z.array(z.object({ id: z.uuid(), name: z.string(), branchId: z.uuid(), branchCode: z.string() })),
+        ),
+      ),
+    },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...appointmentDocs,
+  method: 'get',
   path: '/branch/appointments/other-branches',
   summary:
     'Appointments of every other branch, for staff with the book-for-all-branches option (mine=true: only their own bookings)',

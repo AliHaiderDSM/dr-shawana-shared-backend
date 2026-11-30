@@ -34,7 +34,7 @@ describe('Branch stock requests, Super Admin approval and branch receipt', () =>
     otherId = (await createBranch({ code: 'ISB', name: 'Islamabad' })).id;
     superAdmin = await createStaff(fake, { role: 'super_admin', branchId: null });
     lahoreAdmin = await createStaff(fake, { role: 'branch_admin', branchId: lahoreId });
-    lahoreDesk = await createStaff(fake, { role: 'front_desk', branchId: lahoreId });
+    lahoreDesk = await createStaff(fake, { role: 'team_manager', branchId: lahoreId });
     keeper = await createStaff(fake, { role: 'warehouse_keeper', branchId: warehouseId });
     const categoryId = (
       await as(superAdmin, 'post', '/branch/categories', warehouseId).send({ name: 'Skin' })

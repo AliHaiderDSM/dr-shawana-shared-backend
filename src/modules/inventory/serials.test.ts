@@ -60,7 +60,7 @@ describe('labelled pieces: DSM serials from stock in to sale and return', () => 
     admin = await createStaff(fake, { role: 'branch_admin', branchId: lahore.id });
     owner = await createStaff(fake, { role: 'super_admin', branchId: null });
     ownerBranch = lahore.id;
-    frontDesk = await createStaff(fake, { role: 'front_desk', branchId: lahore.id });
+    frontDesk = await createStaff(fake, { role: 'team_manager', branchId: lahore.id });
     cashSheet = (
       await request(app)
         .post(`/api/v1/branch/account-sheets?branchId=${ownerBranch}`)

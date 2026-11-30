@@ -143,6 +143,17 @@ describe('booking appointments for other branches', () => {
     expect(all.body.data).toEqual([expect.objectContaining({ id: other.body.data.id, bookedByMe: false })]);
     const everyone = await api('get', '/branch/appointments/other-branches', booker);
     expect(everyone.body.meta.total).toBe(2);
+    const doctors = await api('get', '/branch/appointments/booking-doctors', booker);
+    expect(doctors.body.data.map((d: { branchId: string }) => d.branchId)).toEqual(
+      doctors.body.data.map(() => islamabadId),
+    );
+    expect(doctors.body.data.length).toBeGreaterThan(0);
+    const byDoctor = await api(
+      'get',
+      `/branch/appointments/other-branches?doctorId=${doctors.body.data[0].id}`,
+      booker,
+    );
+    expect(byDoctor.status).toBe(200);
     const mine = await api('get', '/branch/appointments/other-branches?mine=true', booker);
     expect(mine.body.data).toEqual([expect.objectContaining({ id: bookedId, bookedByMe: true })]);
   });

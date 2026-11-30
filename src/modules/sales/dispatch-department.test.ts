@@ -85,9 +85,9 @@ describe('Dispatch Department ships every online order from its own stock', () =
     lahoreId = (await createBranch({ code: 'LHR', name: 'Lahore' })).id;
     isbId = (await createBranch({ code: 'ISB', name: 'Islamabad', city: 'Islamabad' })).id;
     superAdmin = await createStaff(fake, { role: 'super_admin', branchId: null });
-    lahoreDesk = await createStaff(fake, { role: 'front_desk', branchId: lahoreId });
+    lahoreDesk = await createStaff(fake, { role: 'team_manager', branchId: lahoreId });
     lahoreAdmin = await createStaff(fake, { role: 'branch_admin', branchId: lahoreId });
-    isbDesk = await createStaff(fake, { role: 'front_desk', branchId: isbId });
+    isbDesk = await createStaff(fake, { role: 'team_manager', branchId: isbId });
     lahoreCash = (
       await as(superAdmin, 'post', '/branch/account-sheets', lahoreId).send({
         accountName: 'Cash',

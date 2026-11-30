@@ -73,7 +73,7 @@ describe('Main Warehouse transfers to branches', () => {
     lahoreId = lahore.id;
     superAdmin = await createStaff(fake, { role: 'super_admin', branchId: null });
     lahoreAdmin = await createStaff(fake, { role: 'branch_admin', branchId: lahore.id });
-    lahoreDesk = await createStaff(fake, { role: 'front_desk', branchId: lahore.id });
+    lahoreDesk = await createStaff(fake, { role: 'team_manager', branchId: lahore.id });
     cashSheet = (
       await request(app)
         .post(`/api/v1/branch/account-sheets?branchId=${lahore.id}`)
@@ -149,7 +149,7 @@ describe('Main Warehouse transfers to branches', () => {
       lastName: 'H',
       email: 'w.h@test.dsm',
       username: 'w.h',
-      role: 'front_desk',
+      role: 'team_manager',
       password: 'Secret123!',
     });
     expect(staff.status).toBe(409);

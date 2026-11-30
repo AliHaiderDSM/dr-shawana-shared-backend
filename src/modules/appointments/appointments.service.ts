@@ -353,6 +353,17 @@ export const appointmentsService = {
     )) as { id: string; code: string; name: string }[];
   },
 
+  async bookingDoctors(ownBranchId: string) {
+    return (await AppDataSource.query(
+      `SELECT d.id, d.display_name AS name, b.id AS "branchId", b.code AS "branchCode"
+         FROM doctors d JOIN branches b ON b.id = d.branch_id
+        WHERE b.kind::text = 'branch' AND b.status::text = 'active' AND b.deleted_at IS NULL
+          AND d.deleted_at IS NULL AND b.id <> $1
+        ORDER BY d.display_name`,
+      [ownBranchId],
+    )) as { id: string; name: string; branchId: string; branchCode: string }[];
+  },
+
   async allBranchesSummary(query: AppointmentListQuery) {
     const qb = AppDataSource.getRepository(Appointment)
       .createQueryBuilder('a')

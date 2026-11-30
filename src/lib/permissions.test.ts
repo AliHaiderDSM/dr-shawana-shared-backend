@@ -19,16 +19,20 @@ describe('permission matrix (posSoft menus)', () => {
     expect(hasPermission('pharmacy', 'appointments.view')).toBe(false);
   });
 
-  it('lets front desk fill consultations but not prescriptions (D1)', () => {
+  it('lets appointment management fill consultations and write prescriptions', () => {
     expect(hasPermission('front_desk', 'consultations.update')).toBe(true);
-    expect(hasPermission('front_desk', 'prescriptions.view')).toBe(false);
+    expect(hasPermission('front_desk', 'prescriptions.create')).toBe(true);
+    expect(hasPermission('front_desk', 'prescriptions.delete')).toBe(false);
+    expect(hasPermission('team_manager', 'prescriptions.view')).toBe(false);
     expect(hasPermission('doctor', 'prescriptions.update')).toBe(true);
     expect(hasPermission('doctor', 'prescriptions.delete')).toBe(false);
     expect(hasPermission('branch_admin', 'prescriptions.delete')).toBe(true);
   });
 
   it('gives B6/B7 modules to the posSoft roles', () => {
-    expect(hasPermission('front_desk', 'sales.delete')).toBe(true);
+    expect(hasPermission('team_manager', 'sales.delete')).toBe(true);
+    for (const permission of ['sales.view', 'returns.view', 'products.view', 'inventoryReport.view'] as const)
+      expect(hasPermission('front_desk', permission)).toBe(false);
     expect(hasPermission('accountant', 'expenses.create')).toBe(true);
     expect(hasPermission('accountant', 'journal.update')).toBe(false);
     expect(hasPermission('delivery_print', 'deliveryReport.view')).toBe(true);

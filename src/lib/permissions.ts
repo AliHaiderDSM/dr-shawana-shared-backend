@@ -80,7 +80,7 @@ const VIEW_CREATE_UPDATE = ['view', 'create', 'update'] as const;
 const grantAll = (modules: readonly Module[], actions: readonly Action[]): Grants =>
   Object.fromEntries(modules.map((m) => [m, actions]));
 
-const frontDeskGrants: Grants = {
+const teamManagerGrants: Grants = {
   dashboard: VIEW,
   patients: FULL,
   appointments: FULL,
@@ -130,8 +130,16 @@ const MATRIX: Record<Role, Grants> = {
     prescriptions: VIEW_CREATE_UPDATE,
     reports: VIEW,
   },
-  front_desk: frontDeskGrants,
-  team_manager: frontDeskGrants,
+  front_desk: {
+    dashboard: VIEW,
+    patients: FULL,
+    appointments: FULL,
+    appointmentPayments: FULL,
+    consultations: VIEW_CREATE_UPDATE,
+    prescriptions: VIEW_CREATE_UPDATE,
+    reports: VIEW,
+  },
+  team_manager: teamManagerGrants,
   pharmacy: {
     dashboard: VIEW,
     returns: ['view', 'update'],
