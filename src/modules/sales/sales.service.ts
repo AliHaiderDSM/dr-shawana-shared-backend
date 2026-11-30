@@ -720,7 +720,11 @@ export const salesService = {
       qb,
       { ...query, search: undefined },
       {
-        sortMap: { date: 'sale.date', createdAt: 'sale.createdAt', invoiceSeq: 'sale.invoiceSeq' },
+        sortMap: {
+          date: 'sale.date',
+          createdAt: 'sale.createdAt',
+          invoiceSeq: branchId ? 'sale.invoiceSeq' : 'sale.createdAt',
+        },
         toOneJoins: true,
       },
     );

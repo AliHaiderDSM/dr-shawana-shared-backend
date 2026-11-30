@@ -1024,4 +1024,12 @@ describe('POS sales', () => {
     expect((await api('delete', `/branch/sales/${byAdmin.body.data.id}`, admin)).status).toBe(204);
     expect((await api('delete', `/branch/sales/${sale.body.data.id}`, salesUser)).status).toBe(204);
   });
+
+  it('lists every branch by booking time, newest first, when no branch is chosen', async () => {
+    const res = await request(app).get('/api/v1/branch/sales?pageSize=100').set(bearer(owner));
+    expect(res.status).toBe(200);
+    const times = (res.body.data as { createdAt: string }[]).map((r) => r.createdAt);
+    expect(times.length).toBeGreaterThan(1);
+    expect(times).toEqual([...times].sort().reverse());
+  });
 });
