@@ -3,6 +3,7 @@ import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtur
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
 import { createApp } from '../../app';
 import { AppDataSource } from '../../database/data-source';
+import { closeOldOnlineOrders } from '../possoft-import/close-old-orders';
 import { AuditLog } from '../audit/audit-log.entity';
 import { StockMovement } from '../inventory/stock-movement.entity';
 
@@ -1031,5 +1032,45 @@ describe('POS sales', () => {
     const times = (res.body.data as { createdAt: string }[]).map((r) => r.createdAt);
     expect(times.length).toBeGreaterThan(1);
     expect(times).toEqual([...times].sort().reverse());
+  });
+
+  it('marks imported online orders up to a day delivered without touching stock or new orders', async () => {
+    const order = (date: string) =>
+      api('post', '/branch/sales', admin).send({
+        patientId,
+        saleType: 'online',
+        date,
+        items: [{ productId: toner, qty: '1' }],
+        payments: [{ method: 'online', amount: '500', accountSheetId: bankSheet, date }],
+      });
+    const imported = await order('2026-09-02');
+    const booked = await order('2026-09-03');
+    expect([imported.status, booked.status]).toEqual([201, 201]);
+    await AppDataSource.query(`UPDATE sales SET created_by = NULL WHERE id = $1`, [imported.body.data.id]);
+    const stockBefore = await AppDataSource.query(`SELECT COUNT(*)::int AS n FROM stock_movements`);
+    const statusOf = async (id: string) =>
+      (
+        (await AppDataSource.query(
+          `SELECT delivery_status AS status, dispatched_on::text AS "dispatchedOn" FROM sales WHERE id = $1`,
+          [id],
+        )) as { status: string; dispatchedOn: string | null }[]
+      )[0];
+
+    const dry = await closeOldOnlineOrders(AppDataSource, '2026-09-30', { dryRun: true });
+    expect(dry.closed).toBeGreaterThanOrEqual(1);
+    expect((await statusOf(imported.body.data.id))?.status).toBe('pending');
+
+    const done = await closeOldOnlineOrders(AppDataSource, '2026-09-30');
+    expect(done.closed).toBe(dry.closed);
+    expect(await statusOf(imported.body.data.id)).toEqual({
+      status: 'delivered',
+      dispatchedOn: '2026-09-02',
+    });
+    expect((await statusOf(booked.body.data.id))?.status).toBe('pending');
+    expect(done.leftForScanning.map((o) => o.invoiceNo)).toContain(booked.body.data.invoiceNo);
+    expect(await AppDataSource.query(`SELECT COUNT(*)::int AS n FROM stock_movements`)).toEqual(stockBefore);
+
+    expect((await closeOldOnlineOrders(AppDataSource, '2026-09-30')).closed).toBe(0);
+    await api('delete', `/branch/sales/${booked.body.data.id}`, admin).expect(204);
   });
 });
