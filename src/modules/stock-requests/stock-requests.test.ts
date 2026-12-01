@@ -1,3 +1,5 @@
+import { AppDataSource } from '../../database/data-source';
+import { today } from '../../lib/validation';
 import request from 'supertest';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
@@ -559,5 +561,41 @@ describe('Branch stock requests, Super Admin approval and branch receipt', () =>
     );
     const fromWarehouse = await as(isbAdmin, 'get', '/branch/stock-requests/catalog?search=serum');
     expect(fromWarehouse.body.data).toEqual([expect.objectContaining({ id: serum })]);
+  });
+
+  it('lets the Super Admin delete an approved request only while nothing was sent for it', async () => {
+    const ask = async () => {
+      const asked = await as(lahoreAdmin, 'post', '/branch/stock-requests').send({
+        items: [{ productId: toner, qty: '1' }],
+      });
+      expect(asked.status).toBe(201);
+      const approved = await as(
+        superAdmin,
+        'post',
+        `/admin/stock-requests/${asked.body.data.id}/approve`,
+      ).send({});
+      expect(approved.body.data.status).toBe('approved');
+      return asked.body.data.id as string;
+    };
+    const remove = (who: { id: string }, id: string) =>
+      request(app).delete(`/api/v1/admin/stock-requests/${id}`).set(bearer(who));
+
+    const mistake = await ask();
+    expect((await remove(lahoreAdmin, mistake)).status).toBe(403);
+    expect((await remove(superAdmin, mistake)).status).toBe(204);
+    const listed = (await as(superAdmin, 'get', '/branch/stock-requests?pageSize=100')).body.data as {
+      id: string;
+    }[];
+    expect(listed.map((r) => r.id)).not.toContain(mistake);
+    expect((await remove(superAdmin, mistake)).status).toBe(404);
+
+    const sentOne = await ask();
+    await AppDataSource.query(
+      `INSERT INTO stock_outs (branch_id, product_id, date, qty, destination, to_branch_id, stock_request_id)
+       VALUES ($1, $2, $3, 1, 'Lahore', $4, $5)`,
+      [warehouseId, toner, today(), lahoreId, sentOne],
+    );
+    const blocked = await remove(superAdmin, sentOne);
+    expect(blocked.status).toBe(409);
   });
 });

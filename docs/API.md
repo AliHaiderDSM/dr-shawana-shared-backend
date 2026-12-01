@@ -92,6 +92,7 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 - Inventory report: an inactive product with no stock movement at all is left out (such as an old duplicate retired by `fix:duplicate-products`); an inactive product with history still shows.
 - GDN report: `enteredFrom` / `enteredTo` keep only orders entered (created) on those days (one day when only `enteredFrom` is sent). `GET /branch/sales/gdn-report/stock` (same query) gives per product the opening stock, stock in, out by GDN (sales), returns, other stock out and closing stock over the branches the report covers (the Dispatch Department; with `type=office|all` from it, the Super Admin also gets every branch's counter stock).
 - Over-counted GRN: `npm run fix:grn-overcount -- --grn <GRN no> --from <label> --to <label> --by <super admin username> [--dry-run]` removes labels that never arrived and lowers that GRN line by their number (the stock posting is reversed and posted again, with an audit entry). The labels must be back in the stock that received the GRN: a transfer that took them is deleted first from Stock Out while its branch has not received it.
+- `DELETE /admin/stock-requests/:id` (Super Admin): deletes a request nothing was sent for (waiting, approved, rejected or cancelled); 409 once a stock out exists for it, so transfers, stock and GDNs are never touched.
 - Product images: a branch product without its own image shows the image of the warehouse product it came from (`originProductId`).
 
 ## Consultation rules

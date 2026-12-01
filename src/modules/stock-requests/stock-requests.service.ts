@@ -381,6 +381,22 @@ export const stockRequestsService = {
     });
   },
 
+  async remove(actor: Actor, id: string) {
+    await withTransaction(async (em) => {
+      const request = await lock(em, id);
+      if (request.status === 'sent' || request.status === 'received')
+        throw AppError.conflict(`This request is already ${request.status}: its stock has left`);
+      const [sent] = (await em.query(
+        `SELECT count(*)::int AS n FROM stock_outs WHERE stock_request_id = $1 AND deleted_at IS NULL`,
+        [id],
+      )) as { n: number }[];
+      if (sent && sent.n > 0)
+        throw AppError.conflict('Stock was already sent for this request. Remove that stock out first.');
+      await record(em, actor, request, 'delete', { status: request.status });
+      await repo(StockRequest, em).update({ id }, { deletedBy: actor.userId, deletedAt: new Date() });
+    });
+  },
+
   async decide(actor: Actor, id: string, approve: boolean, input: DecideStockRequestInput) {
     return withTransaction(async (em) => {
       const request = await lock(em, id);

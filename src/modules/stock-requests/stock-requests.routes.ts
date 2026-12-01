@@ -131,6 +131,17 @@ stockRequestsRouter.get(
   },
 );
 
+stockRequestsRouter.delete(
+  '/admin/stock-requests/:id',
+  authenticate,
+  requireRole(),
+  byId,
+  async (req, res) => {
+    await stockRequestsService.remove(actorFrom(req), idOf(req));
+    res.status(204).end();
+  },
+);
+
 for (const action of ['approve', 'reject'] as const) {
   stockRequestsRouter.post(
     `/admin/stock-requests/:id/${action}`,

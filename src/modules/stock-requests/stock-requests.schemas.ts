@@ -298,6 +298,16 @@ registry.registerPath({
     ...errorResponses,
   },
 });
+registry.registerPath({
+  ...docs,
+  method: 'delete',
+  path: '/admin/stock-requests/{id}',
+  summary:
+    'Super Admin deletes a request nothing was sent for yet (waiting, approved, rejected or cancelled). 409 once a stock out was made for it.',
+  request: { params: idParamsSchema },
+  responses: { 204: { description: 'Deleted' }, ...errorResponses },
+});
+
 for (const action of ['approve', 'reject'] as const) {
   registry.registerPath({
     ...docs,
