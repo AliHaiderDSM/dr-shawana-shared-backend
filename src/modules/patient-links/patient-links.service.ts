@@ -22,6 +22,12 @@ const invalidLink = () => new AppError(404, 'NOT_FOUND', 'This link is invalid o
 
 export const PUBLIC_SECTIONS = ['basic_info', 'medical_history', 'additional_symptoms'] as const;
 export type PublicSectionKey = (typeof PUBLIC_SECTIONS)[number];
+export const LINK_SECTIONS = [...PUBLIC_SECTIONS, 'follow_up'] as const;
+export type LinkSectionKey = (typeof LINK_SECTIONS)[number];
+export const FOLLOW_UP_LINK_SECTIONS: readonly LinkSectionKey[] = ['basic_info', 'follow_up'];
+
+export const linkSectionsFor = (visitType: string | null | undefined): readonly LinkSectionKey[] =>
+  visitType === 'followup' ? FOLLOW_UP_LINK_SECTIONS : PUBLIC_SECTIONS;
 
 export const PUBLIC_SYMPTOMS = [
   'hair_loss',
@@ -43,7 +49,7 @@ const asObject = (value: unknown) =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 const asList = (value: unknown) => (Array.isArray(value) ? (value as string[]) : []);
 
-export function mergeIntake(key: PublicSectionKey, saved: Record<string, unknown>, body: unknown) {
+export function mergeIntake(key: LinkSectionKey, saved: Record<string, unknown>, body: unknown) {
   const next = asObject(body);
   if (key !== 'additional_symptoms') return { ...saved, ...next };
   const publicKeys = PUBLIC_SYMPTOMS as readonly string[];
@@ -121,8 +127,11 @@ async function publicForm(appointmentId: string | null) {
   const viewer = { branchId: appointment.branchId, doctorId: null };
   const consultation = await consultationsService.forAppointment(viewer, appointmentId).catch(() => null);
   const plans = (consultation?.sections.plans?.data ?? {}) as Record<string, unknown>;
+  const sectionKeys = linkSectionsFor(appointment.visitType);
   return {
     form: {
+      visitType: appointment.visitType,
+      sectionKeys,
       appointmentNo: appointment.appointmentNo,
       repeatNo: appointment.repeatNo,
       date: appointment.date,
@@ -133,8 +142,8 @@ async function publicForm(appointmentId: string | null) {
         country: appointment.patient?.country ?? null,
       },
       sections: Object.fromEntries(
-        PUBLIC_SECTIONS.map((key) => [key, consultation?.sections[key]?.data ?? null]),
-      ) as Record<PublicSectionKey, Record<string, unknown> | null>,
+        sectionKeys.map((key) => [key, consultation?.sections[key]?.data ?? null]),
+      ) as Partial<Record<LinkSectionKey, Record<string, unknown> | null>>,
     },
     resources: RESOURCE_KEYS.filter((key) => plans[key] === 'yes'),
   };
@@ -214,8 +223,14 @@ export const patientLinksService = {
     };
   },
 
-  async saveSection(token: string, key: PublicSectionKey, body: unknown, ip: string | null) {
+  async saveSection(token: string, key: LinkSectionKey, body: unknown, ip: string | null) {
     const { appointment, actor, viewer } = await formContext(token, ip);
+    if (!linkSectionsFor(appointment.visitType).includes(key))
+      throw AppError.badRequest(
+        appointment.visitType === 'followup'
+          ? 'This follow up visit uses the follow up form'
+          : 'The follow up form is only for follow up visits',
+      );
     const opened = await consultationsService.open(actor, viewer, appointment.id);
     const current = await consultationsService.forAppointment(viewer, appointment.id).catch(() => null);
     const saved = asObject(current?.sections[key]?.data);

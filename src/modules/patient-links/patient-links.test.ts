@@ -11,6 +11,7 @@ describe('patient history links', () => {
   let pharmacy: { id: string };
   let islamabadAdmin: { id: string };
   let appointmentId: string;
+  let doctorId: string;
   let patientId: string;
 
   const api = (path: string, who?: { id: string }) => {
@@ -25,7 +26,7 @@ describe('patient history links', () => {
     pharmacy = await createStaff(fake, { role: 'pharmacy', branchId: lahore.id });
     islamabadAdmin = await createStaff(fake, { role: 'branch_admin', branchId: islamabad.id });
     const doctorUser = await createStaff(fake, { role: 'doctor', branchId: lahore.id });
-    const doctorId = (
+    doctorId = (
       await request(app)
         .post('/api/v1/branch/doctors')
         .set(bearer(admin))
@@ -162,6 +163,44 @@ describe('patient history links', () => {
 
     const report = await api(`/branch/consultations/report?patientId=${patientId}`, admin);
     expect(report.body.data[0].report.symptoms).toMatchObject({ fatigue: 2, belly_fat: null });
+  });
+
+  it('gives a follow up visit the follow up form and a new visit the intake form', async () => {
+    const newLink = (await api(`/branch/appointments/${appointmentId}/patient-link`, admin)).body.data.token;
+    const newForm = (await api(`/public/patient-history/${newLink}`)).body.data.form;
+    expect(newForm).toMatchObject({
+      visitType: 'new',
+      sectionKeys: ['basic_info', 'medical_history', 'additional_symptoms'],
+    });
+    expect(
+      (await request(app).put(`/api/v1/public/patient-history/${newLink}/sections/follow_up`).send({}))
+        .status,
+    ).toBe(400);
+
+    const followUpId = (
+      await request(app).post('/api/v1/branch/appointments').set(bearer(admin)).send({
+        patientId,
+        doctorId,
+        date: '2026-11-05',
+        timeFrom: '11:00',
+        timeTo: '11:30',
+        mode: 'physical',
+        visitType: 'followup',
+      })
+    ).body.data.id as string;
+    const token = (await api(`/branch/appointments/${followUpId}/patient-link`, admin)).body.data.token;
+    const form = (await api(`/public/patient-history/${token}`)).body.data.form;
+    expect(form).toMatchObject({ visitType: 'followup', sectionKeys: ['basic_info', 'follow_up'] });
+    expect(Object.keys(form.sections).sort()).toEqual(['basic_info', 'follow_up']);
+    expect(
+      (await request(app).put(`/api/v1/public/patient-history/${token}/sections/medical_history`).send({}))
+        .status,
+    ).toBe(400);
+    const saved = await request(app)
+      .put(`/api/v1/public/patient-history/${token}/sections/follow_up`)
+      .send({ pgic: 'much_improved', usingHormoneTherapy: 'yes' });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.data).toMatchObject({ pgic: 'much_improved', usingHormoneTherapy: 'yes' });
   });
 
   it('rejects tampered tokens and unknown files', async () => {

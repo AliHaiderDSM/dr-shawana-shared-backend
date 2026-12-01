@@ -6,7 +6,7 @@ import { securedDocs } from '../../lib/openapi-crud';
 export const tokenParamsSchema = z.object({ token: z.string().min(10).max(2000) });
 export const tokenFileParamsSchema = tokenParamsSchema.extend({ fileId: z.uuid() });
 export const tokenSectionParamsSchema = tokenParamsSchema.extend({
-  key: z.enum(['basic_info', 'medical_history', 'additional_symptoms']),
+  key: z.enum(['basic_info', 'medical_history', 'additional_symptoms', 'follow_up']),
 });
 export const publicRecordSchema = z.object({
   type: z.enum(['medical_record', 'imaging']).default('medical_record'),
@@ -28,6 +28,13 @@ export const publicPatientHistorySchema = registry.register(
     phone: z.string().optional(),
     form: z
       .object({
+        visitType: z.enum(['new', 'followup']),
+        sectionKeys: z
+          .array(z.enum(['basic_info', 'medical_history', 'additional_symptoms', 'follow_up']))
+          .openapi({
+            description:
+              'New visit: the intake sections. Follow up visit: basic information and the follow up form.',
+          }),
         appointmentNo: z.number().int(),
         repeatNo: z.number().int().nullable(),
         date: z.iso.date(),

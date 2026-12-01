@@ -7252,6 +7252,26 @@
               "null"
             ],
             "properties": {
+              "visitType": {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "followup"
+                ]
+              },
+              "sectionKeys": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "basic_info",
+                    "medical_history",
+                    "additional_symptoms",
+                    "follow_up"
+                  ]
+                },
+                "description": "New visit: the intake sections. Follow up visit: basic information and the follow up form."
+              },
               "appointmentNo": {
                 "type": "integer"
               },
@@ -7282,6 +7302,8 @@
               }
             },
             "required": [
+              "visitType",
+              "sectionKeys",
               "appointmentNo",
               "repeatNo",
               "date",
@@ -40983,7 +41005,8 @@
               "enum": [
                 "basic_info",
                 "medical_history",
-                "additional_symptoms"
+                "additional_symptoms",
+                "follow_up"
               ]
             },
             "required": true,
