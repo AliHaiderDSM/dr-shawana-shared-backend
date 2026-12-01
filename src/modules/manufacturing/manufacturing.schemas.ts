@@ -46,6 +46,11 @@ export const materialCategorySchema = registry.register(
     id: z.uuid(),
     branchId: z.uuid(),
     name: z.string(),
+    createdByName: z
+      .string()
+      .nullable()
+      .optional()
+      .openapi({ description: 'Entry By: the staff member, or the posSoft user for imported rows' }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   }),
@@ -97,6 +102,11 @@ export const materialSchema = registry.register(
     bareMinimum: quantityOutput,
     storeQuantity: quantityOutput,
     labQuantity: quantityOutput,
+    createdByName: z
+      .string()
+      .nullable()
+      .optional()
+      .openapi({ description: 'Entry By: the staff member, or the posSoft user for imported rows' }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   }),
@@ -144,6 +154,11 @@ export const recipeSchema = registry.register(
     items: z.array(
       z.object({ materialId: z.uuid(), materialName: z.string().nullable(), qty: quantityOutput.nullable() }),
     ),
+    createdByName: z
+      .string()
+      .nullable()
+      .optional()
+      .openapi({ description: 'Entry By: the staff member, or the posSoft user for imported rows' }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   }),
@@ -197,6 +212,7 @@ const batchSchema = z.object({
     z.object({ materialId: z.uuid(), materialName: z.string().nullable(), qty: quantityOutput }),
   ),
   createdBy: z.uuid().nullable(),
+  createdByName: z.string().nullable().optional(),
   createdAt: z.iso.datetime(),
 });
 export const labTransferSchema = registry.register('LabTransfer', batchSchema);

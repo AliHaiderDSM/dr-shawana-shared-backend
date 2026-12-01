@@ -22,6 +22,7 @@ import {
   type UpdateMaterialInput,
   type UpdateReceiptInput,
 } from './manufacturing.schemas';
+import { withCreatorNames } from '../../lib/creator-names';
 
 export const materialCategoriesRepository = branchScopedRepository(MaterialCategory, 'mc');
 export const materialsRepository = branchScopedRepository(Material, 'mat');
@@ -50,7 +51,7 @@ export const materialCategoriesService = {
       searchColumns: ['mc.name'],
       sortMap: { name: 'mc.name', createdAt: 'mc.createdAt' },
     });
-    return { items: items.map(withoutInternals), meta };
+    return { items: await withCreatorNames(items.map(withoutInternals)), meta };
   },
 
   options: (branchId: string) =>
@@ -216,7 +217,7 @@ export const materialsService = {
       branchId,
       items.map((m) => m.id),
     );
-    return { items: items.map((m) => toMaterialDto(m, balances)), meta };
+    return { items: await withCreatorNames(items.map((m) => toMaterialDto(m, balances))), meta };
   },
 
   options: (branchId: string) =>

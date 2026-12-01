@@ -20,6 +20,7 @@ import {
   type CreateLabTransferInput,
   type CreateProductionInput,
 } from './manufacturing.schemas';
+import { withCreatorNames } from '../../lib/creator-names';
 
 const batchesRepository = branchScopedRepository(MaterialBatch, 'mb');
 
@@ -109,7 +110,10 @@ function listService(stage: BatchStage) {
         ? await detailed(branchId).andWhere('mb.id IN (:...ids)', { ids }).getMany()
         : [];
       const byId = new Map(full.map((b) => [b.id, b]));
-      return { items: page.items.map((b) => toBatchDto(byId.get(b.id) ?? b)), meta: page.meta };
+      return {
+        items: await withCreatorNames(page.items.map((b) => toBatchDto(byId.get(b.id) ?? b))),
+        meta: page.meta,
+      };
     },
 
     async get(branchId: string, id: string) {

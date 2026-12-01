@@ -32,6 +32,9 @@ export type BatchStage = (typeof BATCH_STAGES)[number];
   `("product_id" IS NULL) = ("produced_qty" IS NULL) AND ("produced_qty" IS NULL OR "produced_qty" > 0)`,
 )
 export class MaterialBatch extends BranchScopedEntity {
+  @Column({ name: 'entered_by_name', type: 'varchar', length: 150, nullable: true })
+  enteredByName: string | null;
+
   @Index()
   @Column({ name: 'batch_no', type: 'varchar', length: 100 })
   batchNo: string;

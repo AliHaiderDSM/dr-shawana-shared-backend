@@ -6,6 +6,9 @@ import { MaterialCategory } from './material-category.entity';
 
 @Entity('materials')
 export class Material extends BranchScopedEntity {
+  @Column({ name: 'entered_by_name', type: 'varchar', length: 150, nullable: true })
+  enteredByName: string | null;
+
   @Column({ type: 'varchar', length: 200 })
   name: string;
 

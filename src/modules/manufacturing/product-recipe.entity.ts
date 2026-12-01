@@ -17,6 +17,9 @@ import { Material } from './material.entity';
 
 @Entity('product_recipes')
 export class ProductRecipe extends BranchScopedEntity {
+  @Column({ name: 'entered_by_name', type: 'varchar', length: 150, nullable: true })
+  enteredByName: string | null;
+
   @Index()
   @Column({ name: 'product_id', type: 'uuid' })
   productId: string;

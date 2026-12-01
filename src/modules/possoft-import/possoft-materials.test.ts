@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { truncateAllTables } from '../../../tests/helpers/db';
 import { AppDataSource } from '../../database/data-source';
 import { manufacturingReportsService } from '../manufacturing/manufacturing-reports.service';
 import type { MaterialReportQuery } from '../manufacturing/manufacturing.schemas';
@@ -22,15 +23,25 @@ function table(name: string, columns: string[], rows: (string | number)[][]): st
 const DUMP = [
   table(
     'material_categories',
-    ['mat_cat_id', 'mat_cat_name', 'close', 'status', 'crt_date', 'del_date'],
+    ['mat_cat_id', 'mat_cat_name', 'close', 'status', 'crt_date', 'del_date', 'entry_by'],
     [
-      [1, 'API', 1, 1, '2026-06-08 11:15:55', '2026-06-08 11:15:55'],
-      [2, 'Excepients', 1, 1, '2026-06-09 10:56:36', '2026-06-09 10:56:36'],
+      [1, 'API', 1, 1, '2026-06-08 11:15:55', '2026-06-08 11:15:55', 5],
+      [2, 'Excepients', 1, 1, '2026-06-09 10:56:36', '2026-06-09 10:56:36', 5],
     ],
   ),
   table(
     'materials',
-    ['mat_id', 'mat_name', 'mat_cat_id', 'mat_minimum', 'mat_bear_minimum', 'close', 'status', 'crt_date', 'del_date'],
+    [
+      'mat_id',
+      'mat_name',
+      'mat_cat_id',
+      'mat_minimum',
+      'mat_bear_minimum',
+      'close',
+      'status',
+      'crt_date',
+      'del_date',
+    ],
     [
       [1, 'Estradiol', 1, '2500', '1000', 1, 1, '2026-06-08 11:16:11', '2026-06-08 11:16:11'],
       [2, 'Allantoin', 2, '248', '124', 1, 1, '2026-06-09 11:45:24', '2026-06-09 11:45:24'],
@@ -39,7 +50,17 @@ const DUMP = [
   ),
   table(
     'materials_details',
-    ['mat_det_id', 'material_id', 'mat_det_date', 'mat_det_quantity', 'mat_det_note', 'mat_det_place', 'close', 'status', 'crt_date'],
+    [
+      'mat_det_id',
+      'material_id',
+      'mat_det_date',
+      'mat_det_quantity',
+      'mat_det_note',
+      'mat_det_place',
+      'close',
+      'status',
+      'crt_date',
+    ],
     [
       [1, 1, '2026-06-08', '10000', '', '', 1, 1, '2026-06-08 11:16:11'],
       [2, 2, '2026-06-09', '500', '', '', 1, 1, '2026-06-09 11:45:24'],
@@ -48,7 +69,17 @@ const DUMP = [
   ),
   table(
     'materials_out',
-    ['mat_out_id', 'mat_out_batch', 'mat_out_date', 'mat_out_note', 'mat_out_status', 'close', 'status', 'crt_date', 'del_date'],
+    [
+      'mat_out_id',
+      'mat_out_batch',
+      'mat_out_date',
+      'mat_out_note',
+      'mat_out_status',
+      'close',
+      'status',
+      'crt_date',
+      'del_date',
+    ],
     [
       [1, 'DSM-001', '2026-08-04', '', 'Pharmacy Lab', 1, 1, '2026-08-05 15:03:06', '2026-08-05 15:03:06'],
       [2, 'DSM-001', '2026-08-11', '', 'Pharmacy Lab', 1, 1, '2026-08-11 13:22:03', '2026-08-11 13:22:03'],
@@ -57,7 +88,16 @@ const DUMP = [
   ),
   table(
     'materials_out_details',
-    ['mat_out_det_id', 'material_out_id', 'mat_out_mat_id', 'mat_out_det_date', 'mat_out_quantity', 'mat_out_status', 'close', 'status'],
+    [
+      'mat_out_det_id',
+      'material_out_id',
+      'mat_out_mat_id',
+      'mat_out_det_date',
+      'mat_out_quantity',
+      'mat_out_status',
+      'close',
+      'status',
+    ],
     [
       [1, 1, 1, '2026-08-04', '8000', 'Pharmacy Lab', 1, 1],
       [2, 1, 2, '2026-08-04', '400', 'Pharmacy Lab', 1, 1],
@@ -65,21 +105,28 @@ const DUMP = [
       [4, 3, 1, '2026-09-01', '1000', 'Finished Product', 1, 1],
     ],
   ),
-  table(
-    'products',
-    ['prod_id', 'prod_name', 'close', 'status'],
-    [[7, 'Lip Balm', 1, 1]],
-  ),
+  table('products', ['prod_id', 'prod_name', 'close', 'status'], [[7, 'Lip Balm', 1, 1]]),
   table(
     'product_recipe',
-    ['prod_recipe_id', 'prod_recipe_prod_id', 'prod_recipe_date', 'prod_recipe_mat_id', 'prod_recipe_note', 'close', 'status', 'crt_date'],
-    [[1, 7, '2026-06-10', '1,2', 'mix well', 1, 1, '2026-06-10 10:00:00']],
+    [
+      'prod_recipe_id',
+      'prod_recipe_prod_id',
+      'prod_recipe_date',
+      'prod_recipe_mat_id',
+      'prod_recipe_note',
+      'close',
+      'status',
+      'crt_date',
+      'entry_by',
+    ],
+    [[1, 7, '2026-06-10', '1,2', 'mix well', 1, 1, '2026-06-10 10:00:00', 5]],
   ),
   table(
     'stocks_in',
     ['stock_in_id', 'stock_in_prod_id', 'stock_in_date', 'stock_in_qty', 'stock_in_batch', 'close', 'status'],
     [[1, 7, '2026-09-01', '9', 'FP-001', 1, 1]],
   ),
+  table('wt_users', ['wt_id', 'fname', 'lname'], [[5, 'Rabbia', 'Nazir']]),
 ].join('\n');
 
 describe('posSoft material import', () => {
@@ -96,6 +143,7 @@ describe('posSoft material import', () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   beforeEach(async () => {
+    await truncateAllTables();
     branchId = randomUUID();
     await AppDataSource.query(
       `INSERT INTO branches (id, name, code, city, kind, status) VALUES ($1,'Super Admin Stock','MAINWH','Lahore','warehouse','active')`,
@@ -110,6 +158,20 @@ describe('posSoft material import', () => {
       `INSERT INTO products (id, branch_id, name, category_id, size_grams, size_unit) VALUES ($1,$2,'Lip Balm',$3,'100','g')`,
       [randomUUID(), branchId, categoryId],
     );
+  });
+
+  it('keeps who entered each category and recipe in posSoft, and when', async () => {
+    const dump = await readDump(file, POSSOFT_MATERIAL_TABLES);
+    await importPossoftMaterials(AppDataSource, dump);
+    const categories = (await AppDataSource.query(
+      `SELECT entered_by_name AS name, created_at AS "createdAt" FROM material_categories WHERE name = 'API'`,
+    )) as { name: string; createdAt: Date }[];
+    expect(categories[0]?.name).toBe('Rabbia Nazir');
+    expect(new Date(categories[0]!.createdAt).toISOString()).toBe('2026-06-08T06:15:55.000Z');
+    const [recipe] = (await AppDataSource.query(`SELECT entered_by_name AS name FROM product_recipes`)) as {
+      name: string;
+    }[];
+    expect(recipe?.name).toBe('Rabbia Nazir');
   });
 
   it('imports categories, materials with thresholds, stock in and out, and lights the report warning', async () => {

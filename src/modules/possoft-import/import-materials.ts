@@ -1,6 +1,6 @@
 import type { DataSource, EntityManager } from 'typeorm';
 import type { DumpTables } from './dump-reader';
-import { amount, dateOf, deterministicId, text, timestampOf } from './possoft-values';
+import { amount, dateOf, deterministicId, enteredByNames, text, timestampOf } from './possoft-values';
 
 export const POSSOFT_MATERIAL_TABLES = [
   'material_categories',
@@ -11,6 +11,7 @@ export const POSSOFT_MATERIAL_TABLES = [
   'product_recipe',
   'products',
   'stocks_in',
+  'wt_users',
 ];
 
 export interface MaterialSummary {
@@ -93,15 +94,13 @@ export async function importPossoftMaterials(
 
   try {
     await source.transaction(async (em) => {
-      const [branch] = (
-        options.branchCode
-          ? ((await em.query(`SELECT id, code FROM branches WHERE code = $1 AND deleted_at IS NULL LIMIT 1`, [
-              options.branchCode,
-            ])) as { id: string; code: string }[])
-          : ((await em.query(
-              `SELECT id, code FROM branches WHERE kind = 'warehouse' AND deleted_at IS NULL ORDER BY created_at LIMIT 1`,
-            )) as { id: string; code: string }[])
-      );
+      const [branch] = options.branchCode
+        ? ((await em.query(`SELECT id, code FROM branches WHERE code = $1 AND deleted_at IS NULL LIMIT 1`, [
+            options.branchCode,
+          ])) as { id: string; code: string }[])
+        : ((await em.query(
+            `SELECT id, code FROM branches WHERE kind = 'warehouse' AND deleted_at IS NULL ORDER BY created_at LIMIT 1`,
+          )) as { id: string; code: string }[]);
       if (!branch)
         throw new Error(
           options.branchCode
@@ -127,6 +126,7 @@ export async function importPossoftMaterials(
       await em.query(`DELETE FROM materials WHERE branch_id = $1`, [branchId]);
       await em.query(`DELETE FROM material_categories WHERE branch_id = $1`, [branchId]);
 
+      const enteredBy = enteredByNames(rows('wt_users'));
       const categoryMap = new Map<string, string>();
       const categoryRows: unknown[][] = [];
       for (const cat of rows('material_categories')) {
@@ -138,9 +138,16 @@ export async function importPossoftMaterials(
           branchId,
           text(cat.mat_cat_name).slice(0, 150) || `posSoft category ${posId}`,
           activeMat(cat) ? null : (timestampOf(cat.del_date) ?? new Date().toISOString()),
+          enteredBy(cat.entry_by),
+          timestampOf(cat.crt_date) ?? new Date().toISOString(),
         ]);
       }
-      await insertIgnore(em, 'material_categories', ['id', 'branch_id', 'name', 'deleted_at'], categoryRows);
+      await insertIgnore(
+        em,
+        'material_categories',
+        ['id', 'branch_id', 'name', 'deleted_at', 'entered_by_name', 'created_at'],
+        categoryRows,
+      );
       summary.categories = categoryRows.length;
 
       const materialMap = new Map<string, string>();
@@ -164,12 +171,24 @@ export async function importPossoftMaterials(
           amount(mat.mat_bear_minimum).toFixed(3),
           activeMat(mat) ? null : (timestampOf(mat.del_date) ?? new Date().toISOString()),
           timestampOf(mat.crt_date) ?? new Date().toISOString(),
+          enteredBy(mat.entry_by),
         ]);
       }
       await insertIgnore(
         em,
         'materials',
-        ['id', 'branch_id', 'name', 'category_id', 'unit', 'minimum', 'bare_minimum', 'deleted_at', 'created_at'],
+        [
+          'id',
+          'branch_id',
+          'name',
+          'category_id',
+          'unit',
+          'minimum',
+          'bare_minimum',
+          'deleted_at',
+          'created_at',
+          'entered_by_name',
+        ],
         materialRows,
       );
       summary.materials = materialRows.length;
@@ -223,12 +242,26 @@ export async function importPossoftMaterials(
       await insertIgnore(
         em,
         'material_movements',
-        ['id', 'branch_id', 'material_id', 'location', 'type', 'qty', 'reference_type', 'reference_id', 'date', 'note'],
+        [
+          'id',
+          'branch_id',
+          'material_id',
+          'location',
+          'type',
+          'qty',
+          'reference_type',
+          'reference_id',
+          'date',
+          'note',
+        ],
         inMovementRows,
       );
       summary.receipts = receiptRows.length;
 
-      const batchByNo = new Map<string, { id: string; date: string; note: string | null; createdAt: string }>();
+      const batchByNo = new Map<
+        string,
+        { id: string; date: string; note: string | null; createdAt: string; enteredBy: string | null }
+      >();
       const headerBatch = new Map<string, string>();
       for (const head of rows('materials_out')) {
         if (!activeMat(head) || !/pharmacy lab/i.test(text(head.mat_out_status))) continue;
@@ -239,11 +272,20 @@ export async function importPossoftMaterials(
         const createdAt = timestampOf(head.crt_date) ?? `${date}T12:00:00+05:00`;
         const existing = batchByNo.get(batchNo);
         if (!existing || date < existing.date) {
-          batchByNo.set(batchNo, { id, date, note: text(head.mat_out_note) || existing?.note || null, createdAt });
+          batchByNo.set(batchNo, {
+            id,
+            date,
+            note: text(head.mat_out_note) || existing?.note || null,
+            createdAt,
+            enteredBy: enteredBy(head.entry_by),
+          });
         }
       }
 
-      const itemQty = new Map<string, { batchNo: string; materialId: string; qty: ReturnType<typeof amount> }>();
+      const itemQty = new Map<
+        string,
+        { batchNo: string; materialId: string; qty: ReturnType<typeof amount> }
+      >();
       for (const det of rows('materials_out_details')) {
         if (!activeMat(det) || !/pharmacy lab/i.test(text(det.mat_out_status))) continue;
         const batchNo = headerBatch.get(text(det.material_out_id));
@@ -268,7 +310,7 @@ export async function importPossoftMaterials(
 
       const batchRows: unknown[][] = [];
       for (const [batchNo, b] of batchByNo) {
-        batchRows.push([b.id, branchId, batchNo, 'pharmacy_lab', b.date, b.note, b.createdAt]);
+        batchRows.push([b.id, branchId, batchNo, 'pharmacy_lab', b.date, b.note, b.createdAt, b.enteredBy]);
       }
 
       const itemRows: unknown[][] = [];
@@ -311,7 +353,7 @@ export async function importPossoftMaterials(
       await insertIgnore(
         em,
         'material_batches',
-        ['id', 'branch_id', 'batch_no', 'stage', 'date', 'note', 'created_at'],
+        ['id', 'branch_id', 'batch_no', 'stage', 'date', 'note', 'created_at', 'entered_by_name'],
         batchRows,
       );
       await insertIgnore(
@@ -323,7 +365,18 @@ export async function importPossoftMaterials(
       await insertIgnore(
         em,
         'material_movements',
-        ['id', 'branch_id', 'material_id', 'location', 'type', 'qty', 'reference_type', 'reference_id', 'date', 'note'],
+        [
+          'id',
+          'branch_id',
+          'material_id',
+          'location',
+          'type',
+          'qty',
+          'reference_type',
+          'reference_id',
+          'date',
+          'note',
+        ],
         outMovementRows,
       );
       summary.batches = batchRows.length;
@@ -353,7 +406,15 @@ export async function importPossoftMaterials(
         }
         const recipeId = deterministicId(`product_recipe:${branchId}:${text(rec.prod_recipe_id)}`);
         const date = dateOf(rec.prod_recipe_date, rec.crt_date) ?? new Date().toISOString().slice(0, 10);
-        recipeRows.push([recipeId, branchId, productId, date, text(rec.prod_recipe_note) || null]);
+        recipeRows.push([
+          recipeId,
+          branchId,
+          productId,
+          date,
+          text(rec.prod_recipe_note) || null,
+          enteredBy(rec.entry_by),
+          timestampOf(rec.crt_date) ?? `${date}T12:00:00+05:00`,
+        ]);
         const seen = new Set<string>();
         let position = 0;
         for (const raw of text(rec.prod_recipe_mat_id).split(',')) {
@@ -369,7 +430,12 @@ export async function importPossoftMaterials(
           ]);
         }
       }
-      await insertIgnore(em, 'product_recipes', ['id', 'branch_id', 'product_id', 'date', 'note'], recipeRows);
+      await insertIgnore(
+        em,
+        'product_recipes',
+        ['id', 'branch_id', 'product_id', 'date', 'note', 'entered_by_name', 'created_at'],
+        recipeRows,
+      );
       await insertIgnore(
         em,
         'recipe_items',
@@ -413,10 +479,14 @@ export async function importPossoftMaterials(
           productId,
           productId && si ? si.qty.toFixed(3) : null,
           timestampOf(head.crt_date) ?? `${date}T12:00:00+05:00`,
+          enteredBy(head.entry_by),
         ]);
       }
 
-      const finishedItemQty = new Map<string, { batchId: string; materialId: string; qty: ReturnType<typeof amount> }>();
+      const finishedItemQty = new Map<
+        string,
+        { batchId: string; materialId: string; qty: ReturnType<typeof amount> }
+      >();
       for (const det of rows('materials_out_details')) {
         if (!activeMat(det)) continue;
         const header = finishedHeaders.get(text(det.material_out_id));
@@ -427,7 +497,11 @@ export async function importPossoftMaterials(
         if (qty.lte(0)) continue;
         const key = `${header.id}:${materialId}`;
         const current = finishedItemQty.get(key);
-        finishedItemQty.set(key, { batchId: header.id, materialId, qty: (current?.qty ?? amount('0')).plus(qty) });
+        finishedItemQty.set(key, {
+          batchId: header.id,
+          materialId,
+          qty: (current?.qty ?? amount('0')).plus(qty),
+        });
       }
       const finishedItemRows: unknown[][] = [];
       let finishedPosition = 0;
@@ -443,7 +517,18 @@ export async function importPossoftMaterials(
       await insertIgnore(
         em,
         'material_batches',
-        ['id', 'branch_id', 'batch_no', 'stage', 'date', 'note', 'product_id', 'produced_qty', 'created_at'],
+        [
+          'id',
+          'branch_id',
+          'batch_no',
+          'stage',
+          'date',
+          'note',
+          'product_id',
+          'produced_qty',
+          'created_at',
+          'entered_by_name',
+        ],
         finishedBatchRows,
       );
       await insertIgnore(

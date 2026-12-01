@@ -3869,6 +3869,13 @@
           "name": {
             "type": "string"
           },
+          "createdByName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Entry By: the staff member, or the posSoft user for imported rows"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4091,6 +4098,13 @@
           "labQuantity": {
             "type": "string",
             "example": "10.000"
+          },
+          "createdByName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Entry By: the staff member, or the posSoft user for imported rows"
           },
           "createdAt": {
             "type": "string",
@@ -4324,6 +4338,13 @@
                 "qty"
               ]
             }
+          },
+          "createdByName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Entry By: the staff member, or the posSoft user for imported rows"
           },
           "createdAt": {
             "type": "string",
@@ -4563,6 +4584,12 @@
             ],
             "format": "uuid"
           },
+          "createdByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4693,6 +4720,12 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "createdByName": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string",

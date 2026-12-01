@@ -15,6 +15,7 @@ import {
   type UpdateRecipeInput,
 } from './manufacturing.schemas';
 import { ProductRecipe, RecipeItem } from './product-recipe.entity';
+import { withCreatorNames } from '../../lib/creator-names';
 
 const recipesRepository = branchScopedRepository(ProductRecipe, 'r');
 
@@ -78,7 +79,10 @@ export const recipesService = {
     const ids = page.items.map((r) => r.id);
     const full = ids.length ? await detailed(branchId).andWhere('r.id IN (:...ids)', { ids }).getMany() : [];
     const byId = new Map(full.map((r) => [r.id, r]));
-    return { items: page.items.map((r) => toRecipeDto(byId.get(r.id) ?? r)), meta: page.meta };
+    return {
+      items: await withCreatorNames(page.items.map((r) => toRecipeDto(byId.get(r.id) ?? r))),
+      meta: page.meta,
+    };
   },
 
   async options(branchId: string) {
