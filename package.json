@@ -41,6 +41,7 @@
     "import:possoft-product-images": "ts-node scripts/import-possoft-product-images.ts",
     "close:possoft-online-orders": "ts-node scripts/close-possoft-online-orders.ts",
     "fix:duplicate-products": "ts-node scripts/fix-duplicate-products.ts",
+    "fix:grn-overcount": "ts-node scripts/trim-grn-line.ts",
     "possoft:collect-files": "ts-node scripts/possoft-collect-files.ts",
     "fix:doctor-branches": "ts-node scripts/fix-doctor-branches.ts",
     "import:possoft-clinical-extra": "ts-node scripts/import-possoft-clinical-extra.ts",

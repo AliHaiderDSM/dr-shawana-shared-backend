@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { AppDataSource } from '../../database/data-source';
+import { trimGrnLine } from './trim-grn-line';
 import { today } from '../../lib/validation';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
@@ -598,5 +599,60 @@ describe('Main Warehouse transfers to branches', () => {
       items: [{ productId: toner, qty: '1' }],
     });
     expect(direct.status).toBe(422);
+  });
+
+  it('corrects a GRN that was counted too high once its extra labels come back from an unreceived transfer', async () => {
+    const atWarehouse = (await AppDataSource.query(
+      `SELECT i.serial, i.source_id AS "stockInId" FROM inventory_items i
+        WHERE i.branch_id = $1 AND i.product_id = $2 AND i.status = 'in_stock' AND i.source_type = 'stock_in'
+        ORDER BY i.serial_no LIMIT 2`,
+      [warehouseId, serum],
+    )) as { serial: string; stockInId: string }[];
+    expect(atWarehouse).toHaveLength(2);
+    const extra = atWarehouse.map((r) => r.serial);
+    const stockInId = atWarehouse[0]!.stockInId;
+    const [line] = (await AppDataSource.query(
+      `SELECT grn_no AS "grnNo", qty::text AS qty FROM stock_ins WHERE id = $1`,
+      [stockInId],
+    )) as { grnNo: string; qty: string }[];
+    const before = Number(await stockOf(serum, warehouseId));
+
+    const sent = await sendOut({
+      date: '2026-10-06',
+      toBranchId: lahoreId,
+      items: [{ productId: serum, qty: '2', serials: extra }],
+    });
+    expect(sent.status).toBe(201);
+    const actor = {
+      userId: superAdmin.id,
+      role: 'super_admin' as const,
+      branchId: null,
+      isSuperAdmin: true,
+      ip: null,
+    };
+    await expect(trimGrnLine(AppDataSource, { grnNo: line!.grnNo, serials: extra, actor })).rejects.toThrow(
+      /not back in stock/,
+    );
+
+    expect((await asAdmin('delete', `/branch/stock-outs/${sent.body.data[0].id}`)).status).toBe(204);
+    expect(Number(await stockOf(serum, warehouseId))).toBe(before);
+
+    const dry = await trimGrnLine(AppDataSource, { grnNo: line!.grnNo, serials: extra, actor, dryRun: true });
+    expect(dry).toMatchObject({ before: String(Number(line!.qty)), after: String(Number(line!.qty) - 2) });
+    expect(Number(await stockOf(serum, warehouseId))).toBe(before);
+
+    const done = await trimGrnLine(AppDataSource, { grnNo: line!.grnNo, serials: extra, actor });
+    expect(done.removedLabels).toEqual([...extra].sort());
+    expect(Number(await stockOf(serum, warehouseId))).toBe(before - 2);
+    const [after] = (await AppDataSource.query(`SELECT qty::text AS qty FROM stock_ins WHERE id = $1`, [
+      stockInId,
+    ])) as { qty: string }[];
+    expect(Number(after!.qty)).toBe(Number(line!.qty) - 2);
+    expect(
+      await AppDataSource.query(
+        `SELECT 1 FROM inventory_items WHERE serial = ANY($1) AND deleted_at IS NULL`,
+        [extra],
+      ),
+    ).toEqual([]);
   });
 });
