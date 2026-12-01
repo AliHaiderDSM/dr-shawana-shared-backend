@@ -222,6 +222,8 @@ export const saleListQuerySchema = listQuerySchema(['date', 'createdAt', 'invoic
     accountSheetId: z.uuid().optional(),
     from: dateInput.optional(),
     to: dateInput.optional(),
+    enteredFrom: dateInput.optional().openapi({ description: 'Only sales entered on or after this day' }),
+    enteredTo: dateInput.optional().openapi({ description: 'Only sales entered on or before this day' }),
     branchId: z.uuid().optional(),
   },
 );

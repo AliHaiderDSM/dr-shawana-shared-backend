@@ -10,7 +10,7 @@ import { uploadMany, withUploads, type UploadedFile } from '../../lib/file-uploa
 import { withoutInternals } from '../../lib/http';
 import { applyListQuery, escapeLike, pageMeta } from '../../lib/pagination';
 import { BUCKETS, createSignedUrl, publicUrl } from '../../lib/storage';
-import { today } from '../../lib/validation';
+import { CLINIC_TIME_ZONE, today } from '../../lib/validation';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { auditService } from '../audit/audit.service';
 import { MIN_SHELF_DAYS } from '../inventory/shelf-life';
@@ -644,6 +644,14 @@ function applyFilters(qb: SelectQueryBuilder<Sale>, query: SaleListQuery) {
   }
   if (query.from) qb.andWhere('sale.date >= :from', { from: query.from });
   if (query.to) qb.andWhere('sale.date <= :to', { to: query.to });
+  if (query.enteredFrom)
+    qb.andWhere(`(sale.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date >= :enteredFrom`, {
+      enteredFrom: query.enteredFrom,
+    });
+  if (query.enteredTo)
+    qb.andWhere(`(sale.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date <= :enteredTo`, {
+      enteredTo: query.enteredTo,
+    });
   if (query.productId) {
     qb.andWhere(
       `EXISTS (SELECT 1 FROM sale_items x WHERE x.sale_id = sale.id AND x.deleted_at IS NULL

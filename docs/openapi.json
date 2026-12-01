@@ -54950,6 +54950,30 @@
           {
             "schema": {
               "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Only sales entered on or after this day"
+            },
+            "required": false,
+            "description": "Only sales entered on or after this day",
+            "name": "enteredFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Only sales entered on or before this day"
+            },
+            "required": false,
+            "description": "Only sales entered on or before this day",
+            "name": "enteredTo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid"
             },
             "required": false,

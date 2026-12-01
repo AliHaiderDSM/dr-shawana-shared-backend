@@ -1073,4 +1073,14 @@ describe('POS sales', () => {
     expect((await closeOldOnlineOrders(AppDataSource, '2026-09-30')).closed).toBe(0);
     await api('delete', `/branch/sales/${booked.body.data.id}`, admin).expect(204);
   });
+
+  it('filters sales by the day they were entered', async () => {
+    const list = (query: string) => request(app).get(`/api/v1/branch/sales?${query}`).set(bearer(owner));
+    const every = await list('enteredFrom=2000-01-01&enteredTo=2099-12-31');
+    expect(every.body.meta.total).toBeGreaterThan(0);
+    const future = await list('enteredFrom=2099-01-01');
+    expect(future.body.meta.total).toBe(0);
+    const past = await list('enteredTo=2000-01-01');
+    expect(past.body.meta.total).toBe(0);
+  });
 });
