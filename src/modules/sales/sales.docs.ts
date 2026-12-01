@@ -309,6 +309,19 @@ registry.registerPath({
 registry.registerPath({
   ...docs,
   method: 'get',
+  path: '/branch/sales/gdn-report/stock',
+  summary:
+    'Stock view of the GDN report: per product (grouped by name over the branches the report covers) the stock at the start of the period, stock in, what left by GDN (sales), returns, other stock out (transfers, replacements, write-offs) and the stock at the end. opening + stockIn - gdnOut + returned - otherOut = closing.',
+  request: { query: gdnReportQuerySchema },
+  responses: {
+    200: { description: 'Stock', ...jsonContent(dataEnvelope(z.record(z.string(), z.unknown()))) },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
   path: '/branch/sales/delivery-slips',
   summary:
     'posSoft delivery report: slips for printing two per page. Filters by customer, sale type, date range (today by default) and invoice-number range.',

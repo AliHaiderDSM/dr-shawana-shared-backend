@@ -1,5 +1,6 @@
 import { AppDataSource } from '../../database/data-source';
 import { AppError } from '../../lib/errors';
+import { CLINIC_TIME_ZONE } from '../../lib/validation';
 import { isDispatchBranch } from './fulfilment';
 import type { GDN_REPORT_TYPES } from './sales.schemas';
 
@@ -27,6 +28,11 @@ interface OrderRow {
   bookedName: string | null;
 }
 
+const STOCK_COLUMNS = ['opening', 'stockIn', 'gdnOut', 'returned', 'otherOut', 'closing'] as const;
+type StockColumn = (typeof STOCK_COLUMNS)[number];
+
+const ENTERED_DAY = `(s.created_at AT TIME ZONE '${CLINIC_TIME_ZONE}')::date`;
+
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
@@ -37,12 +43,68 @@ export const gdnReportService = {
     return this.period(branchId, date, date, superAdmin, wanted);
   },
 
+  async stock(
+    branchId: string,
+    from: string,
+    to: string,
+    superAdmin: boolean,
+    wanted: GdnReportType = 'online',
+  ) {
+    if (from > to) throw AppError.badRequest('The start date must be on or before the end date');
+    const dispatch = await isDispatchBranch(AppDataSource.manager, branchId);
+    if (!superAdmin && !dispatch) {
+      throw AppError.forbidden('The GDN report is for the Dispatch Department and the Super Admin');
+    }
+    const type: GdnReportType = superAdmin ? wanted : 'online';
+    const counters =
+      type !== 'online' && dispatch
+        ? (
+            (await AppDataSource.query(
+              `SELECT id FROM branches WHERE kind::text = 'branch' AND deleted_at IS NULL`,
+            )) as { id: string }[]
+          ).map((b) => b.id)
+        : [];
+    const branchIds = [...new Set([...(type === 'office' && dispatch ? [] : [branchId]), ...counters])];
+    const rows = (await AppDataSource.query(
+      `SELECT MIN(p.name) AS name,
+              COALESCE(SUM(m.qty) FILTER (WHERE m.date < $2), 0)::text AS opening,
+              COALESCE(SUM(m.qty) FILTER (WHERE m.date BETWEEN $2 AND $3
+                AND m.type IN ('purchase_in', 'stock_in', 'manufacturing_in')), 0)::text AS "stockIn",
+              COALESCE(-SUM(m.qty) FILTER (WHERE m.date BETWEEN $2 AND $3
+                AND m.type IN ('sale', 'sale_edit_adjust')), 0)::text AS "gdnOut",
+              COALESCE(SUM(m.qty) FILTER (WHERE m.date BETWEEN $2 AND $3 AND m.type = 'sale_return'), 0)::text AS returned,
+              COALESCE(-SUM(m.qty) FILTER (WHERE m.date BETWEEN $2 AND $3
+                AND m.type IN ('stock_out', 'replacement', 'adjustment')), 0)::text AS "otherOut",
+              COALESCE(SUM(m.qty) FILTER (WHERE m.date <= $3), 0)::text AS closing
+         FROM products p
+         JOIN stock_movements m ON m.product_id = p.id AND m.branch_id = p.branch_id
+        WHERE p.branch_id = ANY($1::uuid[]) AND p.deleted_at IS NULL
+        GROUP BY lower(trim(p.name))
+        ORDER BY MIN(p.name)`,
+      [branchIds, from, to],
+    )) as Record<'name' | StockColumn, string>[];
+    const products = rows
+      .map((r) => ({
+        name: r.name,
+        ...(Object.fromEntries(STOCK_COLUMNS.map((c) => [c, Number(r[c]).toString()])) as Record<
+          StockColumn,
+          string
+        >),
+      }))
+      .filter((r) => STOCK_COLUMNS.some((c) => Number(r[c]) !== 0));
+    const totals = Object.fromEntries(
+      STOCK_COLUMNS.map((c) => [c, products.reduce((total, r) => total + Number(r[c]), 0).toString()]),
+    ) as Record<StockColumn, string>;
+    return { from, to, type, products, totals };
+  },
+
   async period(
     branchId: string,
     from: string,
     to: string,
     superAdmin: boolean,
     wanted: GdnReportType = 'online',
+    entered: { from?: string; to?: string } = {},
   ) {
     if (from > to) throw AppError.badRequest('The start date must be on or before the end date');
     if (daysBetween(from, to) > 366) throw AppError.badRequest('Choose at most one year');
@@ -77,8 +139,10 @@ export const gdnReportService = {
           AND (s.dispatched_on IS NULL OR s.dispatched_on >= $2::date)
           AND (s.cancelled_on IS NULL OR s.cancelled_on >= $2::date)
           AND NOT (s.delivery_status = 'cancelled' AND s.cancelled_on IS NULL)
+          AND ($4::date IS NULL OR ${ENTERED_DAY} >= $4::date)
+          AND ($5::date IS NULL OR ${ENTERED_DAY} <= $5::date)
         ORDER BY s.date, s.invoice_seq`,
-            [branchId, from, to],
+            [branchId, from, to, entered.from ?? null, entered.to ?? null],
           )) as OrderRow[]);
     const officeRows =
       type === 'online'
@@ -87,8 +151,10 @@ export const gdnReportService = {
             `${select}
         WHERE (${dispatch ? '$1::uuid IS NOT NULL' : 's.branch_id = $1'}) AND s.sale_type = 'office' AND s.deleted_at IS NULL
           AND s.date BETWEEN $2::date AND $3::date
+          AND ($4::date IS NULL OR ${ENTERED_DAY} >= $4::date)
+          AND ($5::date IS NULL OR ${ENTERED_DAY} <= $5::date)
         ORDER BY s.date, b.code, s.invoice_seq`,
-            [branchId, from, to],
+            [branchId, from, to, entered.from ?? null, entered.to ?? null],
           )) as OrderRow[]);
     const rows = [...onlineRows, ...officeRows];
     const items = rows.length

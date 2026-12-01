@@ -170,6 +170,8 @@ export const gdnReportQuerySchema = z.object({
     .default('online')
     .openapi({ description: 'online orders (default), office sales handed over at the counter, or all' }),
   branchId: z.uuid().optional(),
+  enteredFrom: dateInput.optional().openapi({ description: 'Only orders entered on or after this day' }),
+  enteredTo: dateInput.optional().openapi({ description: 'Only orders entered on or before this day' }),
 });
 
 export const deliveriesQuerySchema = z.object({

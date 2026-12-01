@@ -56893,11 +56893,206 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Only orders entered on or after this day"
+            },
+            "required": false,
+            "description": "Only orders entered on or after this day",
+            "name": "enteredFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Only orders entered on or before this day"
+            },
+            "required": false,
+            "description": "Only orders entered on or before this day",
+            "name": "enteredTo",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
             "description": "Report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/sales/gdn-report/stock": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stock view of the GDN report: per product (grouped by name over the branches the report covers) the stock at the start of the period, stock in, what left by GDN (sales), returns, other stock out (transfers, replacements, write-offs) and the stock at the end. opening + stockIn - gdnOut + returned - otherOut = closing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "The day of the report; today when left out"
+            },
+            "required": false,
+            "description": "The day of the report; today when left out",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Start of a period (with to); overrides date"
+            },
+            "required": false,
+            "description": "Start of a period (with to); overrides date",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "End of a period (with from)"
+            },
+            "required": false,
+            "description": "End of a period (with from)",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "online",
+                "office",
+                "all"
+              ],
+              "default": "online",
+              "description": "online orders (default), office sales handed over at the counter, or all"
+            },
+            "required": false,
+            "description": "online orders (default), office sales handed over at the counter, or all",
+            "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Only orders entered on or after this day"
+            },
+            "required": false,
+            "description": "Only orders entered on or after this day",
+            "name": "enteredFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Only orders entered on or before this day"
+            },
+            "required": false,
+            "description": "Only orders entered on or before this day",
+            "name": "enteredTo",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stock",
             "content": {
               "application/json": {
                 "schema": {

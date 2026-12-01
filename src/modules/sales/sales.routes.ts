@@ -83,11 +83,32 @@ salesRouter.get(
   requirePermission('deliveryReport.view'),
   validate({ query: gdnReportQuerySchema }),
   async (req, res) => {
-    const { date, from, to, type } = validQuery(req, gdnReportQuerySchema);
+    const { date, from, to, type, enteredFrom, enteredTo } = validQuery(req, gdnReportQuerySchema);
     const day = date ?? today();
     sendOk(
       res,
       await gdnReportService.period(
+        branchIdOf(req),
+        from ?? to ?? day,
+        to ?? from ?? day,
+        req.auth!.isSuperAdmin,
+        type,
+        { from: enteredFrom, to: enteredTo ?? enteredFrom },
+      ),
+    );
+  },
+);
+
+salesRouter.get(
+  `${path}/gdn-report/stock`,
+  requirePermission('deliveryReport.view'),
+  validate({ query: gdnReportQuerySchema }),
+  async (req, res) => {
+    const { date, from, to, type } = validQuery(req, gdnReportQuerySchema);
+    const day = date ?? today();
+    sendOk(
+      res,
+      await gdnReportService.stock(
         branchIdOf(req),
         from ?? to ?? day,
         to ?? from ?? day,

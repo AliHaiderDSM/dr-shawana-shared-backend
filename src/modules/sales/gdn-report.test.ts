@@ -214,4 +214,60 @@ describe('GDN day-end report', () => {
     expect(lahore.branch).toMatchObject({ code: 'LHR', dispatch: false });
     expect(lahore.summary.opening).toBe(7);
   });
+
+  it('filters by the day an order was entered', async () => {
+    const all = await request(app)
+      .get(`/api/v1/branch/sales/gdn-report?date=2026-10-21&enteredFrom=2000-01-01&enteredTo=2099-12-31`)
+      .set(bearer(dispatcher));
+    const none = await request(app)
+      .get(`/api/v1/branch/sales/gdn-report?date=2026-10-21&enteredFrom=2099-01-01`)
+      .set(bearer(dispatcher));
+    expect(all.body.data.orders.length).toBeGreaterThan(0);
+    expect(none.body.data.orders).toEqual([]);
+    expect(none.body.data.summary.dispatched).toBe(0);
+  });
+
+  it('reconciles the stock of each product with what left by GDN', async () => {
+    const [category] = (await AppDataSource.query(
+      `INSERT INTO categories (branch_id, name) VALUES ($1, 'Face') RETURNING id`,
+      [dispatchId],
+    )) as { id: string }[];
+    const [product] = (await AppDataSource.query(
+      `INSERT INTO products (branch_id, name, category_id) VALUES ($1, 'Serum', $2) RETURNING id`,
+      [dispatchId, category!.id],
+    )) as { id: string }[];
+    for (const [type, qty, date] of [
+      ['stock_in', 10, '2026-10-19'],
+      ['stock_in', 5, '2026-10-21'],
+      ['sale', -3, '2026-10-21'],
+      ['sale_return', 1, '2026-10-21'],
+      ['adjustment', -2, '2026-10-21'],
+      ['sale', -4, '2026-10-22'],
+    ] as const) {
+      await AppDataSource.query(
+        `INSERT INTO stock_movements (branch_id, product_id, type, qty, reference_type, reference_id, date)
+         VALUES ($1, $2, $3, $4, 'test', gen_random_uuid(), $5)`,
+        [dispatchId, product!.id, type, qty, date],
+      );
+    }
+    const res = await request(app)
+      .get('/api/v1/branch/sales/gdn-report/stock?date=2026-10-21')
+      .set(bearer(dispatcher));
+    expect(res.status).toBe(200);
+    expect(res.body.data.products).toEqual([
+      {
+        name: 'Serum',
+        opening: '10',
+        stockIn: '5',
+        gdnOut: '3',
+        returned: '1',
+        otherOut: '2',
+        closing: '11',
+      },
+    ]);
+    expect(res.body.data.totals.closing).toBe('11');
+    expect(
+      (await request(app).get('/api/v1/branch/sales/gdn-report/stock').set(bearer(lahoreAdmin))).status,
+    ).toBe(403);
+  });
 });

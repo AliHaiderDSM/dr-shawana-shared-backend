@@ -90,6 +90,7 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 - Labels of a document: `GET /branch/inventory/items?source=stock_in&sourceId=<id>` lists every piece that document created, also the ones this branch has since sent to other branches (like `includeSent=true`), so a store receipt reprints all its labels.
 - Stock out report: each item carries `issues` (labels the branch marked missing or damaged when it received the transfer); every other label of a received transfer arrived.
 - Inventory report: an inactive product with no stock movement at all is left out (such as an old duplicate retired by `fix:duplicate-products`); an inactive product with history still shows.
+- GDN report: `enteredFrom` / `enteredTo` keep only orders entered (created) on those days (one day when only `enteredFrom` is sent). `GET /branch/sales/gdn-report/stock` (same query) gives per product the opening stock, stock in, out by GDN (sales), returns, other stock out and closing stock over the branches the report covers (the Dispatch Department; with `type=office|all` from it, the Super Admin also gets every branch's counter stock).
 - Product images: a branch product without its own image shows the image of the warehouse product it came from (`originProductId`).
 
 ## Consultation rules
