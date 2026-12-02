@@ -457,7 +457,7 @@ export const doctorAppService = {
     const doctor = await doctorOf(staffId);
     await assertOwnPatient(doctor.id, patientId);
     const [patient] = (await AppDataSource.query(
-      `SELECT id, name, phone, age, date_of_birth::text AS "dateOfBirth", city, country,
+      `SELECT id, patient_no AS "patientNo", name, phone, age, date_of_birth::text AS "dateOfBirth", city, country,
               weight_kg::text AS "weightKg", height_cm::text AS "heightCm"
          FROM patients WHERE id = $1`,
       [patientId],
