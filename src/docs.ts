@@ -7,7 +7,6 @@ import './modules/company/company.schemas';
 import './modules/staff/staff.schemas';
 import './modules/categories/categories.schemas';
 import './modules/products/products.schemas';
-import './modules/bundles/bundles.schemas';
 import './modules/suppliers/suppliers.schemas';
 import './modules/accounts/accounts.schemas';
 import './modules/inventory/stock-documents.schemas';

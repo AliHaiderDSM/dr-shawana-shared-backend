@@ -49,7 +49,6 @@ export const BRANCH_MODULES = [
   'deliveryReport',
   'categories',
   'products',
-  'bundles',
   'suppliers',
   'stock',
   'inventoryReport',
@@ -90,12 +89,11 @@ const teamManagerGrants: Grants = {
   sales: FULL,
   returns: VIEW_CREATE,
   products: VIEW,
-  bundles: VIEW,
   inventoryReport: VIEW,
   reports: VIEW,
 };
 
-const CATALOG_MODULES: readonly Module[] = ['categories', 'products', 'bundles', 'suppliers'];
+const CATALOG_MODULES: readonly Module[] = ['categories', 'products', 'suppliers'];
 
 const MANUFACTURING_MODULES: readonly Module[] = [
   'materials',
@@ -147,7 +145,6 @@ const MATRIX: Record<Role, Grants> = {
     sales: FULL,
     returns: VIEW_CREATE,
     products: VIEW,
-    bundles: VIEW,
     inventoryReport: VIEW,
     reports: VIEW,
   },

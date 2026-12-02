@@ -107,60 +107,6 @@ describe('master data', () => {
     });
   });
 
-  describe('bundles', () => {
-    it('stores items as rows and computes the total on the server', async () => {
-      const category = (await asOwner('post', '/branch/categories').send({ name: 'Kits' })).body.data;
-      const make = async (name: string) =>
-        (await asOwner('post', '/branch/products').send({ name, categoryId: category.id })).body.data
-          .id as string;
-      const shampoo = await make('Shampoo');
-      const conditioner = await make('Conditioner');
-
-      const created = await asOwner('post', '/branch/bundles').send({
-        name: 'Hair Kit',
-        items: [
-          { productId: shampoo, price: '500' },
-          { productId: conditioner, price: '300.25', qty: '2' },
-        ],
-      });
-      expect(created.status).toBe(201);
-      expect(created.body.data.totalPrice).toBe('1100.50');
-      expect(created.body.data.items.map((i: { productName: string }) => i.productName)).toEqual([
-        'Shampoo',
-        'Conditioner',
-      ]);
-
-      const updated = await asOwner('patch', `/branch/bundles/${created.body.data.id}`).send({
-        items: [{ productId: shampoo, price: '450' }],
-      });
-      expect(updated.body.data).toMatchObject({ totalPrice: '450.00' });
-      expect(updated.body.data.items).toHaveLength(1);
-
-      const dup = await asOwner('post', '/branch/bundles').send({
-        name: 'Dup',
-        items: [
-          { productId: shampoo, price: '1' },
-          { productId: shampoo, price: '2' },
-        ],
-      });
-      expect(dup.status).toBe(400);
-
-      const foreign = await asOwner('post', '/branch/bundles', islamabadId).send({
-        name: 'Stolen',
-        items: [{ productId: shampoo, price: '1' }],
-      });
-      expect(foreign.status).toBe(400);
-
-      const byAdmin = await request(app)
-        .post('/api/v1/branch/bundles')
-        .set(bearer(admin))
-        .send({ name: 'Mine', items: [{ productId: shampoo, price: '1' }] });
-      expect(byAdmin.status).toBe(403);
-
-      expect((await request(app).get('/api/v1/branch/bundles').set(bearer(frontDesk))).status).toBe(403);
-    });
-  });
-
   describe('account sheets', () => {
     it('needs a bank name for bank accounts and adds a new bank on the way', async () => {
       const byAdmin = await request(app).post('/api/v1/branch/account-sheets').set(bearer(admin)).send({

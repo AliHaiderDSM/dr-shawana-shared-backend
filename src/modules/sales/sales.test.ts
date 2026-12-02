@@ -1,10 +1,13 @@
 import request from 'supertest';
+import Decimal from 'decimal.js';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
 import { createApp } from '../../app';
 import { AppDataSource } from '../../database/data-source';
 import { closeOldOnlineOrders } from '../possoft-import/close-old-orders';
 import { AuditLog } from '../audit/audit-log.entity';
+import { BundleItem } from '../bundles/bundle-item.entity';
+import { Bundle } from '../bundles/bundle.entity';
 import { StockMovement } from '../inventory/stock-movement.entity';
 
 const fake = installFakeSupabase();
@@ -72,15 +75,22 @@ describe('POS sales', () => {
       });
     serum = (await product('Serum', '10', '1000')).body.data.id;
     toner = (await product('Toner', '5', '500')).body.data.id;
-    bundleId = (
-      await catalog('/branch/bundles', {
+    const bundleRepo = AppDataSource.getRepository(Bundle);
+    const bundle = await bundleRepo.save(
+      bundleRepo.create({
+        branchId: ownerBranch,
         name: 'Glow Kit',
-        items: [
-          { productId: serum, price: '900' },
-          { productId: toner, price: '400', qty: '2' },
-        ],
-      })
-    ).body.data.id;
+        totalPrice: new Decimal('1700'),
+        createdBy: owner.id,
+      }),
+    );
+    const bundleItemRepo = AppDataSource.getRepository(BundleItem);
+    const bundleItems: Partial<BundleItem>[] = [
+      { bundleId: bundle.id, productId: serum, qty: new Decimal('1'), price: new Decimal('900') },
+      { bundleId: bundle.id, productId: toner, qty: new Decimal('2'), price: new Decimal('400') },
+    ];
+    await bundleItemRepo.save(bundleItemRepo.create(bundleItems));
+    bundleId = bundle.id;
     cashSheet = (
       await owned('post', '/branch/account-sheets').send({
         accountName: 'Cash',
