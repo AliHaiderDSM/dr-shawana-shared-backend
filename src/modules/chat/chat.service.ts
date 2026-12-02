@@ -341,7 +341,7 @@ export const doctorChat = {
   async conversations(staffId: string) {
     const doctorId = await doctorOf(staffId);
     const rows = (await AppDataSource.query(
-      `SELECT c.id, p.id AS "patientId", p.name AS "patientName", p.phone AS "patientPhone",
+      `SELECT c.id, p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone AS "patientPhone",
               c.last_message_at AS "lastMessageAt", c.last_message_preview AS "lastMessage", c.doctor_unread AS unread
          FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
         WHERE c.doctor_id = $1 AND c.last_message_at IS NOT NULL
@@ -350,6 +350,7 @@ export const doctorChat = {
     )) as {
       id: string;
       patientId: string;
+      patientNo: number;
       patientName: string;
       patientPhone: string;
       lastMessageAt: Date;
@@ -358,7 +359,7 @@ export const doctorChat = {
     }[];
     return rows.map((r) => ({
       id: r.id,
-      patient: { id: r.patientId, name: r.patientName, phone: r.patientPhone },
+      patient: { id: r.patientId, patientNo: r.patientNo, name: r.patientName, phone: r.patientPhone },
       lastMessage: r.lastMessage,
       lastMessageAt: r.lastMessageAt.toISOString(),
       unread: Number(r.unread),

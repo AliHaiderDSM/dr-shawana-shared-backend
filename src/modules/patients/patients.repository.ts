@@ -62,7 +62,7 @@ export const patientsRepository = {
   options(branchId: string, search?: string) {
     const qb = patients()
       .createQueryBuilder('p')
-      .select(['p.id', 'p.name', 'p.phone', 'p.city'])
+      .select(['p.id', 'p.patientNo', 'p.name', 'p.phone', 'p.city'])
       .orderBy('p.name', 'ASC')
       .take(50);
     if (search) applySearch(qb, search);

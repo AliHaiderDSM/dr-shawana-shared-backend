@@ -84,7 +84,7 @@ export const saleReplacementSchema = registry.register(
         date: z.string(),
         saleType: z.string(),
         fulfillmentBranchId: z.uuid().nullable(),
-        patient: z.object({ id: z.uuid(), name: z.string(), phone: z.string() }).nullable(),
+        patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }).nullable(),
       })
       .nullable(),
     date: z.string(),

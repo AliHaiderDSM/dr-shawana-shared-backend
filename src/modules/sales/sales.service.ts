@@ -127,7 +127,9 @@ function toSaleDto(sale: Sale) {
   const livePayments = (payments ?? []).filter((p) => !p.deletedAt);
   return {
     ...rest,
-    patient: patient ? { id: patient.id, name: patient.name, phone: patient.phone } : null,
+    patient: patient
+      ? { id: patient.id, patientNo: patient.patientNo, name: patient.name, phone: patient.phone }
+      : null,
     paymentMethods: [...new Set(livePayments.map((p) => p.method))],
     items: (items ?? [])
       .filter((i) => !i.deletedAt)
@@ -1385,7 +1387,13 @@ export const salesService = {
         branch: r.branch ? { id: r.branch.id, code: r.branch.code, name: r.branch.name } : null,
         createdBy: r.createdBy,
         customer: r.patient
-          ? { id: r.patient.id, name: r.patient.name, phone: r.patient.phone, address: r.patient.address }
+          ? {
+              id: r.patient.id,
+              patientNo: r.patient.patientNo,
+              name: r.patient.name,
+              phone: r.patient.phone,
+              address: r.patient.address,
+            }
           : null,
         items: dto.items.map((i) => {
           const productId = map.get(i.productId) ?? i.productId;

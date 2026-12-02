@@ -73,6 +73,7 @@ const consultationSummarySchema = z.object({
   patient: z
     .object({
       id: z.uuid(),
+      patientNo: z.number().int(),
       name: z.string(),
       phone: z.string(),
       age: z.number().nullable(),
@@ -261,7 +262,12 @@ registry.registerPath({
               })
               .nullable(),
             referral: z.record(z.string(), z.unknown()),
-            patient: z.object({ name: z.string(), phone: z.string(), dateOfBirth: z.iso.date().nullable() }),
+            patient: z.object({
+              patientNo: z.number().int(),
+              name: z.string(),
+              phone: z.string(),
+              dateOfBirth: z.iso.date().nullable(),
+            }),
             doctor: ref.nullable(),
           }),
         ),

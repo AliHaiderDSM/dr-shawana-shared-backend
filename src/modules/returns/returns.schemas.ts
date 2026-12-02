@@ -175,7 +175,7 @@ export const saleReturnSchema = registry.register(
         invoiceNo: z.string(),
         date: z.string(),
         saleType: z.string(),
-        patient: z.object({ id: z.uuid(), name: z.string(), phone: z.string() }).nullable(),
+        patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }).nullable(),
       })
       .nullable(),
     date: z.string(),

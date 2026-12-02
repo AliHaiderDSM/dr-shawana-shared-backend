@@ -119,6 +119,7 @@ function toSummary(c: Consultation) {
     patient: c.patient
       ? {
           id: c.patient.id,
+          patientNo: c.patient.patientNo,
           name: c.patient.name,
           phone: c.patient.phone,
           age: c.patient.age,
@@ -543,6 +544,7 @@ export const consultationsService = {
         : null,
       referral: referral.data,
       patient: {
+        patientNo: consultation.patient?.patientNo ?? 0,
         name: consultation.patient?.name ?? '',
         phone: consultation.patient?.phone ?? '',
         dateOfBirth: consultation.patient?.dateOfBirth ?? null,

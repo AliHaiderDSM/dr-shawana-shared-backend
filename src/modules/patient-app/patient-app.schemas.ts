@@ -144,7 +144,7 @@ const staffRequestSchema = registry.register(
     id: z.uuid(),
     requestNo: z.string(),
     branch: z.object({ id: z.uuid(), name: z.string(), code: z.string() }),
-    patient: z.object({ id: z.uuid(), name: z.string(), phone: z.string() }),
+    patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }),
     category: z.enum(PATIENT_REQUEST_CATEGORIES),
     subject: z.string(),
     message: z.string(),

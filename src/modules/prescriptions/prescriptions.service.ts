@@ -75,7 +75,9 @@ function toPrescriptionDto(rx: Prescription) {
     prescriptionNo: rx.prescriptionNo,
     branchId: rx.branchId,
     patientId: rx.patientId,
-    patient: rx.patient ? { id: rx.patient.id, name: rx.patient.name, phone: rx.patient.phone } : null,
+    patient: rx.patient
+      ? { id: rx.patient.id, patientNo: rx.patient.patientNo, name: rx.patient.name, phone: rx.patient.phone }
+      : null,
     doctorId: rx.doctorId,
     doctor: rx.doctor ? { id: rx.doctor.id, name: rx.doctor.displayName } : null,
     consultationId: rx.consultationId,
@@ -371,6 +373,7 @@ export const prescriptionsService = {
         signatureUrl,
       },
       patient: {
+        patientNo: patient.patientNo,
         name: patient.name,
         phone: patient.phone,
         age: patient.age,

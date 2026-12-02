@@ -38,6 +38,7 @@ interface Row {
   branchName: string;
   branchCode: string;
   patientId: string;
+  patientNo: number;
   patientName: string;
   patientPhone: string;
   category: PatientRequestCategory;
@@ -61,7 +62,7 @@ interface EventRow {
 
 const SELECT = `
   SELECT r.id, r.request_no AS "requestNo", r.branch_id AS "branchId", b.name AS "branchName", b.code AS "branchCode",
-         r.patient_id AS "patientId", p.name AS "patientName", p.phone AS "patientPhone",
+         r.patient_id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone AS "patientPhone",
          r.category, r.subject, r.message, r.status, r.reply, r.replied_at AS "repliedAt",
          NULLIF(TRIM(CONCAT(rb.first_name, ' ', rb.last_name)), '') AS "repliedByName",
          r.created_at AS "createdAt", r.updated_at AS "updatedAt"
@@ -114,7 +115,7 @@ function toStaffDto(r: Row, events?: EventRow[]) {
     id: r.id,
     requestNo: r.requestNo,
     branch: { id: r.branchId, name: r.branchName, code: r.branchCode },
-    patient: { id: r.patientId, name: r.patientName, phone: r.patientPhone },
+    patient: { id: r.patientId, patientNo: r.patientNo, name: r.patientName, phone: r.patientPhone },
     category: r.category,
     subject: r.subject,
     message: r.message,

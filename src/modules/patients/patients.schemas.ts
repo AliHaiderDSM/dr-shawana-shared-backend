@@ -111,6 +111,7 @@ export const patientSchema = registry.register(
 
 export const patientOptionSchema = z.object({
   id: z.uuid(),
+  patientNo: z.number().int(),
   name: z.string(),
   phone: z.string(),
   city: z.string(),

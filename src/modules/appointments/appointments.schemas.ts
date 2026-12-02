@@ -317,7 +317,14 @@ const appointmentBase = {
   branchId: z.uuid(),
   patientId: z.uuid(),
   patient: z
-    .object({ id: z.uuid(), name: z.string(), phone: z.string(), city: z.string(), bhrtStatus: z.string() })
+    .object({
+      id: z.uuid(),
+      patientNo: z.number().int(),
+      name: z.string(),
+      phone: z.string(),
+      city: z.string(),
+      bhrtStatus: z.string(),
+    })
     .nullable(),
   patientCity: z.string().nullable(),
   doctorId: z.uuid(),
@@ -408,7 +415,7 @@ export const calendarEntrySchema = registry.register(
     status: z.enum(APPOINTMENT_STATUSES),
     mode: z.enum(APPOINTMENT_MODES),
     visitType: z.enum(VISIT_TYPES),
-    patient: refSchema,
+    patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string() }),
     doctor: refSchema,
   }),
 );
@@ -474,7 +481,13 @@ export const appointmentOverviewSchema = registry.register(
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
     patient: z
-      .object({ id: z.uuid(), name: z.string(), phone: z.string(), city: z.string().nullable() })
+      .object({
+        id: z.uuid(),
+        patientNo: z.number().int(),
+        name: z.string(),
+        phone: z.string(),
+        city: z.string().nullable(),
+      })
       .nullable(),
     doctor: z.object({ id: z.uuid(), name: z.string() }).nullable(),
     branch: z.object({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),

@@ -308,7 +308,7 @@ export const saleSchema = registry.register(
     invoiceNo: z.string().openapi({ example: 'LHR-000123' }),
     invoiceSeq: z.number().int(),
     patientId: z.uuid(),
-    patient: z.object({ id: z.uuid(), name: z.string(), phone: z.string() }).nullable(),
+    patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }).nullable(),
     patientCity: z.string().nullable(),
     saleType: z.enum(SALE_TYPES),
     city: z.string(),
@@ -371,7 +371,13 @@ export const saleSchema = registry.register(
         from: z.object({ name: z.string(), code: z.string() }).nullable(),
         bookedAt: z.object({ name: z.string(), code: z.string() }).nullable(),
         customer: z
-          .object({ name: z.string(), phone: z.string(), city: z.string(), address: z.string().nullable() })
+          .object({
+            patientNo: z.number().int(),
+            name: z.string(),
+            phone: z.string(),
+            city: z.string(),
+            address: z.string().nullable(),
+          })
           .nullable(),
       })
       .nullable()

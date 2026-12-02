@@ -158,7 +158,7 @@ export const prescriptionSchema = registry.register(
     prescriptionNo: z.number().int().openapi({ description: 'Shown as PRE#<number>' }),
     branchId: z.uuid(),
     patientId: z.uuid(),
-    patient: z.object({ id: z.uuid(), name: z.string(), phone: z.string() }).nullable(),
+    patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }).nullable(),
     doctorId: z.uuid(),
     doctor: ref.nullable(),
     consultationId: z.uuid().nullable(),
@@ -188,6 +188,7 @@ const printSchema = registry.register(
       signatureUrl: z.string().nullable(),
     }),
     patient: z.object({
+      patientNo: z.number().int(),
       name: z.string(),
       phone: z.string(),
       age: z.number().nullable(),

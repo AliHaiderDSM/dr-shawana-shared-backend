@@ -123,6 +123,7 @@ function toAppointmentDto(a: Appointment, paid: AppointmentPayment[] = []) {
     patient: patient
       ? {
           id: patient.id,
+          patientNo: patient.patientNo,
           name: patient.name,
           phone: patient.phone,
           city: patient.city,
@@ -376,7 +377,13 @@ export const appointmentsService = {
           createdAt: a.createdAt,
           createdByName: (a.createdBy ? creatorName.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
           patient: a.patient
-            ? { id: a.patient.id, name: a.patient.name, phone: a.patient.phone, city: a.patient.city }
+            ? {
+                id: a.patient.id,
+                patientNo: a.patient.patientNo,
+                name: a.patient.name,
+                phone: a.patient.phone,
+                city: a.patient.city,
+              }
             : null,
           doctor: a.doctor ? { id: a.doctor.id, name: a.doctor.displayName } : null,
           branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
@@ -541,7 +548,7 @@ export const appointmentsService = {
       status: a.status,
       mode: a.mode,
       visitType: a.visitType,
-      patient: { id: a.patientId, name: a.patient?.name ?? '' },
+      patient: { id: a.patientId, patientNo: a.patient?.patientNo ?? 0, name: a.patient?.name ?? '' },
       doctor: { id: a.doctorId, name: a.doctor?.displayName ?? '' },
     }));
   },

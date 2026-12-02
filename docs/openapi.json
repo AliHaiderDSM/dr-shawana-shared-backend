@@ -5929,6 +5929,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -5944,6 +5947,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone",
               "city",
@@ -6245,6 +6249,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -6260,6 +6267,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone",
               "city",
@@ -6640,12 +6648,16 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               }
             },
             "required": [
               "id",
+              "patientNo",
               "name"
             ]
           },
@@ -6874,6 +6886,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -6889,6 +6904,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone",
               "city"
@@ -7071,6 +7087,9 @@
           "patient": {
             "type": "object",
             "properties": {
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -7079,6 +7098,7 @@
               }
             },
             "required": [
+              "patientNo",
               "name",
               "city"
             ]
@@ -8632,6 +8652,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -8641,6 +8664,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone"
             ]
@@ -8914,6 +8938,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -8923,6 +8950,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone"
             ]
@@ -10006,6 +10034,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -10027,6 +10058,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone",
               "age",
@@ -13246,6 +13278,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -13267,6 +13302,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone",
               "age",
@@ -14157,6 +14193,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -14166,6 +14205,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone"
             ]
@@ -14408,6 +14448,9 @@
           "patient": {
             "type": "object",
             "properties": {
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -14431,6 +14474,7 @@
               }
             },
             "required": [
+              "patientNo",
               "name",
               "phone",
               "age",
@@ -14467,6 +14511,9 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "patientNo": {
+                    "type": "integer"
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -14476,6 +14523,7 @@
                 },
                 "required": [
                   "id",
+                  "patientNo",
                   "name",
                   "phone"
                 ]
@@ -15648,6 +15696,9 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "patientNo": {
+                    "type": "integer"
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -15657,6 +15708,7 @@
                 },
                 "required": [
                   "id",
+                  "patientNo",
                   "name",
                   "phone"
                 ]
@@ -16637,6 +16689,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -16646,6 +16701,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone"
             ]
@@ -17009,6 +17065,9 @@
                   "null"
                 ],
                 "properties": {
+                  "patientNo": {
+                    "type": "integer"
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -17026,6 +17085,7 @@
                   }
                 },
                 "required": [
+                  "patientNo",
                   "name",
                   "phone",
                   "city",
@@ -17287,6 +17347,9 @@
                 "type": "string",
                 "format": "uuid"
               },
+              "patientNo": {
+                "type": "integer"
+              },
               "name": {
                 "type": "string"
               },
@@ -17302,6 +17365,7 @@
             },
             "required": [
               "id",
+              "patientNo",
               "name",
               "phone",
               "address"
@@ -18999,6 +19063,9 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "patientNo": {
+                    "type": "integer"
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -19008,6 +19075,7 @@
                 },
                 "required": [
                   "id",
+                  "patientNo",
                   "name",
                   "phone"
                 ]
@@ -33545,6 +33613,9 @@
                             "type": "string",
                             "format": "uuid"
                           },
+                          "patientNo": {
+                            "type": "integer"
+                          },
                           "name": {
                             "type": "string"
                           },
@@ -33557,6 +33628,7 @@
                         },
                         "required": [
                           "id",
+                          "patientNo",
                           "name",
                           "phone",
                           "city"
@@ -33689,6 +33761,9 @@
                               "type": "string",
                               "format": "uuid"
                             },
+                            "patientNo": {
+                              "type": "integer"
+                            },
                             "name": {
                               "type": "string"
                             },
@@ -33701,6 +33776,7 @@
                           },
                           "required": [
                             "id",
+                            "patientNo",
                             "name",
                             "phone",
                             "city"
@@ -50127,6 +50203,9 @@
                                 "type": "string",
                                 "format": "uuid"
                               },
+                              "patientNo": {
+                                "type": "integer"
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -50148,6 +50227,7 @@
                             },
                             "required": [
                               "id",
+                              "patientNo",
                               "name",
                               "phone",
                               "age",
@@ -50897,6 +50977,9 @@
                         "patient": {
                           "type": "object",
                           "properties": {
+                            "patientNo": {
+                              "type": "integer"
+                            },
                             "name": {
                               "type": "string"
                             },
@@ -50912,6 +50995,7 @@
                             }
                           },
                           "required": [
+                            "patientNo",
                             "name",
                             "phone",
                             "dateOfBirth"
@@ -54146,6 +54230,9 @@
                                 "type": "string",
                                 "format": "uuid"
                               },
+                              "patientNo": {
+                                "type": "integer"
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -54155,6 +54242,7 @@
                             },
                             "required": [
                               "id",
+                              "patientNo",
                               "name",
                               "phone"
                             ]
@@ -54420,6 +54508,9 @@
                                   "null"
                                 ],
                                 "properties": {
+                                  "patientNo": {
+                                    "type": "integer"
+                                  },
                                   "name": {
                                     "type": "string"
                                   },
@@ -54437,6 +54528,7 @@
                                   }
                                 },
                                 "required": [
+                                  "patientNo",
                                   "name",
                                   "phone",
                                   "city",

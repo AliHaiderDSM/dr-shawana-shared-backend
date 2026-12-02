@@ -101,7 +101,12 @@ function toReturnDto(r: SaleReturn) {
           date: sale.date,
           saleType: sale.saleType,
           patient: sale.patient
-            ? { id: sale.patient.id, name: sale.patient.name, phone: sale.patient.phone }
+            ? {
+                id: sale.patient.id,
+                patientNo: sale.patient.patientNo,
+                name: sale.patient.name,
+                phone: sale.patient.phone,
+              }
             : null,
         }
       : null,

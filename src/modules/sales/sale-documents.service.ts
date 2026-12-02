@@ -46,7 +46,13 @@ export const saleDocumentsService = {
     return {
       ...(await header(sale.branchId)),
       customer: patient
-        ? { name: patient.name, phone: patient.phone, address: patient.address, city: patient.city }
+        ? {
+            patientNo: patient.patientNo,
+            name: patient.name,
+            phone: patient.phone,
+            address: patient.address,
+            city: patient.city,
+          }
         : null,
       sale: {
         invoiceNo: dto.invoiceNo,

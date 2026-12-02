@@ -179,7 +179,7 @@ export const patientLinksService = {
       ...extra,
       phone: patient.phone,
       clinic: company ? { name: company.name, phone: company.phone, address: company.address } : null,
-      patient: { name: patient.name, city: patient.city },
+      patient: { patientNo: patient.patientNo, name: patient.name, city: patient.city },
       expiresAt,
       appointments: visits.map((a) => ({
         appointmentNo: a.appointmentNo,

@@ -24,7 +24,7 @@ export const publicPatientHistorySchema = registry.register(
     clinic: z
       .object({ name: z.string(), phone: z.string().nullable(), address: z.string().nullable() })
       .nullable(),
-    patient: z.object({ name: z.string(), city: z.string() }),
+    patient: z.object({ patientNo: z.number().int(), name: z.string(), city: z.string() }),
     phone: z.string().optional(),
     form: z
       .object({

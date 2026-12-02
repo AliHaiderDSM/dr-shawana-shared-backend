@@ -47,7 +47,12 @@ function toReplacementDto(r: SaleReplacement, serials?: string[]) {
           saleType: sale.saleType,
           fulfillmentBranchId: sale.fulfillmentBranchId,
           patient: sale.patient
-            ? { id: sale.patient.id, name: sale.patient.name, phone: sale.patient.phone }
+            ? {
+                id: sale.patient.id,
+                patientNo: sale.patient.patientNo,
+                name: sale.patient.name,
+                phone: sale.patient.phone,
+              }
             : null,
         }
       : null,

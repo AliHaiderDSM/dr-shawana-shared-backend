@@ -79,7 +79,7 @@ const conversation = registry.register(
   'ChatConversation',
   z.object({
     id: z.uuid(),
-    patient: z.object({ id: z.uuid(), name: z.string(), phone: z.string() }),
+    patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }),
     lastMessage: z.string().nullable(),
     lastMessageAt: z.string(),
     unread: z.number().int(),

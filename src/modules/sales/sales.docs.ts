@@ -254,7 +254,13 @@ export const deliveryOrderSchema = registry.register(
     city: z.string(),
     note: z.string().nullable(),
     customer: z
-      .object({ id: z.uuid(), name: z.string(), phone: z.string(), address: z.string().nullable() })
+      .object({
+        id: z.uuid(),
+        patientNo: z.number().int(),
+        name: z.string(),
+        phone: z.string(),
+        address: z.string().nullable(),
+      })
       .nullable(),
     items: z.array(
       z.object({
