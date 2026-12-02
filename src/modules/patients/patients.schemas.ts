@@ -48,9 +48,10 @@ export const updatePatientSchema = registry.register(
   atLeastOneField(patientFields.extend({ dateOfBirth: dateInput.nullable().optional() })),
 );
 
-export const patientListQuerySchema = listQuerySchema(['createdAt', 'name', 'city']).extend({
+export const patientListQuerySchema = listQuerySchema(['createdAt', 'name', 'city', 'patientNo']).extend({
   city: z.string().trim().max(100).optional(),
   bhrtStatus: z.enum(BHRT_STATUSES).optional(),
+  patientNo: z.coerce.number().int().positive().optional(),
   branchId: z.uuid().optional(),
 });
 
@@ -74,6 +75,7 @@ export const patientSchema = registry.register(
   'Patient',
   z.object({
     id: z.uuid(),
+    patientNo: z.number().int(),
     name: z.string(),
     phone: z.string(),
     phoneNormalized: z.string(),

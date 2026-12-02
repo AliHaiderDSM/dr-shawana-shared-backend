@@ -49,12 +49,13 @@ export const patientsRepository = {
   list(branchId: string, query: PatientListQuery) {
     const qb = patients().createQueryBuilder('p');
     if (query.search) applySearch(qb, query.search);
+    if (query.patientNo) qb.andWhere('p.patientNo = :patientNo', { patientNo: query.patientNo });
     if (query.city) qb.andWhere('p.city ILIKE :city', { city: escapeLike(query.city) });
     if (query.bhrtStatus) qb.andWhere('p.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
     return paginate(
       qb,
       { ...query, search: undefined },
-      { sortMap: { createdAt: 'p.createdAt', name: 'p.name', city: 'p.city' } },
+      { sortMap: { createdAt: 'p.createdAt', name: 'p.name', city: 'p.city', patientNo: 'p.patientNo' } },
     );
   },
 

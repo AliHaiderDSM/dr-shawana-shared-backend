@@ -6,11 +6,19 @@ export const BHRT_STATUSES = ['none', 'on', 'off', 'recommended'] as const;
 export type BhrtStatus = (typeof BHRT_STATUSES)[number];
 
 @Entity('patients')
+@Index('UQ_patients_patient_no', ['patientNo'], { unique: true })
 @Index('UQ_patients_phone_last9', ['phoneLast9'], { unique: true, where: `"deleted_at" IS NULL` })
 @Check('CHK_patients_age', `"age" IS NULL OR ("age" >= 0 AND "age" <= 150)`)
 @Check('CHK_patients_weight', `"weight_kg" IS NULL OR ("weight_kg" > 0 AND "weight_kg" <= 400)`)
 @Check('CHK_patients_height', `"height_cm" IS NULL OR ("height_cm" > 0 AND "height_cm" <= 260)`)
 export class Patient extends BaseEntity {
+  @Column({
+    name: 'patient_no',
+    type: 'integer',
+    default: () => "nextval('patients_patient_no_seq')",
+  })
+  patientNo: number;
+
   @Index()
   @Column({ type: 'varchar', length: 150 })
   name: string;

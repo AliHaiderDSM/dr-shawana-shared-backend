@@ -4681,6 +4681,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "patientNo": {
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -4805,6 +4808,7 @@
         },
         "required": [
           "id",
+          "patientNo",
           "name",
           "phone",
           "phoneNormalized",
@@ -33260,7 +33264,9 @@
                 "name",
                 "-name",
                 "city",
-                "-city"
+                "-city",
+                "patientNo",
+                "-patientNo"
               ],
               "default": "-createdAt"
             },
@@ -33289,6 +33295,15 @@
             },
             "required": false,
             "name": "bhrtStatus",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
             "in": "query"
           },
           {

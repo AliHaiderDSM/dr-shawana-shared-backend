@@ -154,6 +154,26 @@ describe('patients and doctors', () => {
       expect((await api('delete', `/branch/patients/${other.body.data.id}`, frontDesk)).status).toBe(204);
       expect((await api('get', `/branch/patients/${other.body.data.id}`, frontDesk)).status).toBe(404);
     });
+
+    it('gives each patient a unique number and filters by it', async () => {
+      const first = await api('post', '/branch/patients', frontDesk).send({
+        name: 'Number One',
+        phone: '923009998801',
+        city: 'Lahore',
+      });
+      const second = await api('post', '/branch/patients', frontDesk).send({
+        name: 'Number Two',
+        phone: '923009998802',
+        city: 'Lahore',
+      });
+      const firstNo = first.body.data.patientNo;
+      const secondNo = second.body.data.patientNo;
+      expect(typeof firstNo).toBe('number');
+      expect(secondNo).toBe(firstNo + 1);
+
+      const byId = await api('get', `/branch/patients?patientNo=${secondNo}`, admin);
+      expect(byId.body.data.map((p: { id: string }) => p.id)).toEqual([second.body.data.id]);
+    });
   });
 
   describe('doctors', () => {
