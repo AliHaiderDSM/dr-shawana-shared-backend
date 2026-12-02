@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { branchQuerySchema, dataEnvelope, errorResponses, idParamsSchema, jsonContent } from '../../lib/http';
 import { registry } from '../../lib/openapi';
-import { registerCrudDocs } from '../../lib/openapi-crud';
+import { registerCrudDocs, securedDocs } from '../../lib/openapi-crud';
 import { listQuerySchema } from '../../lib/pagination';
 import {
   moneyInput,
@@ -65,9 +66,49 @@ export const bundleSchema = registry.register(
   }),
 );
 
+export const shareBundleSchema = registry.register(
+  'ShareBundle',
+  z.object({ branchIds: z.array(z.uuid()).optional() }),
+);
+
+export const shareBundleResultSchema = registry.register(
+  'ShareBundleResult',
+  z.object({
+    bundle: z.string(),
+    shared: z.array(
+      z.object({
+        branchId: z.uuid(),
+        branchName: z.string(),
+        bundleId: z.uuid(),
+        action: z.enum(['created', 'updated']),
+      }),
+    ),
+    skipped: z.array(
+      z.object({ branchId: z.uuid(), branchName: z.string(), missing: z.array(z.string()) }),
+    ),
+  }),
+);
+
 export type CreateBundleInput = z.output<typeof createBundleSchema>;
 export type UpdateBundleInput = z.output<typeof updateBundleSchema>;
+export type ShareBundleInput = z.output<typeof shareBundleSchema>;
 export type BundleItemInput = z.output<typeof bundleItemInput>;
+
+registry.registerPath({
+  ...securedDocs('Bundles'),
+  method: 'post',
+  path: '/branch/bundles/{id}/share',
+  summary: 'Super Admin: copy this bundle to every other active branch that has its products',
+  request: {
+    params: idParamsSchema,
+    query: branchQuerySchema,
+    body: jsonContent(shareBundleSchema),
+  },
+  responses: {
+    200: { description: 'Share result', ...jsonContent(dataEnvelope(shareBundleResultSchema)) },
+    ...errorResponses,
+  },
+});
 
 registerCrudDocs({
   path: '/branch/bundles',

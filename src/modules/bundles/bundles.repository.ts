@@ -20,6 +20,10 @@ export const bundlesRepository = {
     return withItems(branchId, manager).andWhere('b.id = :id', { id }).getOne();
   },
 
+  findByNameInBranch(branchId: string, name: string, manager?: EntityManager) {
+    return withItems(branchId, manager).andWhere('LOWER(b.name) = LOWER(:name)', { name }).getOne();
+  },
+
   async list(branchId: string, query: ListQuery, manager?: EntityManager) {
     const page = await paginate(base.query(branchId, manager), query, {
       searchColumns: ['b.name'],
