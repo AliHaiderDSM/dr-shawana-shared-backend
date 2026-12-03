@@ -6,6 +6,7 @@ import { branchIdOf, idOf } from '../../lib/request';
 import { imageUpload, requireFile } from '../../lib/upload';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
+import { requireAllBranches } from '../../middleware/requireAllBranches';
 import { requirePermission } from '../../middleware/requirePermission';
 import { requireRole } from '../../middleware/requireRole';
 import { validate, validQuery } from '../../middleware/validate';
@@ -23,7 +24,7 @@ const scoped = [authenticate, branchScope()];
 const bookingLookup = [authenticate, branchScope({ otherBranchBooking: () => true })];
 const canBook = requirePermission('doctors.view', 'appointments.view');
 
-doctorsRouter.get('/admin/doctors/options', authenticate, requireRole('super_admin'), async (_req, res) => {
+doctorsRouter.get('/admin/doctors/options', authenticate, requireAllBranches, async (_req, res) => {
   sendOk(res, await doctorsService.allBranchesOptions());
 });
 

@@ -4,6 +4,7 @@ import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/ht
 import { branchIdOf, idOf } from '../../lib/request';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
+import { requireAllBranches } from '../../middleware/requireAllBranches';
 import { requirePermission } from '../../middleware/requirePermission';
 import { requireRole } from '../../middleware/requireRole';
 import { validate, validBody, validQuery } from '../../middleware/validate';
@@ -80,7 +81,8 @@ prescriptionsRouter.get(
 prescriptionsRouter.get(
   '/admin/prescriptions',
   authenticate,
-  requireRole('super_admin'),
+  requireAllBranches,
+  can('view'),
   validate({ query: prescriptionListQuerySchema }),
   async (req, res) => {
     const { items, meta } = await prescriptionsService.listAllBranches(

@@ -52640,7 +52640,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Super Admin: prescriptions across every branch, with a branch filter",
+        "summary": "All-branches access: prescriptions across every branch, with a branch filter",
         "parameters": [
           {
             "schema": {

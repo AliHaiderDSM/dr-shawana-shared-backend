@@ -270,7 +270,7 @@ registry.registerPath({
   ...docs,
   method: 'get',
   path: '/admin/prescriptions',
-  summary: 'Super Admin: prescriptions across every branch, with a branch filter',
+  summary: 'All-branches access: prescriptions across every branch, with a branch filter',
   request: { query: prescriptionListQuerySchema },
   responses: {
     200: { description: 'Page', ...jsonContent(pageEnvelope(prescriptionOverviewSchema)) },
