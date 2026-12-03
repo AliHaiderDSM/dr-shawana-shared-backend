@@ -23,8 +23,9 @@ export function toPatientDto(patient: Patient) {
   return rest;
 }
 
-export const toPatientOption = (p: Pick<Patient, 'id' | 'name' | 'phone' | 'city'>) => ({
+export const toPatientOption = (p: Pick<Patient, 'id' | 'patientNo' | 'name' | 'phone' | 'city'>) => ({
   id: p.id,
+  patientNo: p.patientNo,
   name: p.name,
   phone: p.phone,
   city: p.city,
