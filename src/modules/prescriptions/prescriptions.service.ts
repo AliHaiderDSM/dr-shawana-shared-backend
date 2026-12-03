@@ -114,6 +114,19 @@ async function getPrescription(viewer: Viewer, id: string, manager?: EntityManag
   return rx;
 }
 
+async function getPrescriptionById(id: string) {
+  const rx = await AppDataSource.getRepository(Prescription)
+    .createQueryBuilder('rx')
+    .leftJoinAndSelect('rx.patient', 'patient')
+    .leftJoinAndSelect('rx.doctor', 'doctor')
+    .leftJoinAndSelect('rx.items', 'item', 'item.deletedAt IS NULL')
+    .where('rx.id = :id', { id })
+    .andWhere('rx.deleted_at IS NULL')
+    .getOne();
+  if (!rx) throw AppError.notFound('Prescription');
+  return rx;
+}
+
 async function getCatalogItem(branchId: string, id: string, manager?: EntityManager) {
   const item = await catalog.findById(branchId, id, manager);
   if (!item) throw AppError.notFound('Catalog item');
@@ -235,6 +248,46 @@ export const catalogService = {
     await catalog.softDelete(item, actor.userId);
   },
 };
+
+async function buildPrintResponse(rx: Prescription) {
+  const patient = await patientsService.require(rx.patientId);
+  const doctor = rx.doctor;
+  const company = await companyService.get().catch(() => null);
+  const signatureUrl = doctor?.signaturePath
+    ? ((await createSignedUrl(BUCKETS.doctorSignatures, doctor.signaturePath).catch(() => null))?.url ??
+      null)
+    : null;
+  const dto = toPrescriptionDto(rx);
+  const sections = PRESCRIPTION_CATEGORIES.map((category) => {
+    const inCategory = dto.items.filter((i) => i.category === category);
+    const groups = [...new Set(inCategory.map((i) => i.groupName))].map((groupName) => ({
+      groupName,
+      items: inCategory.filter((i) => i.groupName === groupName),
+    }));
+    const noteKey = NOTE_BY_CATEGORY[category];
+    return { category, note: noteKey ? (rx.notes[noteKey] ?? null) : null, groups };
+  }).filter((s) => s.groups.length > 0 || s.note);
+  const { items: _items, ...prescription } = dto;
+  return {
+    company: company ? { name: company.name, phone: company.phone, logoPath: company.logoPath } : null,
+    doctor: {
+      name: doctor?.displayName ?? '',
+      phone: doctor?.phone ?? null,
+      details: doctor?.details ?? null,
+      signatureUrl,
+    },
+    patient: {
+      patientNo: patient.patientNo,
+      name: patient.name,
+      phone: patient.phone,
+      age: patient.age,
+      city: patient.city,
+      country: patient.country,
+    },
+    prescription,
+    sections,
+  };
+}
 
 export const prescriptionsService = {
   async list(viewer: Viewer, query: PrescriptionListQuery) {
@@ -386,44 +439,11 @@ export const prescriptionsService = {
   },
 
   async print(viewer: Viewer, id: string) {
-    const rx = await getPrescription(viewer, id);
-    const patient = await patientsService.require(rx.patientId);
-    const doctor = rx.doctor;
-    const company = await companyService.get().catch(() => null);
-    const signatureUrl = doctor?.signaturePath
-      ? ((await createSignedUrl(BUCKETS.doctorSignatures, doctor.signaturePath).catch(() => null))?.url ??
-        null)
-      : null;
-    const dto = toPrescriptionDto(rx);
-    const sections = PRESCRIPTION_CATEGORIES.map((category) => {
-      const inCategory = dto.items.filter((i) => i.category === category);
-      const groups = [...new Set(inCategory.map((i) => i.groupName))].map((groupName) => ({
-        groupName,
-        items: inCategory.filter((i) => i.groupName === groupName),
-      }));
-      const noteKey = NOTE_BY_CATEGORY[category];
-      return { category, note: noteKey ? (rx.notes[noteKey] ?? null) : null, groups };
-    }).filter((s) => s.groups.length > 0 || s.note);
-    const { items: _items, ...prescription } = dto;
-    return {
-      company: company ? { name: company.name, phone: company.phone, logoPath: company.logoPath } : null,
-      doctor: {
-        name: doctor?.displayName ?? '',
-        phone: doctor?.phone ?? null,
-        details: doctor?.details ?? null,
-        signatureUrl,
-      },
-      patient: {
-        patientNo: patient.patientNo,
-        name: patient.name,
-        phone: patient.phone,
-        age: patient.age,
-        city: patient.city,
-        country: patient.country,
-      },
-      prescription,
-      sections,
-    };
+    return buildPrintResponse(await getPrescription(viewer, id));
+  },
+
+  async printAllBranches(id: string) {
+    return buildPrintResponse(await getPrescriptionById(id));
   },
 
   async timeline(branchId: string | null, patientId: string, doctorId: string | null) {

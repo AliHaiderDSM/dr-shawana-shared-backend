@@ -317,3 +317,11 @@ registry.registerPath({
   request: byId,
   responses: { 200: one('Print data', printSchema), ...errorResponses },
 });
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/admin/prescriptions/{id}/print',
+  summary: 'All-branches access: print data for a prescription in any branch',
+  request: { params: idParamsSchema },
+  responses: { 200: one('Print data', printSchema), ...errorResponses },
+});

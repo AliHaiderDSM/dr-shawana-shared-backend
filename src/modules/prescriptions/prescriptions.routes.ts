@@ -92,6 +92,17 @@ prescriptionsRouter.get(
   },
 );
 
+prescriptionsRouter.get(
+  '/admin/prescriptions/:id/print',
+  authenticate,
+  requireAllBranches,
+  can('view'),
+  byId,
+  async (req, res) => {
+    sendOk(res, await prescriptionsService.printAllBranches(idOf(req)));
+  },
+);
+
 prescriptionsRouter.post(
   path,
   can('create'),

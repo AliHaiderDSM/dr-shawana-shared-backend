@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { idParamsSchema } from '../../lib/http';
 import { authenticate } from '../../middleware/auth';
+import { requireAllBranches } from '../../middleware/requireAllBranches';
 import { requireRole } from '../../middleware/requireRole';
 import { validate } from '../../middleware/validate';
 import { createBranchAdminSchema } from '../staff/staff.schemas';
@@ -11,10 +12,16 @@ export const branchesRouter = Router();
 
 const byId = validate({ params: idParamsSchema });
 
+branchesRouter.get(
+  '/admin/branches/options',
+  authenticate,
+  requireAllBranches,
+  branchesController.options,
+);
+
 branchesRouter.use('/admin/branches', authenticate, requireRole('super_admin'));
 
 branchesRouter.get('/admin/branches', validate({ query: branchListQuerySchema }), branchesController.list);
-branchesRouter.get('/admin/branches/options', branchesController.options);
 branchesRouter.post('/admin/branches', validate({ body: createBranchSchema }), branchesController.create);
 branchesRouter.get('/admin/branches/:id', byId, branchesController.get);
 branchesRouter.patch(
