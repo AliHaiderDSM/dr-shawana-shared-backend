@@ -36203,6 +36203,15 @@
           },
           {
             "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string",
               "format": "date",
               "example": "2026-09-30"
@@ -36931,6 +36940,15 @@
           },
           {
             "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string",
               "format": "date",
               "example": "2026-09-30"
@@ -37231,6 +37249,15 @@
           },
           {
             "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string",
               "format": "date",
               "example": "2026-09-30"
@@ -37513,6 +37540,15 @@
             "required": false,
             "description": "All-branches view: filter by one branch",
             "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
             "in": "query"
           },
           {
@@ -52305,6 +52341,15 @@
             },
             "required": false,
             "name": "patientId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
             "in": "query"
           },
           {

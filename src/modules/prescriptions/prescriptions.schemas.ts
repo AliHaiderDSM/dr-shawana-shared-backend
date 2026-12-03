@@ -105,6 +105,7 @@ export const prescriptionListQuerySchema = listQuerySchema(
   '-date',
 ).extend({
   patientId: z.uuid().optional(),
+  patientNo: z.coerce.number().int().positive().optional(),
   doctorId: z.uuid().optional(),
   consultationId: z.uuid().optional(),
   templateVersion: z.enum(TEMPLATE_VERSIONS).optional(),

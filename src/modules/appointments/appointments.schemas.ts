@@ -165,6 +165,7 @@ export const appointmentListQuerySchema = listQuerySchema(
   '-date',
 ).extend({
   ...filterFields,
+  patientNo: z.coerce.number().int().positive().optional(),
   branchId: z.uuid().optional().openapi({ description: 'All-branches view: filter by one branch' }),
   from: dateInput.optional(),
   to: dateInput.optional(),

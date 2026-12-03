@@ -238,6 +238,7 @@ export const prescriptionsService = {
   async list(viewer: Viewer, query: PrescriptionListQuery) {
     const qb = scoped(viewer).leftJoinAndSelect('rx.items', 'item', 'item.deletedAt IS NULL');
     if (query.patientId) qb.andWhere('rx.patientId = :patientId', { patientId: query.patientId });
+    if (query.patientNo) qb.andWhere('patient.patientNo = :patientNo', { patientNo: query.patientNo });
     if (query.doctorId) qb.andWhere('rx.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.consultationId) qb.andWhere('rx.consultationId = :cid', { cid: query.consultationId });
     if (query.templateVersion) qb.andWhere('rx.templateVersion = :tv', { tv: query.templateVersion });
