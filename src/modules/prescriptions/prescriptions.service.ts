@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { type EntityManager } from 'typeorm';
+import { AppDataSource } from '../../database/data-source';
 import { branchScopedRepository } from '../../database/branch-scoped.repository';
 import { repo, withTransaction } from '../../database/transaction';
+import { Branch } from '../branches/branch.entity';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { escapeLike, paginate } from '../../lib/pagination';
@@ -259,6 +261,44 @@ export const prescriptionsService = {
       { sortMap: { date: 'rx.date', createdAt: 'rx.createdAt', prescriptionNo: 'rx.prescriptionNo' } },
     );
     return { items: rows.map(toPrescriptionDto), meta };
+  },
+
+  async listAllBranches(query: PrescriptionListQuery) {
+    const qb = AppDataSource.getRepository(Prescription)
+      .createQueryBuilder('rx')
+      .leftJoinAndSelect('rx.patient', 'patient')
+      .leftJoinAndSelect('rx.doctor', 'doctor')
+      .leftJoinAndSelect('rx.items', 'item', 'item.deletedAt IS NULL')
+      .leftJoinAndMapOne('rx.branch', Branch, 'branch', 'branch.id = rx.branch_id')
+      .where('rx.deleted_at IS NULL');
+    if (query.branchId) qb.andWhere('rx.branch_id = :branchId', { branchId: query.branchId });
+    if (query.patientId) qb.andWhere('rx.patientId = :patientId', { patientId: query.patientId });
+    if (query.patientNo) qb.andWhere('patient.patientNo = :patientNo', { patientNo: query.patientNo });
+    if (query.doctorId) qb.andWhere('rx.doctorId = :doctorId', { doctorId: query.doctorId });
+    if (query.templateVersion) qb.andWhere('rx.templateVersion = :tv', { tv: query.templateVersion });
+    if (query.from) qb.andWhere('rx.date >= :from', { from: query.from });
+    if (query.to) qb.andWhere('rx.date <= :to', { to: query.to });
+    if (query.search) {
+      qb.andWhere(
+        `(CONCAT('PRE#', rx.prescriptionNo) ILIKE :term OR patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone)`,
+        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
+      );
+    }
+    const { items: rows, meta } = await paginate(
+      qb,
+      { ...query, search: undefined },
+      { sortMap: { date: 'rx.date', createdAt: 'rx.createdAt', prescriptionNo: 'rx.prescriptionNo' } },
+    );
+    return {
+      items: rows.map((rx) => {
+        const branch = (rx as Prescription & { branch?: Branch }).branch;
+        return {
+          ...toPrescriptionDto(rx),
+          branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
+        };
+      }),
+      meta,
+    };
   },
 
   async get(viewer: Viewer, id: string) {

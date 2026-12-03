@@ -77,6 +77,19 @@ prescriptionsRouter.get(
   },
 );
 
+prescriptionsRouter.get(
+  '/admin/prescriptions',
+  authenticate,
+  requireRole('super_admin'),
+  validate({ query: prescriptionListQuerySchema }),
+  async (req, res) => {
+    const { items, meta } = await prescriptionsService.listAllBranches(
+      validQuery(req, prescriptionListQuerySchema),
+    );
+    sendOk(res, items, meta);
+  },
+);
+
 prescriptionsRouter.post(
   path,
   can('create'),

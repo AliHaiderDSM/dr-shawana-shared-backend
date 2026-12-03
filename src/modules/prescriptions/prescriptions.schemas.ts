@@ -176,6 +176,13 @@ export const prescriptionSchema = registry.register(
   }),
 );
 
+export const prescriptionOverviewSchema = registry.register(
+  'PrescriptionOverview',
+  prescriptionSchema.extend({
+    branch: z.object({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),
+  }),
+);
+
 const printSchema = registry.register(
   'PrescriptionPrint',
   z.object({
@@ -256,6 +263,17 @@ registry.registerPath({
   request: { query: prescriptionListQuerySchema },
   responses: {
     200: { description: 'Page', ...jsonContent(pageEnvelope(prescriptionSchema)) },
+    ...errorResponses,
+  },
+});
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/admin/prescriptions',
+  summary: 'Super Admin: prescriptions across every branch, with a branch filter',
+  request: { query: prescriptionListQuerySchema },
+  responses: {
+    200: { description: 'Page', ...jsonContent(pageEnvelope(prescriptionOverviewSchema)) },
     ...errorResponses,
   },
 });
