@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { branchQuerySchema, dataEnvelope, errorResponses, idParamsSchema, jsonContent } from '../../lib/http';
+import {
+  branchQuerySchema,
+  dataEnvelope,
+  errorResponses,
+  idParamsSchema,
+  jsonContent,
+  pageEnvelope,
+} from '../../lib/http';
 import { registry } from '../../lib/openapi';
 import { securedDocs } from '../../lib/openapi-crud';
 import {
@@ -58,6 +65,8 @@ export const decideDiscountRequestSchema = registry.register(
 );
 
 export const discountRequestListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(15),
   status: z.enum(DISCOUNT_REQUEST_STATUSES).optional(),
   ids: z
     .string()
@@ -66,7 +75,15 @@ export const discountRequestListQuerySchema = z.object({
     .transform((v) => (v ? v.split(',').filter(Boolean) : undefined))
     .pipe(z.array(z.uuid()).max(100).optional()),
   branchId: z.uuid().optional(),
+  requestedBy: z.uuid().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
 });
+
+export const discountRequesterSchema = registry.register(
+  'DiscountRequester',
+  z.object({ id: z.uuid(), name: z.string() }),
+);
 
 const person = z.object({ id: z.uuid(), name: z.string(), role: z.string() }).nullable();
 
@@ -115,7 +132,19 @@ registry.registerPath({
     'Special discount requests. Branch staff see their branch; the Super Admin sees every branch without ?branchId=.',
   request: { query: discountRequestListQuerySchema },
   responses: {
-    200: { description: 'Requests', ...jsonContent(dataEnvelope(z.array(discountRequestSchema))) },
+    200: { description: 'Requests', ...jsonContent(pageEnvelope(discountRequestSchema)) },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/discount-requests/requesters',
+  summary: 'People who have asked for a discount, for the Asked by filter',
+  request: { query: branchQuerySchema },
+  responses: {
+    200: { description: 'Requesters', ...jsonContent(dataEnvelope(z.array(discountRequesterSchema))) },
     ...errorResponses,
   },
 });

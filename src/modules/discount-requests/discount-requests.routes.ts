@@ -26,13 +26,21 @@ discountRequestsRouter.get(
   requirePermission('sales.view'),
   validate({ query: discountRequestListQuerySchema }),
   async (req, res) => {
-    sendOk(
-      res,
-      await discountRequestsService.list(
-        req.branchId ?? null,
-        validQuery(req, discountRequestListQuerySchema),
-      ),
+    const result = await discountRequestsService.list(
+      req.branchId ?? null,
+      validQuery(req, discountRequestListQuerySchema),
     );
+    sendOk(res, result.data, result.meta);
+  },
+);
+
+discountRequestsRouter.get(
+  `${path}/requesters`,
+  authenticate,
+  branchScope({ allowAllForSuperAdmin: true }),
+  requirePermission('sales.view'),
+  async (req, res) => {
+    sendOk(res, await discountRequestsService.requesters(req.branchId ?? null));
   },
 );
 

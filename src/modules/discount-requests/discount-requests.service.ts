@@ -7,6 +7,7 @@ import { AppError } from '../../lib/errors';
 import { auditService } from '../audit/audit.service';
 import { Branch } from '../branches/branch.entity';
 import { Bundle } from '../bundles/bundle.entity';
+import { pageMeta } from '../../lib/pagination';
 import { nextSequence } from '../sequences/sequences';
 import { Product } from '../products/product.entity';
 import { dispatchDepartment } from '../sales/fulfilment';
@@ -165,11 +166,53 @@ export const discountRequestsService = {
       params.push(query.ids);
       where += ` AND r.id = ANY($${params.length}::uuid[])`;
     }
-    const rows = (await AppDataSource.query(
-      `${SELECT}${where} ORDER BY (r.status = 'pending') DESC, r.created_at DESC LIMIT 300`,
+    if (query.requestedBy) {
+      params.push(query.requestedBy);
+      where += ` AND r.created_by = $${params.length}`;
+    }
+    if (query.from) {
+      params.push(query.from);
+      where += ` AND r.created_at >= $${params.length}::date`;
+    }
+    if (query.to) {
+      params.push(query.to);
+      where += ` AND r.created_at < ($${params.length}::date + INTERVAL '1 day')`;
+    }
+
+    const countRows = (await AppDataSource.query(
+      `SELECT COUNT(*)::int AS count FROM discount_requests r WHERE r.deleted_at IS NULL${where}`,
       params,
-    )) as Row[];
-    return rows.map(toDto);
+    )) as { count: number }[];
+    const count = countRows[0]?.count ?? 0;
+
+    const order = ` ORDER BY (r.status = 'pending') DESC, r.created_at DESC`;
+    let limit = '';
+    if (!query.ids?.length) {
+      params.push(query.pageSize);
+      const limitParam = params.length;
+      params.push((query.page - 1) * query.pageSize);
+      limit = ` LIMIT $${limitParam} OFFSET $${params.length}`;
+    }
+    const rows = (await AppDataSource.query(`${SELECT}${where}${order}${limit}`, params)) as Row[];
+    return { data: rows.map(toDto), meta: pageMeta(query, count) };
+  },
+
+  async requesters(branchId: string | null) {
+    const params: unknown[] = [];
+    let where = '';
+    if (branchId) {
+      params.push(branchId);
+      where += ` AND r.branch_id = $${params.length}`;
+    }
+    const rows = (await AppDataSource.query(
+      `SELECT DISTINCT r.created_by AS id, NULLIF(TRIM(CONCAT(sp.first_name, ' ', sp.last_name)), '') AS name
+         FROM discount_requests r
+         JOIN staff_profiles sp ON sp.id = r.created_by
+        WHERE r.deleted_at IS NULL AND r.created_by IS NOT NULL${where}
+        ORDER BY name`,
+      params,
+    )) as { id: string; name: string | null }[];
+    return rows.map((r) => ({ id: r.id, name: r.name ?? 'Staff' }));
   },
 
   async pendingCount() {
