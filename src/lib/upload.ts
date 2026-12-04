@@ -18,25 +18,66 @@ function upload(allowedTypes: string[], maxBytes: number) {
   });
 }
 
-export const imageUpload = (field: string): RequestHandler => upload(IMAGE_TYPES, 5 * MB).single(field);
+function sizeMessage(maxBytes: number) {
+  const mb = maxBytes / MB;
+  return `Each file must be ${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB or smaller`;
+}
+
+function countMessage(maxCount?: number) {
+  if (!maxCount) return 'Too many files in this upload';
+  return `You can upload at most ${maxCount} file${maxCount === 1 ? '' : 's'} at a time`;
+}
+
+function translateUploadError(
+  err: unknown,
+  maxBytes: number,
+  maxCountFor: (field?: string) => number | undefined,
+) {
+  if (!(err instanceof multer.MulterError)) return err;
+  if (err.code === 'LIMIT_FILE_SIZE') return new AppError(413, 'BAD_REQUEST', sizeMessage(maxBytes));
+  if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE')
+    return AppError.badRequest(countMessage(maxCountFor(err.field)));
+  return AppError.badRequest(`Upload failed: ${err.message}`);
+}
+
+function wrap(
+  mw: RequestHandler,
+  maxBytes: number,
+  maxCountFor: (field?: string) => number | undefined,
+): RequestHandler {
+  return (req, res, next) =>
+    mw(req, res, (err: unknown) => (err ? next(translateUploadError(err, maxBytes, maxCountFor)) : next()));
+}
+
+const byFieldCount = (fields: { name: string; maxCount: number }[]) => {
+  const map = new Map(fields.map((f) => [f.name, f.maxCount]));
+  return (field?: string) => (field ? map.get(field) : undefined);
+};
+
+export const imageUpload = (field: string): RequestHandler =>
+  wrap(upload(IMAGE_TYPES, 5 * MB).single(field), 5 * MB, () => 1);
 
 export const documentsUpload = (field: string, maxCount = 5): RequestHandler =>
-  upload(DOCUMENT_TYPES, 10 * MB).array(field, maxCount);
+  wrap(upload(DOCUMENT_TYPES, 10 * MB).array(field, maxCount), 10 * MB, () => maxCount);
 
 export const documentFieldsUpload = (fields: { name: string; maxCount: number }[]): RequestHandler =>
-  upload(DOCUMENT_TYPES, 10 * MB).fields(fields);
+  wrap(upload(DOCUMENT_TYPES, 10 * MB).fields(fields), 10 * MB, byFieldCount(fields));
 
 export const reportFieldsUpload = (fields: { name: string; maxCount: number }[]): RequestHandler =>
-  upload([...DOCUMENT_TYPES, 'image/heic', 'image/heif'], 10 * MB).fields(fields);
+  wrap(
+    upload([...DOCUMENT_TYPES, 'image/heic', 'image/heif'], 10 * MB).fields(fields),
+    10 * MB,
+    byFieldCount(fields),
+  );
 
 export const patientChatUpload = (field: string): RequestHandler =>
-  upload([...IMAGE_TYPES, ...AUDIO_TYPES], 10 * MB).single(field);
+  wrap(upload([...IMAGE_TYPES, ...AUDIO_TYPES], 10 * MB).single(field), 10 * MB, () => 1);
 
 export const doctorChatUpload = (field: string): RequestHandler =>
-  upload([...DOCUMENT_TYPES, ...AUDIO_TYPES], 10 * MB).single(field);
+  wrap(upload([...DOCUMENT_TYPES, ...AUDIO_TYPES], 10 * MB).single(field), 10 * MB, () => 1);
 
 export const documentUpload = (field: string): RequestHandler =>
-  upload(DOCUMENT_TYPES, 10 * MB).single(field);
+  wrap(upload(DOCUMENT_TYPES, 10 * MB).single(field), 10 * MB, () => 1);
 
 export function requireFile(req: Request): Express.Multer.File {
   if (!req.file) throw AppError.badRequest('A file is required');
