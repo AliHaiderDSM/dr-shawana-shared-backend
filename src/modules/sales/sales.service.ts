@@ -621,7 +621,10 @@ function applyFilters(qb: SelectQueryBuilder<Sale>, query: SaleListQuery) {
   if (query.patientId) qb.andWhere('sale.patientId = :patientId', { patientId: query.patientId });
   if (query.createdBy) qb.andWhere('sale.createdBy = :createdBy', { createdBy: query.createdBy });
   if (query.saleType) qb.andWhere('sale.saleType = :saleType', { saleType: query.saleType });
-  if (query.city) qb.andWhere('sale.city ILIKE :city', { city: escapeLike(query.city) });
+  if (query.city)
+    qb.andWhere('COALESCE(patient.city, sale.patientCity) ILIKE :city', {
+      city: escapeLike(query.city),
+    });
   if (query.deliveryStatus) {
     qb.andWhere('sale.deliveryStatus IN (:...ds)', {
       ds:
@@ -705,9 +708,12 @@ export const salesService = {
           .createQueryBuilder('sale')
           .innerJoin('sale.branch', 'onlyBranches', "onlyBranches.kind = 'branch'");
     const rows = await base
-      .select('INITCAP(lower(trim(sale.city)))', 'city')
-      .andWhere("sale.city IS NOT NULL AND trim(sale.city) <> ''")
-      .groupBy('INITCAP(lower(trim(sale.city)))')
+      .leftJoin('sale.patient', 'patient')
+      .select('INITCAP(lower(trim(COALESCE(patient.city, sale.patientCity))))', 'city')
+      .andWhere(
+        "COALESCE(patient.city, sale.patientCity) IS NOT NULL AND trim(COALESCE(patient.city, sale.patientCity)) <> ''",
+      )
+      .groupBy('INITCAP(lower(trim(COALESCE(patient.city, sale.patientCity))))')
       .orderBy('city', 'ASC')
       .getRawMany<{ city: string }>();
     return rows.map((r) => r.city);
