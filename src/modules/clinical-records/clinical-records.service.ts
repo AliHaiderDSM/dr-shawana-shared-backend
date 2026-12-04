@@ -40,7 +40,7 @@ const PATIENT_BHRT: Record<BhrtLogStatus, BhrtStatus> = {
 };
 
 const toBloodDto = (r: BloodWorkResult) => {
-  const { patient: _p, consultation: _c, branch: _b, ...rest } = withoutInternals(r);
+  const { patient: _p, consultation: _c, branch: _b, sourceRecordId: _s, ...rest } = withoutInternals(r);
   return rest;
 };
 const toBhrtDto = (r: BhrtStatusLog) => {
@@ -149,7 +149,13 @@ export const bloodWorkService = {
     return { results: rows.map(toBloodDto), dates, tests };
   },
 
-  async add(actor: Actor | null, branchId: string, patientId: string, input: AddBloodWorkInput) {
+  async add(
+    actor: Actor | null,
+    branchId: string,
+    patientId: string,
+    input: AddBloodWorkInput,
+    sourceRecordId: string | null = null,
+  ) {
     return withTransaction(async (em) => {
       await patientsService.require(patientId, em);
       if (input.consultationId) await assertConsultation(branchId, patientId, input.consultationId, em);
@@ -167,6 +173,7 @@ export const bloodWorkService = {
             value: result.value as never,
             unit: result.unit ?? existing.unit,
             updatedBy: actor?.userId ?? null,
+            ...(sourceRecordId ? { sourceRecordId } : {}),
           });
           created.push(await bloodResults.save(existing, em));
           continue;
@@ -178,6 +185,7 @@ export const bloodWorkService = {
             {
               patientId,
               consultationId: input.consultationId ?? null,
+              sourceRecordId,
               test: result.test,
               value: result.value as never,
               unit: result.unit ?? BLOOD_TEST_UNITS[result.test],
@@ -412,6 +420,11 @@ export const medicalRecordsService = {
       const record = await getRecord(branchId, patientId, id, em);
       for (const file of record.files ?? []) await recordFiles.softDelete(file, actor.userId, em);
       await records.softDelete(record, actor.userId, em);
+      await em.query(
+        `UPDATE blood_work_results SET deleted_at = now(), deleted_by = $2
+          WHERE source_record_id = $1 AND deleted_at IS NULL`,
+        [id, actor.userId],
+      );
       await auditService.record(
         {
           actor,
@@ -442,6 +455,10 @@ export const medicalRecordsService = {
         [id],
       );
       await em.query(`UPDATE medical_records SET deleted_at = now() WHERE id = $1`, [id]);
+      await em.query(
+        `UPDATE blood_work_results SET deleted_at = now() WHERE source_record_id = $1 AND deleted_at IS NULL`,
+        [id],
+      );
       await auditService.record(
         {
           actor: null,
@@ -495,6 +512,10 @@ export const medicalRecordsService = {
       )) as { n: number }[];
       if (!left?.n) {
         await em.query(`UPDATE medical_records SET deleted_at = now() WHERE id = $1`, [file.recordId]);
+        await em.query(
+          `UPDATE blood_work_results SET deleted_at = now() WHERE source_record_id = $1 AND deleted_at IS NULL`,
+          [file.recordId],
+        );
       }
       await auditService.record(
         {

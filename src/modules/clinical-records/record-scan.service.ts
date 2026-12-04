@@ -83,10 +83,16 @@ export const recordScanService = {
       byDate.set(date, [...(byDate.get(date) ?? []), { ...result, testDate: date }]);
     }
     for (const [testDate, results] of byDate) {
-      await bloodWorkService.add(actor, branchId, patientId, {
-        consultationId: null,
-        results: results.map((r) => ({ test: r.test, value: r.value, unit: r.unit, testDate })),
-      });
+      await bloodWorkService.add(
+        actor,
+        branchId,
+        patientId,
+        {
+          consultationId: null,
+          results: results.map((r) => ({ test: r.test, value: r.value, unit: r.unit, testDate })),
+        },
+        record.id,
+      );
     }
     return {
       scanned: true,

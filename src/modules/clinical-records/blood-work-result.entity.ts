@@ -37,6 +37,10 @@ export class BloodWorkResult extends BranchScopedEntity {
   @JoinColumn({ name: 'consultation_id' })
   consultation?: Consultation | null;
 
+  @Index('IDX_blood_work_results_source_record', { synchronize: false })
+  @Column({ name: 'source_record_id', type: 'uuid', nullable: true })
+  sourceRecordId: string | null;
+
   @Column({ type: 'enum', enum: BLOOD_TESTS, enumName: 'blood_test' })
   test: BloodTest;
 
