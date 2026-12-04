@@ -32,7 +32,7 @@ export const ROLES_CREATABLE_BY_BRANCH_ADMIN = BRANCH_ROLES.filter(
   (r) => r !== 'branch_admin' && r !== 'warehouse_keeper' && r !== 'lab_officer',
 );
 
-export const PLATFORM_MODULES = ['branches', 'company', 'announcements'] as const;
+export const PLATFORM_MODULES = ['branches', 'company', 'announcements', 'appVersion'] as const;
 
 export const BRANCH_MODULES = [
   'dashboard',

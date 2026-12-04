@@ -5,6 +5,7 @@ import './modules/auth/auth.schemas';
 import './modules/branches/branches.schemas';
 import './modules/company/company.schemas';
 import './modules/announcements/announcements.schemas';
+import './modules/app-version/app-version.schemas';
 import './modules/staff/staff.schemas';
 import './modules/categories/categories.schemas';
 import './modules/products/products.schemas';
