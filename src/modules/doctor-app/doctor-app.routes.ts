@@ -15,6 +15,7 @@ import { securedDocs } from '../../lib/openapi-crud';
 import { authenticate } from '../../middleware/auth';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
 import { doctorAppService } from './doctor-app.service';
+import { announcementsService } from '../announcements/announcements.service';
 
 const doctorOnly: RequestHandler = (req, _res, next) =>
   req.auth?.role === 'doctor' ? next() : next(AppError.forbidden('The doctor app is for doctors only'));
@@ -111,6 +112,10 @@ doctorAppRouter.use('/doctor', authenticate, doctorOnly, (_req, res, next) => {
 
 doctorAppRouter.get('/doctor/home', async (req, res) => {
   sendOk(res, await doctorAppService.home(req.auth!.userId));
+});
+
+doctorAppRouter.get('/doctor/announcements', async (_req, res) => {
+  sendOk(res, await announcementsService.listForAudience('doctor'));
 });
 
 doctorAppRouter.get('/doctor/profile', async (req, res) => {

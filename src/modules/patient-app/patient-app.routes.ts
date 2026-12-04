@@ -24,6 +24,7 @@ import {
   intakeParamsSchema,
 } from './patient-app.schemas';
 import { patientAppService } from './patient-app.service';
+import { announcementsService } from '../announcements/announcements.service';
 import { patientRequestsService } from './patient-requests.service';
 import { recordScanService } from '../clinical-records/record-scan.service';
 import { patientIntakeService } from './patient-intake.service';
@@ -120,6 +121,10 @@ patientAppRouter.post(
 
 patientAppRouter.get('/patient/overview', async (req, res) => {
   sendOk(res, await patientAppService.overview(patientId(req)));
+});
+
+patientAppRouter.get('/patient/announcements', async (_req, res) => {
+  sendOk(res, await announcementsService.listForAudience('patient'));
 });
 
 patientAppRouter.get('/patient/appointments', async (req, res) => {
