@@ -111,6 +111,18 @@ registry.registerPath({
 
 registry.registerPath({
   ...docs,
+  method: 'get',
+  path: '/branch/sales/cities',
+  summary: 'Distinct customer cities on sales, for the city filter',
+  request: { query: branchQuerySchema },
+  responses: {
+    200: { description: 'Cities', ...jsonContent(dataEnvelope(z.array(z.string()))) },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
   method: 'post',
   path: '/branch/sales',
   summary:

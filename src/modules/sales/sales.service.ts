@@ -698,6 +698,21 @@ export const salesService = {
   getOrderRecord: getOrder,
   toDto: toSaleDto,
 
+  async cities(branchId: string | null) {
+    const base = branchId
+      ? sales.query(branchId)
+      : repo(Sale)
+          .createQueryBuilder('sale')
+          .innerJoin('sale.branch', 'onlyBranches', "onlyBranches.kind = 'branch'");
+    const rows = await base
+      .select('INITCAP(lower(trim(sale.city)))', 'city')
+      .andWhere("sale.city IS NOT NULL AND trim(sale.city) <> ''")
+      .groupBy('INITCAP(lower(trim(sale.city)))')
+      .orderBy('city', 'ASC')
+      .getRawMany<{ city: string }>();
+    return rows.map((r) => r.city);
+  },
+
   async list(branchId: string | null, query: SaleListQuery) {
     const base = () =>
       branchId

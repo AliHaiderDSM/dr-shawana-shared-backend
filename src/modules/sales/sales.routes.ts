@@ -41,13 +41,19 @@ const paymentOf = (req: Request) => validParams(req, salePaymentParamsSchema);
 
 salesRouter.use(path, authenticate, (req, res, next) =>
   branchScope({
-    allowAllForSuperAdmin: req.method === 'GET' && (req.path === '/' || req.path === '/delivery-slips'),
+    allowAllForSuperAdmin:
+      req.method === 'GET' &&
+      (req.path === '/' || req.path === '/delivery-slips' || req.path === '/cities'),
   })(req, res, next),
 );
 
 salesRouter.get(path, can('view'), validate({ query: saleListQuerySchema }), async (req, res) => {
   const { items, meta } = await salesService.list(req.branchId ?? null, validQuery(req, saleListQuerySchema));
   sendOk(res, items, meta);
+});
+
+salesRouter.get(`${path}/cities`, can('view'), async (req, res) => {
+  sendOk(res, await salesService.cities(req.branchId ?? null));
 });
 
 salesRouter.get(
