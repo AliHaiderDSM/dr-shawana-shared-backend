@@ -251,12 +251,12 @@ const current: CatalogSeedItem[] = [
   ]),
   ...group(
     'bhrt',
-    'vagiest',
+    'DSM Vagiest',
   )([
     [
       'pres_estradiolVaginal',
-      'vagiest',
-      'Apply 1ml of vagiest cream at bedtime',
+      'DSM Vagiest',
+      'Apply 1ml of DSM Vagiest cream at bedtime',
       VAGINAL_USE,
     ],
   ]),
