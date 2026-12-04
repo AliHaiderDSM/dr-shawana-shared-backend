@@ -177,7 +177,7 @@ const current: CatalogSeedItem[] = [
     ['pres_magnesium', 'DSM Magnesium Glycinate 800mg', 'Elemental 240mg at bedtime'],
     ['pres_omega3', 'Omega 3 1000mg', 'day'],
     ['pres_collagen', 'Collagen peptide', '10-15 gram daily'],
-    ['pres_curcumin', 'Curcumin', 'one tab. 500mg twice a day'],
+    ['pres_pmositol', 'PMOSITOL', '5-6 grams daily'],
     ['pres_creatine', 'DSM Creatine Monohydrate', '3-5 gram daily'],
     ['pres_coq', 'CO-Q', '100-200 mg/day'],
     ['pres_NAC600mg', 'NAC', '600mg daily 30 minutes before food'],
@@ -201,6 +201,10 @@ const current: CatalogSeedItem[] = [
     ['pres_Spironolactone', 'Spironolactone', '50 mg once daily by mouth'],
     ['pres_TXA', 'TXA'],
   ]),
+  ...group(
+    'supplement',
+    'Supplements',
+  )([['pres_curcumin', 'Curcumin', 'one tab. 500mg twice a day']]),
   ...group(
     'glp',
     "GLP's",
@@ -247,12 +251,12 @@ const current: CatalogSeedItem[] = [
   ]),
   ...group(
     'bhrt',
-    'DSM Vaginal Estradiol',
+    'vagiest',
   )([
     [
       'pres_estradiolVaginal',
-      'DSM Vaginal Estradiol',
-      'Apply 1ml of DSM vaginal estradiol cream at bedtime',
+      'vagiest',
+      'Apply 1ml of vagiest cream at bedtime',
       VAGINAL_USE,
     ],
   ]),
