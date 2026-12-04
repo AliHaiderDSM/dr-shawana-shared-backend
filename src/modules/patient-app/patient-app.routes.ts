@@ -271,7 +271,7 @@ patientAppRouter.post(
 patientAppRouter.get(
   '/branch/patient-requests',
   authenticate,
-  branchScope({ allowAllForSuperAdmin: true }),
+  branchScope({ allowAllForAllBranches: true }),
   requirePermission('patients.view'),
   validate({ query: patientRequestListQuerySchema }),
   async (req, res) => {
@@ -285,7 +285,7 @@ patientAppRouter.get(
 patientAppRouter.get(
   '/branch/patient-requests/:id',
   authenticate,
-  branchScope({ allowAllForSuperAdmin: true }),
+  branchScope({ allowAllForAllBranches: true }),
   requirePermission('patients.view'),
   byId,
   async (req, res) => {
@@ -296,7 +296,7 @@ patientAppRouter.get(
 patientAppRouter.patch(
   '/branch/patient-requests/:id',
   authenticate,
-  branchScope({ allowAllForSuperAdmin: true }),
+  branchScope({ allowAllForAllBranches: true }),
   requirePermission('patients.update'),
   validate({ params: idParamsSchema, body: updatePatientRequestSchema }),
   async (req, res) => {
