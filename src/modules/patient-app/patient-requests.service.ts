@@ -198,7 +198,16 @@ export const patientRequestsService = {
     return this.getForPatient(patientId, id);
   },
 
-  async list(branchId: string | null, query: { status?: PatientRequestStatus | 'open'; patientId?: string }) {
+  async list(
+    branchId: string | null,
+    query: {
+      status?: PatientRequestStatus | 'open';
+      patientId?: string;
+      repliedBy?: string;
+      from?: string;
+      to?: string;
+    },
+  ) {
     const params: unknown[] = [];
     let where = '';
     if (branchId) {
@@ -214,11 +223,37 @@ export const patientRequestsService = {
       params.push(query.patientId);
       where += ` AND r.patient_id = $${params.length}`;
     }
+    if (query.repliedBy) {
+      params.push(query.repliedBy);
+      where += ` AND r.replied_by = $${params.length}`;
+    }
+    if (query.from) {
+      params.push(query.from);
+      where += ` AND r.created_at >= $${params.length}::date`;
+    }
+    if (query.to) {
+      params.push(query.to);
+      where += ` AND r.created_at < ($${params.length}::date + INTERVAL '1 day')`;
+    }
     const rows = (await AppDataSource.query(
       `${SELECT}${where} ORDER BY r.created_at DESC LIMIT 500`,
       params,
     )) as Row[];
     return rows.map((r) => toStaffDto(r));
+  },
+
+  async repliers(branchId: string | null) {
+    const params: unknown[] = [];
+    const rows = (await AppDataSource.query(
+      `SELECT DISTINCT s.id, NULLIF(TRIM(CONCAT(s.first_name, ' ', s.last_name)), '') AS name
+         FROM patient_requests r
+         JOIN staff_profiles s ON s.id = r.replied_by
+        WHERE r.deleted_at IS NULL AND r.replied_by IS NOT NULL
+          ${branchId ? `AND r.branch_id = $1` : ''}
+        ORDER BY name ASC`,
+      branchId ? [branchId, ...params] : params,
+    )) as { id: string; name: string | null }[];
+    return rows.filter((r) => r.name).map((r) => ({ id: r.id, name: r.name as string }));
   },
 
   async get(branchId: string | null, id: string) {

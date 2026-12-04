@@ -271,7 +271,7 @@ patientAppRouter.post(
 patientAppRouter.get(
   '/branch/patient-requests',
   authenticate,
-  branchScope({ allowAllForAllBranches: true }),
+  branchScope({ allowAllForAllBranches: true, otherBranchBooking: () => true }),
   requirePermission('patients.view'),
   validate({ query: patientRequestListQuerySchema }),
   async (req, res) => {
@@ -279,6 +279,16 @@ patientAppRouter.get(
       res,
       await patientRequestsService.list(req.branchId ?? null, validQuery(req, patientRequestListQuerySchema)),
     );
+  },
+);
+
+patientAppRouter.get(
+  '/branch/patient-requests/repliers',
+  authenticate,
+  branchScope({ allowAllForAllBranches: true }),
+  requirePermission('patients.view'),
+  async (req, res) => {
+    sendOk(res, await patientRequestsService.repliers(req.branchId ?? null));
   },
 );
 

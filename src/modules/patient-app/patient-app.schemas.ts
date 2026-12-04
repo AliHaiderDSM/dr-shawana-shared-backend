@@ -94,6 +94,10 @@ export const patientFileParamsSchema = z.object({ fileId: z.uuid() });
 export const patientRequestListQuerySchema = z.object({
   status: z.enum([...PATIENT_REQUEST_STATUSES, 'open']).optional(),
   patientId: z.uuid().optional(),
+  branchId: z.uuid().optional(),
+  repliedBy: z.uuid().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
 });
 
 export const updatePatientRequestSchema = registry.register(
@@ -389,6 +393,14 @@ registry.registerPath({
     'Requests patients sent from the app. Branch staff see their branch; the Super Admin sees every branch without ?branchId=.',
   request: { query: patientRequestListQuerySchema },
   responses: ok('Requests', z.array(staffRequestSchema)),
+});
+registry.registerPath({
+  ...staffDocs,
+  method: 'get',
+  path: '/branch/patient-requests/repliers',
+  summary: 'Staff who have replied to requests, for the "replied by" filter',
+  request: { query: branchQuerySchema },
+  responses: ok('Repliers', z.array(z.object({ id: z.uuid(), name: z.string() }))),
 });
 registry.registerPath({
   ...staffDocs,
