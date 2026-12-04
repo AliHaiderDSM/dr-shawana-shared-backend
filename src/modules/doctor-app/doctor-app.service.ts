@@ -393,7 +393,7 @@ export const doctorAppService = {
     };
   },
 
-  async patients(staffId: string, search?: string) {
+  async patients(staffId: string, search?: string, patientNo?: number) {
     const doctor = await doctorOf(staffId);
     const term = search?.trim();
     const params: unknown[] = [doctor.id, today()];
@@ -401,10 +401,14 @@ export const doctorAppService = {
     if (term) {
       params.push(`%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
       params.push(phoneLike(term));
-      filter = `AND (p.name ILIKE $3 OR p.phone ILIKE $3 OR p.phone_normalized LIKE $4)`;
+      filter += `AND (p.name ILIKE $${params.length - 1} OR p.phone ILIKE $${params.length - 1} OR p.phone_normalized LIKE $${params.length}) `;
+    }
+    if (patientNo) {
+      params.push(patientNo);
+      filter += `AND p.patient_no = $${params.length} `;
     }
     const rows = (await AppDataSource.query(
-      `SELECT p.id, p.name, p.phone, p.city, p.age,
+      `SELECT p.id, p.patient_no AS "patientNo", p.name, p.phone, p.city, p.age,
               MAX(a.date) FILTER (WHERE a.date <= $2::date AND a.status <> 'cancelled')::text AS "lastVisit",
               MIN(a.date) FILTER (WHERE a.date >= $2::date AND a.status = 'booked')::text AS "nextVisit",
               COUNT(a.id) FILTER (WHERE a.status <> 'cancelled')::int AS visits,
@@ -420,6 +424,7 @@ export const doctorAppService = {
       params,
     )) as {
       id: string;
+      patientNo: number;
       name: string;
       phone: string;
       city: string;

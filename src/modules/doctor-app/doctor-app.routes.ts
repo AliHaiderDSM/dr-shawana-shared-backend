@@ -36,7 +36,10 @@ const treatmentPlanBody = registry.register(
     }),
   }),
 );
-const patientsQuery = z.object({ search: z.string().trim().max(100).optional() });
+const patientsQuery = z.object({
+  search: z.string().trim().max(100).optional(),
+  patientNo: z.coerce.number().int().positive().optional(),
+});
 const appointmentsQuery = z.object({
   when: z.enum(['upcoming', 'past']).default('upcoming'),
   page: z.coerce.number().int().min(1).max(1000).default(1),
@@ -136,7 +139,8 @@ doctorAppRouter.get('/doctor/plan-options', async (req, res) => {
 });
 
 doctorAppRouter.get('/doctor/patients', validate({ query: patientsQuery }), async (req, res) => {
-  sendOk(res, await doctorAppService.patients(req.auth!.userId, validQuery(req, patientsQuery).search));
+  const query = validQuery(req, patientsQuery);
+  sendOk(res, await doctorAppService.patients(req.auth!.userId, query.search, query.patientNo));
 });
 
 doctorAppRouter.get('/doctor/patients/:patientId', validate({ params: patientParams }), async (req, res) => {
