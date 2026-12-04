@@ -483,6 +483,7 @@ export const doctorAppService = {
         AppDataSource.query(
           `SELECT p.id, p.prescription_no AS "prescriptionNo", p.date::text AS date, p.diagnosis,
                 p.followup_date::text AS "followupDate", p.plan_treatment AS "planTreatment",
+                p.notes AS notes,
                 p.consultation_id AS "consultationId", d.display_name AS doctor, b.name AS branch,
                 (p.doctor_id = $2) AS editable
            FROM prescriptions p
