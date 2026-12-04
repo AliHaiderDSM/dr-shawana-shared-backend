@@ -115,6 +115,7 @@ function toPrescriptionDetail(rx: Prescription, appointmentId: string | null) {
   return {
     ...toPrescriptionSummary(rx, appointmentId),
     planTreatment: rx.planTreatment,
+    notes: rx.notes,
     items: [...(rx.items ?? [])]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((i) => ({
