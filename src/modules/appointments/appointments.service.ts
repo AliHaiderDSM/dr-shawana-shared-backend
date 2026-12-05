@@ -190,6 +190,7 @@ async function assertNoOverlap(
     .query(branchId, manager)
     .andWhere('a.doctorId = :doctorId', { doctorId: slot.doctorId })
     .andWhere('a.date = :date', { date: slot.date })
+    .andWhere("a.status <> 'cancelled'")
     .andWhere('a.timeFrom < :timeTo', { timeTo: slot.timeTo })
     .andWhere('a.timeTo > :timeFrom', { timeFrom: slot.timeFrom })
     .orderBy('a.timeFrom', 'ASC');
