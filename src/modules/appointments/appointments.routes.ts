@@ -25,6 +25,7 @@ import { appointmentPaymentsService } from './appointment-payments.service';
 import { appointmentRefundsService } from './appointment-refunds.service';
 import {
   appointmentListQuerySchema,
+  branchAccountsQuerySchema,
   otherBranchesQuerySchema,
   entryNamesQuerySchema,
   appointmentStatusSchema,
@@ -133,6 +134,18 @@ appointmentsRouter.get(
 appointmentsRouter.get(`${path}/booking-doctors`, can('view'), async (req, res) => {
   sendOk(res, await appointmentsService.bookingDoctors(otherBranchBooker(req).branchId));
 });
+
+appointmentsRouter.get(
+  `${path}/branch-accounts`,
+  can('view'),
+  validate({ query: branchAccountsQuerySchema }),
+  async (req, res) => {
+    sendOk(
+      res,
+      await appointmentsService.branchAccounts(validQuery(req, branchAccountsQuerySchema).forBranchId),
+    );
+  },
+);
 
 appointmentsRouter.get(
   `${path}/other-branches`,

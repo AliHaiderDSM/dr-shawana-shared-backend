@@ -5931,6 +5931,11 @@
       "UpdateAppointment": {
         "type": "object",
         "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Move the appointment to another branch. Needs doctorId of that branch, and a receiving account for every existing payment and refund."
+          },
           "patientId": {
             "type": "string",
             "format": "uuid"
@@ -5978,8 +5983,85 @@
           "fee": {
             "type": "string",
             "example": "1250.50"
+          },
+          "paymentAccounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "paymentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "accountSheetId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "paymentId",
+                "accountSheetId"
+              ]
+            },
+            "description": "When moving branch: the new-branch account for each existing payment"
+          },
+          "refundAccounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "refundId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "accountSheetId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "refundId",
+                "accountSheetId"
+              ]
+            },
+            "description": "When moving branch: the new-branch account for each existing refund"
           }
         }
+      },
+      "BranchAccountSheet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "accountCode": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "bank"
+            ]
+          },
+          "bankName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "accountName",
+          "accountCode",
+          "type",
+          "bankName"
+        ]
       },
       "AppointmentStatusChange": {
         "type": "object",
@@ -38163,6 +38245,103 @@
                           "branchId",
                           "branchCode"
                         ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/appointments/branch-accounts": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Account sheets of a branch, for mapping payments when moving an appointment there",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "forBranchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BranchAccountSheet"
                       }
                     }
                   },

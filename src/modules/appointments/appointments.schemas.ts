@@ -19,6 +19,7 @@ import {
   optionalText,
   today,
 } from '../../lib/validation';
+import { ACCOUNT_TYPES } from '../accounts/account-sheet.entity';
 import { BHRT_STATUSES } from '../patients/patient.entity';
 import { patientFields } from '../patients/patients.schemas';
 import {
@@ -113,6 +114,10 @@ export const updateAppointmentSchema = registry.register(
   'UpdateAppointment',
   atLeastOneField(
     z.object({
+      branchId: z.uuid().openapi({
+        description:
+          'Move the appointment to another branch. Needs doctorId of that branch, and a receiving account for every existing payment and refund.',
+      }),
       patientId: z.uuid(),
       doctorId: z.uuid(),
       date: dateInput,
@@ -122,8 +127,27 @@ export const updateAppointmentSchema = registry.register(
       visitType: z.enum(VISIT_TYPES),
       issues: z.string().trim().max(20000).nullable(),
       fee: moneyInput,
+      paymentAccounts: z
+        .array(z.object({ paymentId: z.uuid(), accountSheetId: z.uuid() }))
+        .openapi({ description: 'When moving branch: the new-branch account for each existing payment' }),
+      refundAccounts: z
+        .array(z.object({ refundId: z.uuid(), accountSheetId: z.uuid() }))
+        .openapi({ description: 'When moving branch: the new-branch account for each existing refund' }),
     }),
   ).refine(timeRangeValid, timeRangeIssue),
+);
+
+export const branchAccountsQuerySchema = z.object({ forBranchId: z.uuid() });
+
+export const branchAccountSchema = registry.register(
+  'BranchAccountSheet',
+  z.object({
+    id: z.uuid(),
+    accountName: z.string(),
+    accountCode: z.string(),
+    type: z.enum(ACCOUNT_TYPES),
+    bankName: z.string().nullable(),
+  }),
 );
 
 export const appointmentStatusSchema = registry.register(
@@ -443,6 +467,7 @@ export const paymentReportRowSchema = registry.register(
 
 export type CreateAppointmentInput = z.output<typeof createAppointmentSchema>;
 export type UpdateAppointmentInput = z.output<typeof updateAppointmentSchema>;
+export type BranchAccountsQuery = z.output<typeof branchAccountsQuerySchema>;
 export type AppointmentStatusInput = z.output<typeof appointmentStatusSchema>;
 export type AppointmentListQuery = z.output<typeof appointmentListQuerySchema>;
 export type CalendarQuery = z.output<typeof calendarQuerySchema>;
@@ -598,6 +623,18 @@ registry.registerPath({
         ),
       ),
     },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...appointmentDocs,
+  method: 'get',
+  path: '/branch/appointments/branch-accounts',
+  summary: 'Account sheets of a branch, for mapping payments when moving an appointment there',
+  request: { query: branchAccountsQuerySchema },
+  responses: {
+    200: { description: 'Accounts', ...jsonContent(dataEnvelope(z.array(branchAccountSchema))) },
     ...errorResponses,
   },
 });

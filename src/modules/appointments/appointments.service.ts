@@ -17,6 +17,7 @@ import { withoutInternals } from '../../lib/http';
 import { applyListQuery, escapeLike, pageMeta } from '../../lib/pagination';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { auditService } from '../audit/audit.service';
+import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { medicalRecordsService, uploadMedicalFiles } from '../clinical-records/clinical-records.service';
 import { doctorsService, type Viewer } from '../doctors/doctors.service';
 import { MedicalRecordFile } from '../medical-records/medical-record-file.entity';
@@ -241,6 +242,78 @@ function assertOwnDoctor(viewer: Viewer, doctorId: string) {
   if (viewer.doctorId && viewer.doctorId !== doctorId) {
     throw AppError.forbidden('Doctors can only book their own appointments');
   }
+}
+
+async function assertTargetBranch(manager: EntityManager, branchId: string) {
+  const [row] = (await manager.query(
+    `SELECT id FROM branches WHERE id = $1 AND kind::text = 'branch' AND status::text = 'active' AND deleted_at IS NULL`,
+    [branchId],
+  )) as { id: string }[];
+  if (!row) throw AppError.badRequest('The selected branch was not found or is not active');
+}
+
+async function assertSheetInBranch(
+  manager: EntityManager,
+  branchId: string,
+  sheetId: string,
+  method: 'cash' | 'online',
+) {
+  const sheet = await accountSheetsRepository.findById(branchId, sheetId, manager);
+  if (!sheet || sheet.branchId !== branchId)
+    throw AppError.badRequest('The selected account was not found in the new branch');
+  if (method === 'cash' && sheet.type !== 'cash')
+    throw AppError.badRequest('A cash payment goes to a cash account. Choose a cash account.');
+  if (method === 'online' && sheet.type !== 'bank')
+    throw AppError.badRequest('An online payment goes to a bank account. Choose a bank account.');
+}
+
+async function moveToBranch(
+  manager: EntityManager,
+  actor: Actor,
+  appointment: Appointment,
+  targetBranchId: string,
+  paymentAccounts: { paymentId: string; accountSheetId: string }[] = [],
+  refundAccounts: { refundId: string; accountSheetId: string }[] = [],
+) {
+  const paid = (await paymentsFor(appointment.branchId, [appointment.id], manager)).get(appointment.id) ?? [];
+  const returned =
+    (await refundsFor(appointment.branchId, [appointment.id], manager)).get(appointment.id) ?? [];
+  const payMap = new Map(paymentAccounts.map((p) => [p.paymentId, p.accountSheetId]));
+  const refMap = new Map(refundAccounts.map((r) => [r.refundId, r.accountSheetId]));
+
+  for (const payment of paid) {
+    const sheetId = payMap.get(payment.id);
+    if (!sheetId)
+      throw AppError.badRequest('Choose a new-branch account for every payment before moving the branch');
+    await assertSheetInBranch(manager, targetBranchId, sheetId, payment.method);
+    await manager.query(
+      `UPDATE appointment_payments SET branch_id = $1, account_sheet_id = $2, updated_by = $3, updated_at = now() WHERE id = $4`,
+      [targetBranchId, sheetId, actor.userId, payment.id],
+    );
+  }
+  for (const refund of returned) {
+    const sheetId = refMap.get(refund.id);
+    if (!sheetId)
+      throw AppError.badRequest('Choose a new-branch account for every refund before moving the branch');
+    await assertSheetInBranch(manager, targetBranchId, sheetId, refund.method);
+    await manager.query(
+      `UPDATE appointment_refunds SET branch_id = $1, account_sheet_id = $2, updated_by = $3, updated_at = now() WHERE id = $4`,
+      [targetBranchId, sheetId, actor.userId, refund.id],
+    );
+  }
+  await manager.query(
+    `UPDATE medical_records SET branch_id = $1, updated_by = $2, updated_at = now() WHERE appointment_id = $3 AND deleted_at IS NULL`,
+    [targetBranchId, actor.userId, appointment.id],
+  );
+  await manager.query(
+    `UPDATE medical_record_files SET branch_id = $1, updated_by = $2, updated_at = now()
+      WHERE deleted_at IS NULL AND medical_record_id IN (SELECT id FROM medical_records WHERE appointment_id = $3)`,
+    [targetBranchId, actor.userId, appointment.id],
+  );
+  await manager.query(
+    `UPDATE appointment_attachments SET branch_id = $1, updated_by = $2, updated_at = now() WHERE appointment_id = $3 AND deleted_at IS NULL`,
+    [targetBranchId, actor.userId, appointment.id],
+  );
 }
 
 async function saveAttachments(
@@ -680,38 +753,53 @@ export const appointmentsService = {
   async update(actor: Actor, viewer: Viewer, id: string, input: UpdateAppointmentInput) {
     return withTransaction(async (em) => {
       const current = await getAppointmentRecord(viewer, id, em);
-      const doctorId = input.doctorId ?? current.doctorId;
+      const { branchId: targetBranchId, paymentAccounts, refundAccounts, ...fields } = input;
+      const movingBranch = targetBranchId != null && targetBranchId !== current.branchId;
+      const branchId = movingBranch ? targetBranchId : current.branchId;
+      const doctorId = fields.doctorId ?? current.doctorId;
+
+      if (movingBranch) {
+        if (!fields.doctorId) throw AppError.badRequest('Choose a doctor of the new branch');
+        await assertTargetBranch(em, targetBranchId);
+      }
       assertOwnDoctor(viewer, doctorId);
-      await doctorsService.lockBookable(viewer.branchId, doctorId, em);
+      await doctorsService.lockBookable(branchId, doctorId, em);
       const before = await loadDetail(viewer, id, em);
 
       const slot = {
         doctorId,
-        date: input.date ?? current.date,
-        timeFrom: input.timeFrom ?? current.timeFrom,
-        timeTo: input.timeTo ?? current.timeTo,
+        date: fields.date ?? current.date,
+        timeFrom: fields.timeFrom ?? current.timeFrom,
+        timeTo: fields.timeTo ?? current.timeTo,
       };
       if (slot.timeTo <= slot.timeFrom) throw AppError.badRequest('Time to must be after time from');
-      await assertNoOverlap(em, viewer.branchId, slot, id);
+      await assertNoOverlap(em, branchId, slot, id);
 
       if (current.repeatNo !== null) {
-        if (input.patientId && input.patientId !== current.patientId)
+        if (fields.patientId && fields.patientId !== current.patientId)
           throw AppError.badRequest('A repeat visit stays with the patient of the first appointment');
-        if (input.fee !== undefined && Number(input.fee) !== 0)
+        if (fields.fee !== undefined && Number(fields.fee) !== 0)
           throw AppError.badRequest('A repeat visit has no fee');
       }
-      if (input.patientId && input.patientId !== current.patientId) {
-        const patient = await patientsService.require(input.patientId, em);
+      if (fields.patientId && fields.patientId !== current.patientId) {
+        const patient = await patientsService.require(fields.patientId, em);
         current.patientCity = patient.city;
       }
-      Object.assign(current, input, slot, { updatedBy: actor.userId });
+
+      if (movingBranch) {
+        await moveToBranch(em, actor, current, targetBranchId, paymentAccounts, refundAccounts);
+        current.branchId = targetBranchId;
+      }
+
+      Object.assign(current, fields, slot, { updatedBy: actor.userId });
       await appointments.save(current, em);
 
-      const after = await loadDetail(viewer, id, em);
+      const viewerAfter = movingBranch ? { ...viewer, branchId: targetBranchId } : viewer;
+      const after = await loadDetail(viewerAfter, id, em);
       await auditService.record(
         {
           actor,
-          branchId: viewer.branchId,
+          branchId: current.branchId,
           action: 'update',
           entity: 'appointment',
           entityId: id,
@@ -722,6 +810,16 @@ export const appointmentsService = {
       );
       return after;
     });
+  },
+
+  async branchAccounts(branchId: string) {
+    return (await AppDataSource.query(
+      `SELECT a.id, a.account_name AS "accountName", a.account_code AS "accountCode", a.type::text AS type, b.name AS "bankName"
+         FROM account_sheets a LEFT JOIN banks b ON b.id = a.bank_id
+        WHERE a.branch_id = $1 AND a.deleted_at IS NULL
+        ORDER BY b.name NULLS FIRST, a.account_name`,
+      [branchId],
+    )) as { id: string; accountName: string; accountCode: string; type: string; bankName: string | null }[];
   },
 
   async setStatus(
