@@ -48,6 +48,21 @@ async function getConsultation(viewer: Viewer, id: string, manager?: EntityManag
   return record;
 }
 
+export async function alignConsultationDoctor(
+  manager: EntityManager,
+  consultationId: string,
+  doctorId: string,
+) {
+  await manager.query('UPDATE consultations SET doctor_id = $1, updated_at = now() WHERE id = $2', [
+    doctorId,
+    consultationId,
+  ]);
+  await manager.query(
+    'UPDATE prescriptions SET doctor_id = $1, updated_at = now() WHERE consultation_id = $2 AND deleted_at IS NULL',
+    [doctorId, consultationId],
+  );
+}
+
 async function sectionsOf(
   branchId: string,
   consultationId: string,
@@ -393,7 +408,11 @@ export const consultationsService = {
     return withTransaction(async (em) => {
       const appointment = await getAppointmentRecord(viewer, appointmentId, em);
       const existing = await consultations.findOneBy(viewer.branchId, { appointmentId }, em);
-      if (existing) return { created: false, consultation: await toDetail(viewer, existing.id, em) };
+      if (existing) {
+        if (existing.doctorId !== appointment.doctorId)
+          await alignConsultationDoctor(em, existing.id, appointment.doctorId);
+        return { created: false, consultation: await toDetail(viewer, existing.id, em) };
+      }
       const created = await consultations.create(
         viewer.branchId,
         actor?.userId ?? null,

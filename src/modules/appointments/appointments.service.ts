@@ -314,6 +314,27 @@ async function moveToBranch(
     `UPDATE appointment_attachments SET branch_id = $1, updated_by = $2, updated_at = now() WHERE appointment_id = $3 AND deleted_at IS NULL`,
     [targetBranchId, actor.userId, appointment.id],
   );
+  await manager.query(
+    `UPDATE consultation_sections SET branch_id = $1, updated_by = $2, updated_at = now()
+      WHERE deleted_at IS NULL AND consultation_id IN (SELECT id FROM consultations WHERE appointment_id = $3)`,
+    [targetBranchId, actor.userId, appointment.id],
+  );
+  await manager.query(
+    `UPDATE prescription_items SET branch_id = $1, updated_by = $2, updated_at = now()
+      WHERE deleted_at IS NULL AND prescription_id IN (
+        SELECT id FROM prescriptions WHERE consultation_id IN (SELECT id FROM consultations WHERE appointment_id = $3))`,
+    [targetBranchId, actor.userId, appointment.id],
+  );
+  await manager.query(
+    `UPDATE prescriptions SET branch_id = $1, updated_by = $2, updated_at = now()
+      WHERE deleted_at IS NULL AND consultation_id IN (SELECT id FROM consultations WHERE appointment_id = $3)`,
+    [targetBranchId, actor.userId, appointment.id],
+  );
+  await manager.query(
+    `UPDATE consultations SET branch_id = $1, updated_by = $2, updated_at = now()
+      WHERE appointment_id = $3 AND deleted_at IS NULL`,
+    [targetBranchId, actor.userId, appointment.id],
+  );
 }
 
 async function saveAttachments(
@@ -764,6 +785,7 @@ export const appointmentsService = {
   async update(actor: Actor, viewer: Viewer, id: string, input: UpdateAppointmentInput) {
     return withTransaction(async (em) => {
       const current = await getAppointmentRecord(viewer, id, em);
+      const previousDoctorId = current.doctorId;
       const { branchId: targetBranchId, paymentAccounts, refundAccounts, ...fields } = input;
       const movingBranch = targetBranchId != null && targetBranchId !== current.branchId;
       const branchId = movingBranch ? targetBranchId : current.branchId;
@@ -804,6 +826,20 @@ export const appointmentsService = {
 
       Object.assign(current, fields, slot, { updatedBy: actor.userId });
       await appointments.save(current, em);
+
+      if (doctorId !== previousDoctorId) {
+        await em.query(
+          `UPDATE consultations SET doctor_id = $1, updated_by = $2, updated_at = now()
+            WHERE appointment_id = $3 AND deleted_at IS NULL`,
+          [doctorId, actor.userId, id],
+        );
+        await em.query(
+          `UPDATE prescriptions SET doctor_id = $1, updated_by = $2, updated_at = now()
+            WHERE consultation_id IN (SELECT id FROM consultations WHERE appointment_id = $3)
+              AND deleted_at IS NULL`,
+          [doctorId, actor.userId, id],
+        );
+      }
 
       const viewerAfter = movingBranch ? { ...viewer, branchId: targetBranchId } : viewer;
       const after = await loadDetail(viewerAfter, id, em);
