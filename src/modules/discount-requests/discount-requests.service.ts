@@ -14,6 +14,8 @@ import { dispatchDepartment } from '../sales/fulfilment';
 import { DiscountRequest } from './discount-request.entity';
 import { type CreateDiscountRequestInput, type DiscountRequestListQuery } from './discount-requests.schemas';
 
+export const FREE_DISCOUNT_PERCENT = new Decimal(5);
+
 interface Row {
   id: string;
   requestNo: string;
@@ -139,6 +141,7 @@ const isOverall = (request: DiscountRequest) => !request.productId && !request.b
 
 export interface OverallDiscount {
   discountAmount: Decimal;
+  discountPercent?: string;
   discountRequestId?: string;
 }
 
@@ -318,7 +321,7 @@ export const discountRequestsService = {
     const earlier = await repo(DiscountRequest, manager).findBy({ saleId, status: 'used' });
     for (const [index, input] of inputs.entries()) {
       const percent = new Decimal(input.discountPercent ?? 0);
-      if (percent.lte(0) || actor.isSuperAdmin) continue;
+      if (percent.lte(FREE_DISCOUNT_PERCENT) || actor.isSuperAdmin) continue;
       if (!input.productId && !input.bundleId) continue;
       const label = `Item ${index + 1}`;
       const requestId =
@@ -397,7 +400,8 @@ export const discountRequestsService = {
     if (actor.isSuperAdmin) return;
     const earlier = (await repo(DiscountRequest, manager).findBy({ saleId, status: 'used' })).find(isOverall);
     const keep: string[] = [];
-    if (discount.discountAmount.gt(0)) {
+    const overallPercent = new Decimal(discount.discountPercent ?? 0);
+    if (discount.discountAmount.gt(0) && overallPercent.gt(FREE_DISCOUNT_PERCENT)) {
       const requestId = discount.discountRequestId ?? earlier?.id;
       if (!requestId) {
         throw AppError.unprocessable(

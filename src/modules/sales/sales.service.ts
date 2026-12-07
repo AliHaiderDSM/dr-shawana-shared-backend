@@ -982,6 +982,7 @@ export const salesService = {
         await discountRequestsService.consume(em, actor, branchId, sale.id, input.items);
         await discountRequestsService.consumeOverall(em, actor, branchId, sale.id, {
           discountAmount: totals.discountAmount,
+          discountPercent: totals.discountPercent,
           discountRequestId: input.discountRequestId,
         });
         for (const payment of input.payments) {
@@ -1121,6 +1122,7 @@ export const salesService = {
       ) {
         await discountRequestsService.consumeOverall(em, actor, branchId, id, {
           discountAmount: totals.discountAmount,
+          discountPercent: totals.discountPercent,
           discountRequestId,
         });
       }

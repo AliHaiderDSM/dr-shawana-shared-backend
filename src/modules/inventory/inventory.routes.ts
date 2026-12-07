@@ -68,10 +68,8 @@ inventoryRouter.get(
   canViewStock,
   validate({ query: expiryAlertsQuerySchema }),
   async (req: Request, res: Response) => {
-    sendOk(
-      res,
-      await inventoryService.expiryAlerts(req.branchId ?? null, validQuery(req, expiryAlertsQuerySchema)),
-    );
+    const scope = req.auth?.role === 'warehouse_keeper' ? null : (req.branchId ?? null);
+    sendOk(res, await inventoryService.expiryAlerts(scope, validQuery(req, expiryAlertsQuerySchema)));
   },
 );
 
