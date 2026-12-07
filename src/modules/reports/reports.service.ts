@@ -814,10 +814,9 @@ export const reportsService = {
               (COALESCE(SUM(m.debit - m.credit) FILTER (WHERE $${endParam}::date IS NULL OR m.date <= $${endParam}::date), 0))::numeric(12,2)::text AS closing
          FROM account_sheets sh
          LEFT JOIN account_movements m ON m.account_sheet_id = sh.id AND ${inBranch('m.branch_id', branchParam)}
-         JOIN branches b ON b.id = sh.branch_id
         ${f.where}
-        GROUP BY b.code, sh.id
-        ORDER BY sh.date DESC, sh.created_at DESC, sh.account_name`,
+        GROUP BY sh.account_name, sh.account_code, sh.type
+        ORDER BY MAX(sh.date) DESC NULLS LAST, MAX(sh.created_at) DESC, sh.account_name`,
       params,
     );
     return build(

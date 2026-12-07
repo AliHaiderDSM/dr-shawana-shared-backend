@@ -492,8 +492,16 @@ export const appointmentsService = {
     if (query.status) qb.andWhere('a.status = :status', { status: query.status });
     if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
     if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
+    if (query.patientNo) qb.andWhere('patient.patientNo = :patientNo', { patientNo: query.patientNo });
+    if (query.bhrtStatus) qb.andWhere('patient.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
     if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
     if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
+    if (query.createdOn)
+      qb.andWhere("(a.createdAt AT TIME ZONE 'Asia/Karachi')::date = :createdOn", {
+        createdOn: query.createdOn,
+      });
+    if (query.repeat === 'true') qb.andWhere('a.repeatNo IS NOT NULL');
+    if (query.repeat === 'false') qb.andWhere('a.repeatNo IS NULL');
     if (query.search) {
       qb.andWhere(
         `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
