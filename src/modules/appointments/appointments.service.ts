@@ -354,7 +354,10 @@ export const appointmentsService = {
     if (query.bhrtStatus) qb.andWhere('patient.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
     if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
     if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
-    if (query.createdOn) qb.andWhere('a.createdAt::date = :createdOn', { createdOn: query.createdOn });
+    if (query.createdOn)
+      qb.andWhere("(a.createdAt AT TIME ZONE 'Asia/Karachi')::date = :createdOn", {
+        createdOn: query.createdOn,
+      });
     if (query.repeat === 'true') qb.andWhere('a.repeatNo IS NOT NULL');
     if (query.repeat === 'false') qb.andWhere('a.repeatNo IS NULL');
     if (query.search) {
