@@ -45,8 +45,10 @@ export const accountSheetsRepository = {
     return shared(manager).leftJoinAndSelect('a.bank', 'bank').andWhere('a.id = :id', { id }).getOne();
   },
 
-  list(_branchId: string, query: AccountSheetListQuery, manager?: EntityManager) {
-    const qb = shared(manager).leftJoinAndSelect('a.bank', 'bank');
+  list(branchId: string, query: AccountSheetListQuery, manager?: EntityManager) {
+    const qb = shared(manager)
+      .leftJoinAndSelect('a.bank', 'bank')
+      .andWhere('a.branchId = :branchId', { branchId });
     if (query.type) qb.andWhere('a.type = :type', { type: query.type });
     if (query.bankId) qb.andWhere('a.bankId = :bankId', { bankId: query.bankId });
     return paginate(qb, query, {
