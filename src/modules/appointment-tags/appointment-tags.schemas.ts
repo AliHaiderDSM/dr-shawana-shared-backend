@@ -2,10 +2,13 @@ import { z } from 'zod';
 import { dataEnvelope, errorResponses, idParamsSchema, jsonContent } from '../../lib/http';
 import { bearerAuth, registry } from '../../lib/openapi';
 
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour like #2563eb');
+
 export const createTagSchema = registry.register(
   'CreateAppointmentTag',
   z.object({
     name: z.string().trim().min(1).max(100),
+    color: hexColor.optional(),
   }),
 );
 
@@ -16,6 +19,7 @@ export const assignTagSchema = registry.register(
       appointmentId: z.uuid(),
       tagId: z.uuid().optional(),
       name: z.string().trim().min(1).max(100).optional(),
+      color: hexColor.optional(),
     })
     .refine((v) => Boolean(v.tagId) || Boolean(v.name), {
       message: 'Provide an existing tagId or a new tag name',
@@ -36,6 +40,7 @@ export const appointmentTagSchema = registry.register(
   z.object({
     id: z.uuid(),
     name: z.string(),
+    color: z.string(),
     appointmentCount: z.number().int(),
     hasAppointment: z.boolean().optional(),
     createdAt: z.iso.datetime(),
@@ -65,6 +70,7 @@ export const appointmentTagDetailSchema = registry.register(
   z.object({
     id: z.uuid(),
     name: z.string(),
+    color: z.string(),
     appointmentCount: z.number().int(),
     appointments: z.array(taggedAppointmentSchema),
   }),

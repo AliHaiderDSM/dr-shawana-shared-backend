@@ -7488,6 +7488,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
           }
         },
         "required": [
@@ -7509,6 +7513,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
           }
         },
         "required": [
@@ -7523,6 +7531,9 @@
             "format": "uuid"
           },
           "name": {
+            "type": "string"
+          },
+          "color": {
             "type": "string"
           },
           "appointmentCount": {
@@ -7543,6 +7554,7 @@
         "required": [
           "id",
           "name",
+          "color",
           "appointmentCount",
           "createdAt",
           "updatedAt"
@@ -7620,6 +7632,9 @@
           "name": {
             "type": "string"
           },
+          "color": {
+            "type": "string"
+          },
           "appointmentCount": {
             "type": "integer"
           },
@@ -7633,6 +7648,7 @@
         "required": [
           "id",
           "name",
+          "color",
           "appointmentCount",
           "appointments"
         ]

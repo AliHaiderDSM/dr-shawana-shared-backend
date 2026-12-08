@@ -21,4 +21,7 @@ export class AppointmentTag extends BaseEntity {
 
   @Column({ name: 'name_key', type: 'varchar', length: 100 })
   nameKey: string;
+
+  @Column({ name: 'color', type: 'varchar', length: 20, default: '#64748b' })
+  color: string;
 }

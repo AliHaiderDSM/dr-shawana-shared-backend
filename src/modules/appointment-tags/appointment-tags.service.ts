@@ -4,13 +4,35 @@ import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { Appointment } from '../appointments/appointment.entity';
 import { AppointmentTag } from './appointment-tag.entity';
-import { type AssignTagInput } from './appointment-tags.schemas';
+import { type AssignTagInput, type CreateTagInput } from './appointment-tags.schemas';
 
 const nameKeyOf = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+const COLOR_PALETTE = [
+  '#2563eb',
+  '#16a34a',
+  '#db2777',
+  '#9333ea',
+  '#ea580c',
+  '#0d9488',
+  '#ca8a04',
+  '#dc2626',
+  '#0891b2',
+  '#4f46e5',
+  '#65a30d',
+  '#7c3aed',
+];
+
+function pickColor(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return COLOR_PALETTE[hash % COLOR_PALETTE.length]!;
+}
 
 interface TagCountRow {
   id: string;
   name: string;
+  color: string;
   appointmentCount: number;
   hasAppointment: boolean | null;
   createdAt: Date;
@@ -21,6 +43,7 @@ function toDto(row: TagCountRow, withHas: boolean) {
   return {
     id: row.id,
     name: row.name,
+    color: row.color,
     appointmentCount: Number(row.appointmentCount),
     ...(withHas ? { hasAppointment: row.hasAppointment === true } : {}),
     createdAt: row.createdAt.toISOString(),
@@ -30,7 +53,7 @@ function toDto(row: TagCountRow, withHas: boolean) {
 
 async function tagDto(branchId: string, id: string, appointmentId?: string) {
   const [row] = (await AppDataSource.query(
-    `SELECT t.id, t.name, t.created_at AS "createdAt", t.updated_at AS "updatedAt",
+    `SELECT t.id, t.name, t.color, t.created_at AS "createdAt", t.updated_at AS "updatedAt",
             COUNT(l.id)::int AS "appointmentCount",
             ${appointmentId ? 'BOOL_OR(l.appointment_id = $3)' : 'NULL'} AS "hasAppointment"
        FROM appointment_tags t
@@ -63,6 +86,7 @@ async function resolveTag(actor: Actor, branchId: string, input: AssignTagInput)
       branchId,
       name: input.name!.trim(),
       nameKey,
+      color: input.color ?? pickColor(input.name!),
       createdBy: actor.userId,
       updatedBy: actor.userId,
     }),
@@ -72,7 +96,7 @@ async function resolveTag(actor: Actor, branchId: string, input: AssignTagInput)
 export const appointmentTagsService = {
   async list(branchId: string, appointmentId?: string) {
     const rows = (await AppDataSource.query(
-      `SELECT t.id, t.name, t.created_at AS "createdAt", t.updated_at AS "updatedAt",
+      `SELECT t.id, t.name, t.color, t.created_at AS "createdAt", t.updated_at AS "updatedAt",
               COUNT(l.id)::int AS "appointmentCount",
               ${appointmentId ? 'BOOL_OR(l.appointment_id = $2)' : 'NULL'} AS "hasAppointment"
          FROM appointment_tags t
@@ -85,15 +109,16 @@ export const appointmentTagsService = {
     return rows.map((row) => toDto(row, Boolean(appointmentId)));
   },
 
-  async create(actor: Actor, branchId: string, name: string) {
-    const nameKey = nameKeyOf(name);
+  async create(actor: Actor, branchId: string, input: CreateTagInput) {
+    const nameKey = nameKeyOf(input.name);
     const existing = await repo(AppointmentTag).findOne({ where: { branchId, nameKey } });
     if (existing) throw AppError.conflict('A tag with this name already exists');
     const row = await repo(AppointmentTag).save(
       repo(AppointmentTag).create({
         branchId,
-        name: name.trim(),
+        name: input.name.trim(),
         nameKey,
+        color: input.color ?? pickColor(input.name),
         createdBy: actor.userId,
         updatedBy: actor.userId,
       }),
@@ -144,6 +169,7 @@ export const appointmentTagsService = {
     return {
       id: tag.id,
       name: tag.name,
+      color: tag.color,
       appointmentCount: appointments.length,
       appointments,
     };

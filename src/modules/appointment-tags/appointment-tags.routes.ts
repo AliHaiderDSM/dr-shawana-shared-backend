@@ -30,7 +30,7 @@ appointmentTagsRouter.get(path, can('view'), validate({ query: tagListQuerySchem
 appointmentTagsRouter.post(path, can('create'), validate({ body: createTagSchema }), async (req, res) => {
   sendCreated(
     res,
-    await appointmentTagsService.create(actorFrom(req), branchIdOf(req), validBody(req, createTagSchema).name),
+    await appointmentTagsService.create(actorFrom(req), branchIdOf(req), validBody(req, createTagSchema)),
   );
 });
 

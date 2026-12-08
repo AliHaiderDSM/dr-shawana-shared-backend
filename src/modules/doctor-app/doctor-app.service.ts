@@ -829,23 +829,23 @@ export const doctorAppService = {
   async tags(staffId: string) {
     const doctor = await doctorOf(staffId);
     const rows = (await AppDataSource.query(
-      `SELECT t.id, t.name, COUNT(l.id)::int AS "appointmentCount"
+      `SELECT t.id, t.name, t.color, COUNT(l.id)::int AS "appointmentCount"
          FROM appointment_tags t
          LEFT JOIN appointment_tag_links l ON l.tag_id = t.id
         WHERE t.branch_id = $1 AND t.deleted_at IS NULL
         GROUP BY t.id
         ORDER BY t.name ASC`,
       [doctor.branchId],
-    )) as { id: string; name: string; appointmentCount: number }[];
+    )) as { id: string; name: string; color: string; appointmentCount: number }[];
     return rows.map((r) => ({ ...r, appointmentCount: Number(r.appointmentCount) }));
   },
 
   async tagAppointments(staffId: string, tagId: string) {
     const doctor = await doctorOf(staffId);
     const [tag] = (await AppDataSource.query(
-      `SELECT id, name FROM appointment_tags WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL`,
+      `SELECT id, name, color FROM appointment_tags WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL`,
       [tagId, doctor.branchId],
-    )) as { id: string; name: string }[];
+    )) as { id: string; name: string; color: string }[];
     if (!tag) throw AppError.notFound('Tag');
     const appointments = (await AppDataSource.query(
       `SELECT a.id, a.appointment_no AS "appointmentNo", a.repeat_no AS "repeatNo", a.date::text AS date,
@@ -860,6 +860,12 @@ export const doctorAppService = {
         ORDER BY a.date DESC, a.appointment_no DESC`,
       [tagId],
     )) as Record<string, unknown>[];
-    return { id: tag.id, name: tag.name, appointmentCount: appointments.length, appointments };
+    return {
+      id: tag.id,
+      name: tag.name,
+      color: tag.color,
+      appointmentCount: appointments.length,
+      appointments,
+    };
   },
 };
