@@ -12,6 +12,7 @@ import { BLOOD_TEST_UNITS } from '../clinical-records/clinical-records.schemas';
 import { medicalRecordsService } from '../clinical-records/clinical-records.service';
 import { consultationsService } from '../consultations/consultations.service';
 import { doctorsService } from '../doctors/doctors.service';
+import { appointmentTagsService } from '../appointment-tags/appointment-tags.service';
 import { patientIntakeService } from '../patient-app/patient-intake.service';
 import { prescriptionsService } from '../prescriptions/prescriptions.service';
 import { auditService } from '../audit/audit.service';
@@ -396,7 +397,7 @@ export const doctorAppService = {
   async patients(staffId: string, search?: string, patientNo?: number) {
     const doctor = await doctorOf(staffId);
     const term = search?.trim();
-    const params: unknown[] = [doctor.id, today()];
+    const params: unknown[] = [doctor.id, today(), doctor.branchId];
     let filter = '';
     if (term) {
       params.push(`%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
@@ -413,7 +414,14 @@ export const doctorAppService = {
               MIN(a.date) FILTER (WHERE a.date >= $2::date AND a.status = 'booked')::text AS "nextVisit",
               COUNT(a.id) FILTER (WHERE a.status <> 'cancelled')::int AS visits,
               c.id AS "conversationId", COALESCE(c.doctor_unread, 0)::int AS unread,
-              c.last_message_preview AS "lastMessage", c.last_message_at AS "lastMessageAt"
+              c.last_message_preview AS "lastMessage", c.last_message_at AS "lastMessageAt",
+              COALESCE(
+                (SELECT array_agg(t.color ORDER BY t.name)
+                   FROM appointment_tag_links l
+                   JOIN appointment_tags t ON t.id = l.tag_id
+                  WHERE l.patient_id = p.id AND t.branch_id = $3 AND t.deleted_at IS NULL),
+                '{}'
+              ) AS "tagColors"
          FROM patients p
          LEFT JOIN appointments a ON a.patient_id = p.id AND a.doctor_id = $1 AND a.deleted_at IS NULL
          LEFT JOIN chat_conversations c ON c.patient_id = p.id AND c.doctor_id = $1
@@ -436,8 +444,9 @@ export const doctorAppService = {
       unread: number;
       lastMessage: string | null;
       lastMessageAt: Date | null;
+      tagColors: string[];
     }[];
-    return rows.map((r) => ({ ...r, lastMessageAt: iso(r.lastMessageAt) }));
+    return rows.map((r) => ({ ...r, lastMessageAt: iso(r.lastMessageAt), tagColors: r.tagColors ?? [] }));
   },
 
   async openChat(staffId: string, patientId: string) {
@@ -866,5 +875,28 @@ export const doctorAppService = {
       patientCount: patients.length,
       patients: patients.map((p) => ({ ...p, visits: Number(p.visits) })),
     };
+  },
+
+  async patientTags(staffId: string, patientId: string) {
+    const doctor = await doctorOf(staffId);
+    await assertOwnPatient(doctor.id, patientId);
+    return appointmentTagsService.list(doctor.branchId, patientId);
+  },
+
+  async addPatientTag(
+    actor: Actor,
+    staffId: string,
+    patientId: string,
+    input: { tagId?: string; name?: string; color?: string },
+  ) {
+    const doctor = await doctorOf(staffId);
+    await assertOwnPatient(doctor.id, patientId);
+    return appointmentTagsService.assign(actor, doctor.branchId, { ...input, patientId });
+  },
+
+  async removePatientTag(staffId: string, patientId: string, tagId: string) {
+    const doctor = await doctorOf(staffId);
+    await assertOwnPatient(doctor.id, patientId);
+    await appointmentTagsService.unlink(doctor.branchId, tagId, patientId);
   },
 };

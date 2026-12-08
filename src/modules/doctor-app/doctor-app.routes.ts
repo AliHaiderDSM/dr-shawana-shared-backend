@@ -157,6 +157,53 @@ doctorAppRouter.get(
   },
 );
 
+const patientTagBody = registry.register(
+  'DoctorAddPatientTag',
+  z
+    .object({
+      tagId: z.uuid().optional(),
+      name: z.string().trim().min(1).max(100).optional(),
+      color: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+    })
+    .refine((v) => Boolean(v.tagId) || Boolean(v.name), {
+      message: 'Provide an existing tagId or a new tag name',
+    }),
+);
+const patientTagParams = z.object({ patientId: z.uuid(), tagId: z.uuid() });
+
+doctorAppRouter.get('/doctor/patients/:patientId/tags', validate({ params: patientParams }), async (req, res) => {
+  sendOk(res, await doctorAppService.patientTags(req.auth!.userId, validParams(req, patientParams).patientId));
+});
+
+doctorAppRouter.post(
+  '/doctor/patients/:patientId/tags',
+  validate({ params: patientParams, body: patientTagBody }),
+  async (req, res) => {
+    sendOk(
+      res,
+      await doctorAppService.addPatientTag(
+        actorFrom(req),
+        req.auth!.userId,
+        validParams(req, patientParams).patientId,
+        validBody(req, patientTagBody),
+      ),
+    );
+  },
+);
+
+doctorAppRouter.delete(
+  '/doctor/patients/:patientId/tags/:tagId',
+  validate({ params: patientTagParams }),
+  async (req, res) => {
+    const { patientId, tagId } = validParams(req, patientTagParams);
+    await doctorAppService.removePatientTag(req.auth!.userId, patientId, tagId);
+    sendNoContent(res);
+  },
+);
+
 doctorAppRouter.get('/doctor/patients', validate({ query: patientsQuery }), async (req, res) => {
   const query = validQuery(req, patientsQuery);
   sendOk(res, await doctorAppService.patients(req.auth!.userId, query.search, query.patientNo));
@@ -379,6 +426,30 @@ registry.registerPath({
   summary: 'Patients in one tag of the doctor’s branch',
   request: { params: tagParams },
   responses: ok('Tag patients'),
+});
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/doctor/patients/{patientId}/tags',
+  summary: 'Branch tags with a flag for whether this patient is in each',
+  request: { params: patientParams },
+  responses: ok('Tags'),
+});
+registry.registerPath({
+  ...docs,
+  method: 'post',
+  path: '/doctor/patients/{patientId}/tags',
+  summary: 'Add the patient to an existing tag or a new tag by name',
+  request: { params: patientParams, ...json(patientTagBody) },
+  responses: ok('Tag'),
+});
+registry.registerPath({
+  ...docs,
+  method: 'delete',
+  path: '/doctor/patients/{patientId}/tags/{tagId}',
+  summary: 'Remove the patient from a tag',
+  request: { params: patientTagParams },
+  responses: ok('Removed'),
 });
 registry.registerPath({
   ...docs,
