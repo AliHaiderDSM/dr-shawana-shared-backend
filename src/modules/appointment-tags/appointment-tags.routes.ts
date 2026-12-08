@@ -10,8 +10,8 @@ import { appointmentTagsService } from './appointment-tags.service';
 import {
   assignTagSchema,
   createTagSchema,
-  tagAppointmentParamsSchema,
   tagListQuerySchema,
+  tagPatientParamsSchema,
 } from './appointment-tags.schemas';
 
 export const appointmentTagsRouter = Router();
@@ -23,8 +23,8 @@ const can = (action: 'view' | 'create' | 'update' | 'delete') =>
 appointmentTagsRouter.use(path, authenticate, branchScope());
 
 appointmentTagsRouter.get(path, can('view'), validate({ query: tagListQuerySchema }), async (req, res) => {
-  const { appointmentId } = validQuery(req, tagListQuerySchema);
-  sendOk(res, await appointmentTagsService.list(branchIdOf(req), appointmentId));
+  const { patientId } = validQuery(req, tagListQuerySchema);
+  sendOk(res, await appointmentTagsService.list(branchIdOf(req), patientId));
 });
 
 appointmentTagsRouter.post(path, can('create'), validate({ body: createTagSchema }), async (req, res) => {
@@ -56,12 +56,12 @@ appointmentTagsRouter.get(
 );
 
 appointmentTagsRouter.delete(
-  `${path}/:id/appointments/:appointmentId`,
+  `${path}/:id/patients/:patientId`,
   can('update'),
-  validate({ params: tagAppointmentParamsSchema }),
+  validate({ params: tagPatientParamsSchema }),
   async (req, res) => {
-    const { id, appointmentId } = validParams(req, tagAppointmentParamsSchema);
-    await appointmentTagsService.unlink(branchIdOf(req), id, appointmentId);
+    const { id, patientId } = validParams(req, tagPatientParamsSchema);
+    await appointmentTagsService.unlink(branchIdOf(req), id, patientId);
     sendNoContent(res);
   },
 );

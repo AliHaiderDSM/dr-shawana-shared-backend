@@ -7501,7 +7501,7 @@
       "AssignAppointmentTag": {
         "type": "object",
         "properties": {
-          "appointmentId": {
+          "patientId": {
             "type": "string",
             "format": "uuid"
           },
@@ -7520,7 +7520,7 @@
           }
         },
         "required": [
-          "appointmentId"
+          "patientId"
         ]
       },
       "AppointmentTag": {
@@ -7536,10 +7536,10 @@
           "color": {
             "type": "string"
           },
-          "appointmentCount": {
+          "patientCount": {
             "type": "integer"
           },
-          "hasAppointment": {
+          "hasPatient": {
             "type": "boolean"
           },
           "createdAt": {
@@ -7555,45 +7555,17 @@
           "id",
           "name",
           "color",
-          "appointmentCount",
+          "patientCount",
           "createdAt",
           "updatedAt"
         ]
       },
-      "TaggedAppointment": {
+      "TaggedPatient": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "appointmentNo": {
-            "type": "integer"
-          },
-          "repeatNo": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "date": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "visitType": {
-            "type": "string"
-          },
-          "mode": {
-            "type": "string"
-          },
-          "patientId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "patientName": {
-            "type": "string"
           },
           "patientNo": {
             "type": [
@@ -7601,7 +7573,25 @@
               "null"
             ]
           },
-          "doctorName": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "age": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "visits": {
+            "type": "integer"
+          },
+          "lastVisit": {
             "type": [
               "string",
               "null"
@@ -7610,16 +7600,13 @@
         },
         "required": [
           "id",
-          "appointmentNo",
-          "repeatNo",
-          "date",
-          "status",
-          "visitType",
-          "mode",
-          "patientId",
-          "patientName",
           "patientNo",
-          "doctorName"
+          "name",
+          "phone",
+          "city",
+          "age",
+          "visits",
+          "lastVisit"
         ]
       },
       "AppointmentTagDetail": {
@@ -7635,13 +7622,13 @@
           "color": {
             "type": "string"
           },
-          "appointmentCount": {
+          "patientCount": {
             "type": "integer"
           },
-          "appointments": {
+          "patients": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TaggedAppointment"
+              "$ref": "#/components/schemas/TaggedPatient"
             }
           }
         },
@@ -7649,8 +7636,8 @@
           "id",
           "name",
           "color",
-          "appointmentCount",
-          "appointments"
+          "patientCount",
+          "patients"
         ]
       },
       "PatientLink": {
@@ -41655,7 +41642,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "List appointment tags of the branch with appointment counts",
+        "summary": "List appointment tags of the branch with patient counts",
         "parameters": [
           {
             "schema": {
@@ -41663,7 +41650,7 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "appointmentId",
+            "name": "patientId",
             "in": "query"
           }
         ],
@@ -41842,7 +41829,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Add an appointment to an existing tag or a new tag by name",
+        "summary": "Add a patient to an existing tag or a new tag by name",
         "requestBody": {
           "content": {
             "application/json": {
@@ -41934,7 +41921,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "An appointment tag with its appointments",
+        "summary": "An appointment tag with its patients",
         "parameters": [
           {
             "schema": {
@@ -42095,7 +42082,7 @@
         }
       }
     },
-    "/branch/appointment-tags/{id}/appointments/{appointmentId}": {
+    "/branch/appointment-tags/{id}/patients/{patientId}": {
       "delete": {
         "tags": [
           "Branch: appointment tags"
@@ -42105,7 +42092,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Remove an appointment from a tag",
+        "summary": "Remove a patient from a tag",
         "parameters": [
           {
             "schema": {
@@ -42122,7 +42109,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "appointmentId",
+            "name": "patientId",
             "in": "path"
           }
         ],
@@ -51475,7 +51462,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Appointment tags of the doctor’s branch with appointment counts",
+        "summary": "Appointment tags of the doctor’s branch with patient counts",
         "responses": {
           "200": {
             "description": "Tags",
@@ -51553,7 +51540,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Appointments in one tag of the doctor’s branch",
+        "summary": "Patients in one tag of the doctor’s branch",
         "parameters": [
           {
             "schema": {
@@ -51567,7 +51554,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Tag appointments",
+            "description": "Tag patients",
             "content": {
               "application/json": {
                 "schema": {

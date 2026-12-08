@@ -16,7 +16,7 @@ export const assignTagSchema = registry.register(
   'AssignAppointmentTag',
   z
     .object({
-      appointmentId: z.uuid(),
+      patientId: z.uuid(),
       tagId: z.uuid().optional(),
       name: z.string().trim().min(1).max(100).optional(),
       color: hexColor.optional(),
@@ -27,12 +27,12 @@ export const assignTagSchema = registry.register(
 );
 
 export const tagListQuerySchema = z.object({
-  appointmentId: z.uuid().optional(),
+  patientId: z.uuid().optional(),
 });
 
-export const tagAppointmentParamsSchema = z.object({
+export const tagPatientParamsSchema = z.object({
   id: z.uuid(),
-  appointmentId: z.uuid(),
+  patientId: z.uuid(),
 });
 
 export const appointmentTagSchema = registry.register(
@@ -41,27 +41,24 @@ export const appointmentTagSchema = registry.register(
     id: z.uuid(),
     name: z.string(),
     color: z.string(),
-    appointmentCount: z.number().int(),
-    hasAppointment: z.boolean().optional(),
+    patientCount: z.number().int(),
+    hasPatient: z.boolean().optional(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   }),
 );
 
-export const taggedAppointmentSchema = registry.register(
-  'TaggedAppointment',
+export const taggedPatientSchema = registry.register(
+  'TaggedPatient',
   z.object({
     id: z.uuid(),
-    appointmentNo: z.number().int(),
-    repeatNo: z.number().int().nullable(),
-    date: z.string(),
-    status: z.string(),
-    visitType: z.string(),
-    mode: z.string(),
-    patientId: z.uuid(),
-    patientName: z.string(),
     patientNo: z.number().int().nullable(),
-    doctorName: z.string().nullable(),
+    name: z.string(),
+    phone: z.string(),
+    city: z.string(),
+    age: z.number().int().nullable(),
+    visits: z.number().int(),
+    lastVisit: z.string().nullable(),
   }),
 );
 
@@ -71,8 +68,8 @@ export const appointmentTagDetailSchema = registry.register(
     id: z.uuid(),
     name: z.string(),
     color: z.string(),
-    appointmentCount: z.number().int(),
-    appointments: z.array(taggedAppointmentSchema),
+    patientCount: z.number().int(),
+    patients: z.array(taggedPatientSchema),
   }),
 );
 
@@ -85,7 +82,7 @@ registry.registerPath({
   ...branch,
   method: 'get',
   path: '/branch/appointment-tags',
-  summary: 'List appointment tags of the branch with appointment counts',
+  summary: 'List appointment tags of the branch with patient counts',
   request: { query: tagListQuerySchema },
   responses: {
     200: { description: 'Tags', ...jsonContent(dataEnvelope(z.array(appointmentTagSchema))) },
@@ -109,7 +106,7 @@ registry.registerPath({
   ...branch,
   method: 'post',
   path: '/branch/appointment-tags/assign',
-  summary: 'Add an appointment to an existing tag or a new tag by name',
+  summary: 'Add a patient to an existing tag or a new tag by name',
   request: { body: jsonContent(assignTagSchema) },
   responses: {
     200: { description: 'Tag', ...jsonContent(dataEnvelope(appointmentTagSchema)) },
@@ -121,7 +118,7 @@ registry.registerPath({
   ...branch,
   method: 'get',
   path: '/branch/appointment-tags/{id}',
-  summary: 'An appointment tag with its appointments',
+  summary: 'An appointment tag with its patients',
   request: { params: idParamsSchema },
   responses: {
     200: { description: 'Tag', ...jsonContent(dataEnvelope(appointmentTagDetailSchema)) },
@@ -141,8 +138,8 @@ registry.registerPath({
 registry.registerPath({
   ...branch,
   method: 'delete',
-  path: '/branch/appointment-tags/{id}/appointments/{appointmentId}',
-  summary: 'Remove an appointment from a tag',
-  request: { params: tagAppointmentParamsSchema },
+  path: '/branch/appointment-tags/{id}/patients/{patientId}',
+  summary: 'Remove a patient from a tag',
+  request: { params: tagPatientParamsSchema },
   responses: { 204: { description: 'Removed' }, ...errorResponses },
 });

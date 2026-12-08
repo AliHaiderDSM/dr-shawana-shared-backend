@@ -153,7 +153,7 @@ doctorAppRouter.get(
   '/doctor/appointment-tags/:tagId',
   validate({ params: tagParams }),
   async (req, res) => {
-    sendOk(res, await doctorAppService.tagAppointments(req.auth!.userId, validParams(req, tagParams).tagId));
+    sendOk(res, await doctorAppService.tagPatients(req.auth!.userId, validParams(req, tagParams).tagId));
   },
 );
 
@@ -369,16 +369,16 @@ registry.registerPath({
   ...docs,
   method: 'get',
   path: '/doctor/appointment-tags',
-  summary: 'Appointment tags of the doctor’s branch with appointment counts',
+  summary: 'Appointment tags of the doctor’s branch with patient counts',
   responses: ok('Tags'),
 });
 registry.registerPath({
   ...docs,
   method: 'get',
   path: '/doctor/appointment-tags/{tagId}',
-  summary: 'Appointments in one tag of the doctor’s branch',
+  summary: 'Patients in one tag of the doctor’s branch',
   request: { params: tagParams },
-  responses: ok('Tag appointments'),
+  responses: ok('Tag patients'),
 });
 registry.registerPath({
   ...docs,

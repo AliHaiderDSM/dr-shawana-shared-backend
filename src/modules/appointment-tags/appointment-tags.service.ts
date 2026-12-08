@@ -2,7 +2,7 @@ import { AppDataSource } from '../../database/data-source';
 import { repo } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
-import { Appointment } from '../appointments/appointment.entity';
+import { Patient } from '../patients/patient.entity';
 import { AppointmentTag } from './appointment-tag.entity';
 import { type AssignTagInput, type CreateTagInput } from './appointment-tags.schemas';
 
@@ -33,8 +33,8 @@ interface TagCountRow {
   id: string;
   name: string;
   color: string;
-  appointmentCount: number;
-  hasAppointment: boolean | null;
+  patientCount: number;
+  hasPatient: boolean | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -44,31 +44,31 @@ function toDto(row: TagCountRow, withHas: boolean) {
     id: row.id,
     name: row.name,
     color: row.color,
-    appointmentCount: Number(row.appointmentCount),
-    ...(withHas ? { hasAppointment: row.hasAppointment === true } : {}),
+    patientCount: Number(row.patientCount),
+    ...(withHas ? { hasPatient: row.hasPatient === true } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-async function tagDto(branchId: string, id: string, appointmentId?: string) {
+async function tagDto(branchId: string, id: string, patientId?: string) {
   const [row] = (await AppDataSource.query(
     `SELECT t.id, t.name, t.color, t.created_at AS "createdAt", t.updated_at AS "updatedAt",
-            COUNT(l.id)::int AS "appointmentCount",
-            ${appointmentId ? 'BOOL_OR(l.appointment_id = $3)' : 'NULL'} AS "hasAppointment"
+            COUNT(l.id)::int AS "patientCount",
+            ${patientId ? 'BOOL_OR(l.patient_id = $3)' : 'NULL'} AS "hasPatient"
        FROM appointment_tags t
        LEFT JOIN appointment_tag_links l ON l.tag_id = t.id
       WHERE t.id = $1 AND t.branch_id = $2 AND t.deleted_at IS NULL
       GROUP BY t.id`,
-    appointmentId ? [id, branchId, appointmentId] : [id, branchId],
+    patientId ? [id, branchId, patientId] : [id, branchId],
   )) as TagCountRow[];
   if (!row) throw AppError.notFound('Tag');
-  return toDto(row, Boolean(appointmentId));
+  return toDto(row, Boolean(patientId));
 }
 
-async function assertAppointment(branchId: string, appointmentId: string) {
-  const found = await repo(Appointment).findOne({ where: { id: appointmentId, branchId } });
-  if (!found) throw AppError.notFound('Appointment');
+async function assertPatient(patientId: string) {
+  const found = await repo(Patient).findOne({ where: { id: patientId } });
+  if (!found) throw AppError.notFound('Patient');
   return found;
 }
 
@@ -94,19 +94,19 @@ async function resolveTag(actor: Actor, branchId: string, input: AssignTagInput)
 }
 
 export const appointmentTagsService = {
-  async list(branchId: string, appointmentId?: string) {
+  async list(branchId: string, patientId?: string) {
     const rows = (await AppDataSource.query(
       `SELECT t.id, t.name, t.color, t.created_at AS "createdAt", t.updated_at AS "updatedAt",
-              COUNT(l.id)::int AS "appointmentCount",
-              ${appointmentId ? 'BOOL_OR(l.appointment_id = $2)' : 'NULL'} AS "hasAppointment"
+              COUNT(l.id)::int AS "patientCount",
+              ${patientId ? 'BOOL_OR(l.patient_id = $2)' : 'NULL'} AS "hasPatient"
          FROM appointment_tags t
          LEFT JOIN appointment_tag_links l ON l.tag_id = t.id
         WHERE t.branch_id = $1 AND t.deleted_at IS NULL
         GROUP BY t.id
         ORDER BY t.name ASC`,
-      appointmentId ? [branchId, appointmentId] : [branchId],
+      patientId ? [branchId, patientId] : [branchId],
     )) as TagCountRow[];
-    return rows.map((row) => toDto(row, Boolean(appointmentId)));
+    return rows.map((row) => toDto(row, Boolean(patientId)));
   },
 
   async create(actor: Actor, branchId: string, input: CreateTagInput) {
@@ -127,60 +127,56 @@ export const appointmentTagsService = {
   },
 
   async assign(actor: Actor, branchId: string, input: AssignTagInput) {
-    await assertAppointment(branchId, input.appointmentId);
+    await assertPatient(input.patientId);
     const tag = await resolveTag(actor, branchId, input);
     await AppDataSource.query(
-      `INSERT INTO appointment_tag_links (tag_id, appointment_id, created_by, updated_by)
+      `INSERT INTO appointment_tag_links (tag_id, patient_id, created_by, updated_by)
        VALUES ($1, $2, $3, $3)
-       ON CONFLICT ("tag_id", "appointment_id") DO NOTHING`,
-      [tag.id, input.appointmentId, actor.userId],
+       ON CONFLICT ("tag_id", "patient_id") DO NOTHING`,
+      [tag.id, input.patientId, actor.userId],
     );
-    return tagDto(branchId, tag.id, input.appointmentId);
+    return tagDto(branchId, tag.id, input.patientId);
   },
 
   async detail(branchId: string, id: string) {
     const tag = await repo(AppointmentTag).findOne({ where: { id, branchId } });
     if (!tag) throw AppError.notFound('Tag');
-    const appointments = (await AppDataSource.query(
-      `SELECT a.id, a.appointment_no AS "appointmentNo", a.repeat_no AS "repeatNo", a.date::text AS date,
-              a.status, a.visit_type AS "visitType", a.mode,
-              p.id AS "patientId", p.name AS "patientName", p.patient_no AS "patientNo",
-              d.display_name AS "doctorName"
+    const patients = (await AppDataSource.query(
+      `SELECT p.id, p.patient_no AS "patientNo", p.name, p.phone, p.city, p.age,
+              COUNT(a.id)::int AS visits,
+              MAX(a.date)::text AS "lastVisit"
          FROM appointment_tag_links l
-         JOIN appointments a ON a.id = l.appointment_id AND a.deleted_at IS NULL
-         JOIN patients p ON p.id = a.patient_id
-         LEFT JOIN doctors d ON d.id = a.doctor_id
+         JOIN patients p ON p.id = l.patient_id
+         LEFT JOIN appointments a ON a.patient_id = p.id AND a.branch_id = $2 AND a.deleted_at IS NULL
         WHERE l.tag_id = $1
-        ORDER BY a.date DESC, a.appointment_no DESC`,
-      [id],
+        GROUP BY p.id
+        ORDER BY p.name ASC`,
+      [id, branchId],
     )) as {
       id: string;
-      appointmentNo: number;
-      repeatNo: number | null;
-      date: string;
-      status: string;
-      visitType: string;
-      mode: string;
-      patientId: string;
-      patientName: string;
       patientNo: number | null;
-      doctorName: string | null;
+      name: string;
+      phone: string;
+      city: string;
+      age: number | null;
+      visits: number;
+      lastVisit: string | null;
     }[];
     return {
       id: tag.id,
       name: tag.name,
       color: tag.color,
-      appointmentCount: appointments.length,
-      appointments,
+      patientCount: patients.length,
+      patients: patients.map((p) => ({ ...p, visits: Number(p.visits) })),
     };
   },
 
-  async unlink(branchId: string, id: string, appointmentId: string) {
+  async unlink(branchId: string, id: string, patientId: string) {
     const tag = await repo(AppointmentTag).findOne({ where: { id, branchId } });
     if (!tag) throw AppError.notFound('Tag');
     await AppDataSource.query(
-      `DELETE FROM appointment_tag_links WHERE tag_id = $1 AND appointment_id = $2`,
-      [id, appointmentId],
+      `DELETE FROM appointment_tag_links WHERE tag_id = $1 AND patient_id = $2`,
+      [id, patientId],
     );
   },
 

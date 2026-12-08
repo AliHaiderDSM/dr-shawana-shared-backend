@@ -1,10 +1,10 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { BaseEntity } from '../../database/base.entity';
-import { Appointment } from '../appointments/appointment.entity';
+import { Patient } from '../patients/patient.entity';
 import { AppointmentTag } from './appointment-tag.entity';
 
 @Entity('appointment_tag_links')
-@Unique('UQ_appointment_tag_links_tag_appointment', ['tagId', 'appointmentId'])
+@Unique('UQ_appointment_tag_links_tag_patient', ['tagId', 'patientId'])
 export class AppointmentTagLink extends BaseEntity {
   @Index('IDX_appointment_tag_links_tag')
   @Column({ name: 'tag_id', type: 'uuid' })
@@ -14,14 +14,14 @@ export class AppointmentTagLink extends BaseEntity {
   @JoinColumn({ name: 'tag_id', foreignKeyConstraintName: 'FK_appointment_tag_links_tag' })
   tag?: AppointmentTag;
 
-  @Index('IDX_appointment_tag_links_appointment')
-  @Column({ name: 'appointment_id', type: 'uuid' })
-  appointmentId: string;
+  @Index('IDX_appointment_tag_links_patient')
+  @Column({ name: 'patient_id', type: 'uuid' })
+  patientId: string;
 
-  @ManyToOne(() => Appointment, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Patient, { onDelete: 'CASCADE' })
   @JoinColumn({
-    name: 'appointment_id',
-    foreignKeyConstraintName: 'FK_appointment_tag_links_appointment',
+    name: 'patient_id',
+    foreignKeyConstraintName: 'FK_appointment_tag_links_patient',
   })
-  appointment?: Appointment;
+  patient?: Patient;
 }
