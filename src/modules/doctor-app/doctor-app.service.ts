@@ -825,4 +825,41 @@ export const doctorAppService = {
       token,
     ]);
   },
+
+  async tags(staffId: string) {
+    const doctor = await doctorOf(staffId);
+    const rows = (await AppDataSource.query(
+      `SELECT t.id, t.name, COUNT(l.id)::int AS "appointmentCount"
+         FROM appointment_tags t
+         LEFT JOIN appointment_tag_links l ON l.tag_id = t.id
+        WHERE t.branch_id = $1 AND t.deleted_at IS NULL
+        GROUP BY t.id
+        ORDER BY t.name ASC`,
+      [doctor.branchId],
+    )) as { id: string; name: string; appointmentCount: number }[];
+    return rows.map((r) => ({ ...r, appointmentCount: Number(r.appointmentCount) }));
+  },
+
+  async tagAppointments(staffId: string, tagId: string) {
+    const doctor = await doctorOf(staffId);
+    const [tag] = (await AppDataSource.query(
+      `SELECT id, name FROM appointment_tags WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL`,
+      [tagId, doctor.branchId],
+    )) as { id: string; name: string }[];
+    if (!tag) throw AppError.notFound('Tag');
+    const appointments = (await AppDataSource.query(
+      `SELECT a.id, a.appointment_no AS "appointmentNo", a.repeat_no AS "repeatNo", a.date::text AS date,
+              a.status, a.visit_type AS "visitType", a.mode,
+              p.id AS "patientId", p.name AS "patientName", p.patient_no AS "patientNo",
+              d.display_name AS "doctorName"
+         FROM appointment_tag_links l
+         JOIN appointments a ON a.id = l.appointment_id AND a.deleted_at IS NULL
+         JOIN patients p ON p.id = a.patient_id
+         LEFT JOIN doctors d ON d.id = a.doctor_id
+        WHERE l.tag_id = $1
+        ORDER BY a.date DESC, a.appointment_no DESC`,
+      [tagId],
+    )) as Record<string, unknown>[];
+    return { id: tag.id, name: tag.name, appointmentCount: appointments.length, appointments };
+  },
 };

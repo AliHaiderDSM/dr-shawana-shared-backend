@@ -17,6 +17,7 @@ import './modules/manufacturing/manufacturing.schemas';
 import './modules/patients/patients.schemas';
 import './modules/doctors/doctors.schemas';
 import './modules/appointments/appointments.schemas';
+import './modules/appointment-tags/appointment-tags.schemas';
 import './modules/patient-links/patient-links.schemas';
 import './modules/patient-app/patient-app.schemas';
 import './modules/chat/chat.routes';

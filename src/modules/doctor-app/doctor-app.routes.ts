@@ -143,6 +143,20 @@ doctorAppRouter.get('/doctor/plan-options', async (req, res) => {
   sendOk(res, await doctorAppService.planOptions(req.auth!.userId));
 });
 
+doctorAppRouter.get('/doctor/appointment-tags', async (req, res) => {
+  sendOk(res, await doctorAppService.tags(req.auth!.userId));
+});
+
+const tagParams = z.object({ tagId: z.uuid() });
+
+doctorAppRouter.get(
+  '/doctor/appointment-tags/:tagId',
+  validate({ params: tagParams }),
+  async (req, res) => {
+    sendOk(res, await doctorAppService.tagAppointments(req.auth!.userId, validParams(req, tagParams).tagId));
+  },
+);
+
 doctorAppRouter.get('/doctor/patients', validate({ query: patientsQuery }), async (req, res) => {
   const query = validQuery(req, patientsQuery);
   sendOk(res, await doctorAppService.patients(req.auth!.userId, query.search, query.patientNo));
@@ -350,6 +364,21 @@ registry.registerPath({
   summary: 'Edit a plan of treatment the doctor added',
   request: { params: treatmentPlanParams, ...json(treatmentPlanBody) },
   responses: ok('Saved'),
+});
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/doctor/appointment-tags',
+  summary: 'Appointment tags of the doctor’s branch with appointment counts',
+  responses: ok('Tags'),
+});
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/doctor/appointment-tags/{tagId}',
+  summary: 'Appointments in one tag of the doctor’s branch',
+  request: { params: tagParams },
+  responses: ok('Tag appointments'),
 });
 registry.registerPath({
   ...docs,

@@ -41,6 +41,7 @@ export const BRANCH_MODULES = [
   'patients',
   'appointments',
   'appointmentPayments',
+  'appointmentTags',
   'consultations',
   'prescriptions',
   'sales',
@@ -114,7 +115,7 @@ const MATRIX: Record<Role, Grants> = {
   },
   accountant: {
     ...grantAll(
-      CLINIC_BRANCH_MODULES.filter((m) => m !== 'staff'),
+      CLINIC_BRANCH_MODULES.filter((m) => m !== 'staff' && m !== 'appointmentTags'),
       VIEW_CREATE,
     ),
     ...grantAll(CATALOG_MODULES, VIEW),
@@ -125,6 +126,7 @@ const MATRIX: Record<Role, Grants> = {
     patients: FULL,
     appointments: FULL,
     appointmentPayments: FULL,
+    appointmentTags: FULL,
     consultations: VIEW_CREATE_UPDATE,
     prescriptions: VIEW_CREATE_UPDATE,
     reports: VIEW,
