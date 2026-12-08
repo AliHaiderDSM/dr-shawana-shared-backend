@@ -899,4 +899,14 @@ export const doctorAppService = {
     await assertOwnPatient(doctor.id, patientId);
     await appointmentTagsService.unlink(doctor.branchId, tagId, patientId);
   },
+
+  async updateTag(
+    actor: Actor,
+    staffId: string,
+    tagId: string,
+    input: { name?: string; color?: string },
+  ) {
+    const doctor = await doctorOf(staffId);
+    return appointmentTagsService.update(actor, doctor.branchId, tagId, input);
+  },
 };

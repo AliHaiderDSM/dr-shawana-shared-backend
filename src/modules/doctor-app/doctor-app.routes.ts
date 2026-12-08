@@ -15,6 +15,7 @@ import { securedDocs } from '../../lib/openapi-crud';
 import { authenticate } from '../../middleware/auth';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
 import { doctorAppService } from './doctor-app.service';
+import { updateTagSchema } from '../appointment-tags/appointment-tags.schemas';
 import { announcementsService } from '../announcements/announcements.service';
 
 const doctorOnly: RequestHandler = (req, _res, next) =>
@@ -154,6 +155,22 @@ doctorAppRouter.get(
   validate({ params: tagParams }),
   async (req, res) => {
     sendOk(res, await doctorAppService.tagPatients(req.auth!.userId, validParams(req, tagParams).tagId));
+  },
+);
+
+doctorAppRouter.patch(
+  '/doctor/appointment-tags/:tagId',
+  validate({ params: tagParams, body: updateTagSchema }),
+  async (req, res) => {
+    sendOk(
+      res,
+      await doctorAppService.updateTag(
+        actorFrom(req),
+        req.auth!.userId,
+        validParams(req, tagParams).tagId,
+        validBody(req, updateTagSchema),
+      ),
+    );
   },
 );
 
@@ -426,6 +443,14 @@ registry.registerPath({
   summary: 'Patients in one tag of the doctor’s branch',
   request: { params: tagParams },
   responses: ok('Tag patients'),
+});
+registry.registerPath({
+  ...docs,
+  method: 'patch',
+  path: '/doctor/appointment-tags/{tagId}',
+  summary: 'Rename a tag of the doctor’s branch or change its colour',
+  request: { params: tagParams, ...json(updateTagSchema) },
+  responses: ok('Updated'),
 });
 registry.registerPath({
   ...docs,
