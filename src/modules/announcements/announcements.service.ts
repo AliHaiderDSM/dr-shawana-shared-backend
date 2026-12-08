@@ -18,6 +18,7 @@ function toDto(a: Announcement) {
     endsAt: a.endsAt ? a.endsAt.toISOString() : null,
     isActive: a.isActive,
     sortOrder: a.sortOrder,
+    showCount: a.showCount,
     createdAt: a.createdAt.toISOString(),
     updatedAt: a.updatedAt.toISOString(),
   };
@@ -31,6 +32,7 @@ function toAppDto(a: Announcement) {
     imageUrl: publicUrl(BUCKETS.productImages, a.imagePath),
     ctaLabel: a.ctaLabel,
     ctaUrl: a.ctaUrl,
+    showCount: a.showCount,
     updatedAt: a.updatedAt.toISOString(),
   };
 }
@@ -75,6 +77,7 @@ export const announcementsService = {
       endsAt: input.endsAt ?? null,
       isActive: input.isActive ?? true,
       sortOrder: input.sortOrder ?? 0,
+      showCount: input.showCount ?? 1,
       createdBy: actor.userId,
       updatedBy: actor.userId,
     });
@@ -92,6 +95,7 @@ export const announcementsService = {
     if (input.endsAt !== undefined) row.endsAt = input.endsAt;
     if (input.isActive !== undefined) row.isActive = input.isActive;
     if (input.sortOrder !== undefined) row.sortOrder = input.sortOrder;
+    if (input.showCount !== undefined) row.showCount = input.showCount;
     row.updatedBy = actor.userId;
     return toDto(await repo(Announcement).save(row));
   },

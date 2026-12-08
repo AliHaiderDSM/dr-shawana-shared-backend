@@ -18,6 +18,7 @@ export const createAnnouncementSchema = registry.register(
     endsAt: z.coerce.date().nullable().optional(),
     isActive: z.boolean().optional(),
     sortOrder: z.number().int().min(0).max(100000).optional(),
+    showCount: z.number().int().min(1).max(20).optional(),
   }),
 );
 
@@ -33,6 +34,7 @@ export const updateAnnouncementSchema = registry.register(
     endsAt: z.coerce.date().nullable().optional(),
     isActive: z.boolean().optional(),
     sortOrder: z.number().int().min(0).max(100000).optional(),
+    showCount: z.number().int().min(1).max(20).optional(),
   }),
 );
 
@@ -50,6 +52,7 @@ export const announcementSchema = registry.register(
     endsAt: z.iso.datetime().nullable(),
     isActive: z.boolean(),
     sortOrder: z.number().int(),
+    showCount: z.number().int(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   }),
@@ -64,6 +67,7 @@ export const appAnnouncementSchema = registry.register(
     imageUrl: z.string().nullable(),
     ctaLabel: z.string().nullable(),
     ctaUrl: z.string().nullable(),
+    showCount: z.number().int(),
     updatedAt: z.iso.datetime(),
   }),
 );

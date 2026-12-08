@@ -1019,6 +1019,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100000
+          },
+          "showCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
           }
         },
         "required": [
@@ -1084,6 +1089,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100000
+          },
+          "showCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
           }
         }
       },
@@ -1146,6 +1156,9 @@
           "sortOrder": {
             "type": "integer"
           },
+          "showCount": {
+            "type": "integer"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1167,6 +1180,7 @@
           "endsAt",
           "isActive",
           "sortOrder",
+          "showCount",
           "createdAt",
           "updatedAt"
         ]
@@ -1202,6 +1216,9 @@
               "null"
             ]
           },
+          "showCount": {
+            "type": "integer"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -1214,6 +1231,7 @@
           "imageUrl",
           "ctaLabel",
           "ctaUrl",
+          "showCount",
           "updatedAt"
         ]
       },
