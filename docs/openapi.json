@@ -1268,7 +1268,6 @@
           }
         },
         "required": [
-          "latestVersion",
           "minSupportedVersion",
           "androidUrl"
         ]

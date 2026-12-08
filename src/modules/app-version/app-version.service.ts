@@ -41,7 +41,7 @@ export const appVersionService = {
 
   async update(actor: Actor, input: UpdateAppVersionInput) {
     const row = (await current()) ?? repo(AppVersionSettings).create({ createdBy: actor.userId });
-    row.latestVersion = input.latestVersion;
+    row.latestVersion = input.latestVersion ?? row.latestVersion ?? input.minSupportedVersion;
     row.minSupportedVersion = input.minSupportedVersion;
     row.androidUrl = input.androidUrl;
     row.iosUrl = input.iosUrl ?? null;

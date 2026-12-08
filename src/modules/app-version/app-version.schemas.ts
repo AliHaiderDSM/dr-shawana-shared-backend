@@ -10,7 +10,7 @@ const versionString = z
 export const updateAppVersionSchema = registry.register(
   'UpdateAppVersion',
   z.object({
-    latestVersion: versionString,
+    latestVersion: versionString.optional(),
     minSupportedVersion: versionString,
     androidUrl: z.string().trim().url().max(500),
     iosUrl: z.string().trim().url().max(500).nullable().optional(),
