@@ -64,6 +64,7 @@ export const appAnnouncementSchema = registry.register(
     imageUrl: z.string().nullable(),
     ctaLabel: z.string().nullable(),
     ctaUrl: z.string().nullable(),
+    updatedAt: z.iso.datetime(),
   }),
 );
 

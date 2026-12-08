@@ -31,6 +31,7 @@ function toAppDto(a: Announcement) {
     imageUrl: publicUrl(BUCKETS.productImages, a.imagePath),
     ctaLabel: a.ctaLabel,
     ctaUrl: a.ctaUrl,
+    updatedAt: a.updatedAt.toISOString(),
   };
 }
 

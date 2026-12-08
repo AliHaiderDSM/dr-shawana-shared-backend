@@ -546,6 +546,22 @@ export const doctorAppService = {
         ])) as { id: string; name: string }[]
       ).map((b) => [b.id, b.name]),
     );
+    const creatorIds = [...new Set(records.map((r) => r.createdBy).filter((id): id is string => Boolean(id)))];
+    const creators = new Map(
+      (creatorIds.length
+        ? ((await AppDataSource.query(
+            `SELECT id, TRIM(CONCAT(first_name, ' ', last_name)) AS name, role FROM staff_profiles WHERE id = ANY($1::uuid[])`,
+            [creatorIds],
+          )) as { id: string; name: string; role: string }[])
+        : []
+      ).map((s) => [s.id, s] as const),
+    );
+    const uploadedBy = (r: (typeof records)[number]) => {
+      if (r.uploadedByPatient) return { by: 'patient' as const, name: null };
+      const creator = r.createdBy ? creators.get(r.createdBy) : undefined;
+      if (creator?.role === 'doctor') return { by: 'doctor' as const, name: creator.name || null };
+      return { by: 'clinic' as const, name: creator?.name || null };
+    };
     return {
       patient,
       conversationId: conversation[0]?.id ?? null,
@@ -582,6 +598,7 @@ export const doctorAppService = {
         date: r.date,
         note: r.note,
         uploadedByPatient: r.uploadedByPatient,
+        uploadedBy: uploadedBy(r),
         branch: branchNames.get(r.branchId) ?? null,
         createdAt: iso(r.createdAt),
         files: r.files.map((f) => ({ id: f.id, name: f.originalName, contentType: f.contentType })),

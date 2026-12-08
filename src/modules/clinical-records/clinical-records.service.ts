@@ -16,6 +16,7 @@ import { MedicalRecord, type MedicalRecordType } from '../medical-records/medica
 import { type BhrtStatus, Patient } from '../patients/patient.entity';
 import { patientsService } from '../patients/patients.service';
 import { BhrtStatusLog, type BhrtLogStatus } from './bhrt-status-log.entity';
+import { applyMedicalFileNames } from './medical-file-namer';
 import { type SummaryFile } from './lab-report-summary.entity';
 import { BLOOD_TESTS, BloodWorkResult } from './blood-work-result.entity';
 import {
@@ -325,6 +326,7 @@ export const medicalRecordsService = {
   ) {
     await patientsService.require(patientId);
     const uploaded = await uploadMedicalFiles(branchId, files);
+    await applyMedicalFileNames(files, uploaded);
     return withUploads(uploaded, () =>
       withTransaction(async (em) => {
         if (input.appointmentId) await assertAppointment(branchId, patientId, input.appointmentId, em);
@@ -348,6 +350,7 @@ export const medicalRecordsService = {
     appointmentId: string | null = null,
   ) {
     const uploaded = await uploadMedicalFiles(branchId, files);
+    await applyMedicalFileNames(files, uploaded);
     return withUploads(uploaded, () =>
       withTransaction(async (em) => {
         const recordRepo = repo(MedicalRecord, em);
@@ -483,6 +486,7 @@ export const medicalRecordsService = {
     if (files.length === 0) throw AppError.badRequest('Attach at least one file');
     await getRecord(branchId, patientId, id);
     const uploaded = await uploadMedicalFiles(branchId, files);
+    await applyMedicalFileNames(files, uploaded);
     return withUploads(uploaded, () =>
       withTransaction(async (em) => {
         await saveFiles(em, actor, branchId, id, uploaded);

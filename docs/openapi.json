@@ -1201,6 +1201,10 @@
               "string",
               "null"
             ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -1209,7 +1213,8 @@
           "body",
           "imageUrl",
           "ctaLabel",
-          "ctaUrl"
+          "ctaUrl",
+          "updatedAt"
         ]
       },
       "UpdateAppVersion": {
