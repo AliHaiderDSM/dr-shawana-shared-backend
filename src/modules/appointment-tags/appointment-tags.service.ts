@@ -4,7 +4,11 @@ import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { Patient } from '../patients/patient.entity';
 import { AppointmentTag } from './appointment-tag.entity';
-import { type AssignTagInput, type CreateTagInput } from './appointment-tags.schemas';
+import {
+  type AssignTagInput,
+  type CreateTagInput,
+  type UpdateTagInput,
+} from './appointment-tags.schemas';
 
 const nameKeyOf = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -136,6 +140,22 @@ export const appointmentTagsService = {
       [tag.id, input.patientId, actor.userId],
     );
     return tagDto(branchId, tag.id, input.patientId);
+  },
+
+  async update(actor: Actor, branchId: string, id: string, input: UpdateTagInput) {
+    const tag = await repo(AppointmentTag).findOne({ where: { id, branchId } });
+    if (!tag) throw AppError.notFound('Tag');
+    if (input.name !== undefined) {
+      const nameKey = nameKeyOf(input.name);
+      const clash = await repo(AppointmentTag).findOne({ where: { branchId, nameKey } });
+      if (clash && clash.id !== id) throw AppError.conflict('A tag with this name already exists');
+      tag.name = input.name.trim();
+      tag.nameKey = nameKey;
+    }
+    if (input.color !== undefined) tag.color = input.color;
+    tag.updatedBy = actor.userId;
+    await repo(AppointmentTag).save(tag);
+    return tagDto(branchId, id);
   },
 
   async detail(branchId: string, id: string) {

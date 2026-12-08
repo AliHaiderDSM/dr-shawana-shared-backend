@@ -12,6 +12,7 @@ import {
   createTagSchema,
   tagListQuerySchema,
   tagPatientParamsSchema,
+  updateTagSchema,
 } from './appointment-tags.schemas';
 
 export const appointmentTagsRouter = Router();
@@ -63,6 +64,23 @@ appointmentTagsRouter.delete(
     const { id, patientId } = validParams(req, tagPatientParamsSchema);
     await appointmentTagsService.unlink(branchIdOf(req), id, patientId);
     sendNoContent(res);
+  },
+);
+
+appointmentTagsRouter.patch(
+  `${path}/:id`,
+  can('update'),
+  validate({ params: idParamsSchema, body: updateTagSchema }),
+  async (req, res) => {
+    sendOk(
+      res,
+      await appointmentTagsService.update(
+        actorFrom(req),
+        branchIdOf(req),
+        idOf(req),
+        validBody(req, updateTagSchema),
+      ),
+    );
   },
 );
 

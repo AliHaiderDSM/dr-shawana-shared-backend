@@ -26,6 +26,18 @@ export const assignTagSchema = registry.register(
     }),
 );
 
+export const updateTagSchema = registry.register(
+  'UpdateAppointmentTag',
+  z
+    .object({
+      name: z.string().trim().min(1).max(100).optional(),
+      color: hexColor.optional(),
+    })
+    .refine((v) => v.name !== undefined || v.color !== undefined, {
+      message: 'Provide a name or a colour to update',
+    }),
+);
+
 export const tagListQuerySchema = z.object({
   patientId: z.uuid().optional(),
 });
@@ -75,6 +87,7 @@ export const appointmentTagDetailSchema = registry.register(
 
 export type CreateTagInput = z.output<typeof createTagSchema>;
 export type AssignTagInput = z.output<typeof assignTagSchema>;
+export type UpdateTagInput = z.output<typeof updateTagSchema>;
 
 const branch = { tags: ['Branch: appointment tags'], security: [{ [bearerAuth.name]: [] }] };
 
@@ -122,6 +135,18 @@ registry.registerPath({
   request: { params: idParamsSchema },
   responses: {
     200: { description: 'Tag', ...jsonContent(dataEnvelope(appointmentTagDetailSchema)) },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...branch,
+  method: 'patch',
+  path: '/branch/appointment-tags/{id}',
+  summary: 'Rename an appointment tag or change its colour',
+  request: { params: idParamsSchema, body: jsonContent(updateTagSchema) },
+  responses: {
+    200: { description: 'Updated', ...jsonContent(dataEnvelope(appointmentTagSchema)) },
     ...errorResponses,
   },
 });
