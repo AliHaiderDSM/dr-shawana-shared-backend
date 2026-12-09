@@ -6,7 +6,7 @@ import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
 import { requirePermission } from '../../middleware/requirePermission';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
-import { appointmentTagsService } from './appointment-tags.service';
+import { appointmentTagsService, tagOwnerScope } from './appointment-tags.service';
 import {
   assignTagSchema,
   createTagSchema,
@@ -25,7 +25,10 @@ appointmentTagsRouter.use(path, authenticate, branchScope());
 
 appointmentTagsRouter.get(path, can('view'), validate({ query: tagListQuerySchema }), async (req, res) => {
   const { patientId } = validQuery(req, tagListQuerySchema);
-  sendOk(res, await appointmentTagsService.list(branchIdOf(req), patientId));
+  sendOk(
+    res,
+    await appointmentTagsService.list(branchIdOf(req), tagOwnerScope(actorFrom(req)), patientId),
+  );
 });
 
 appointmentTagsRouter.post(path, can('create'), validate({ body: createTagSchema }), async (req, res) => {
@@ -52,7 +55,10 @@ appointmentTagsRouter.get(
   can('view'),
   validate({ params: idParamsSchema }),
   async (req, res) => {
-    sendOk(res, await appointmentTagsService.detail(branchIdOf(req), idOf(req)));
+    sendOk(
+      res,
+      await appointmentTagsService.detail(branchIdOf(req), idOf(req), tagOwnerScope(actorFrom(req))),
+    );
   },
 );
 
@@ -62,7 +68,7 @@ appointmentTagsRouter.delete(
   validate({ params: tagPatientParamsSchema }),
   async (req, res) => {
     const { id, patientId } = validParams(req, tagPatientParamsSchema);
-    await appointmentTagsService.unlink(branchIdOf(req), id, patientId);
+    await appointmentTagsService.unlink(branchIdOf(req), id, patientId, tagOwnerScope(actorFrom(req)));
     sendNoContent(res);
   },
 );

@@ -3,7 +3,7 @@ import { BaseEntity } from '../../database/base.entity';
 import { Branch } from '../branches/branch.entity';
 
 @Entity('appointment_tags')
-@Index('UQ_appointment_tags_branch_name', ['branchId', 'nameKey'], {
+@Index('UQ_appointment_tags_branch_owner_name', ['branchId', 'createdBy', 'nameKey'], {
   unique: true,
   where: '"deleted_at" IS NULL',
 })

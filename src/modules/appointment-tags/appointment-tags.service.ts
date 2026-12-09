@@ -1,3 +1,4 @@
+import { IsNull } from 'typeorm';
 import { AppDataSource } from '../../database/data-source';
 import { repo } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
@@ -11,6 +12,13 @@ import {
 } from './appointment-tags.schemas';
 
 const nameKeyOf = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+export function tagOwnerScope(actor: Actor): string | null {
+  return actor.role === 'branch_admin' || actor.role === 'super_admin' ? null : actor.userId;
+}
+
+const tagWhere = (branchId: string, id: string, ownerId: string | null) =>
+  ownerId ? { id, branchId, createdBy: ownerId } : { id, branchId };
 
 const COLOR_PALETTE = [
   '#2563eb',
@@ -77,13 +85,18 @@ async function assertPatient(patientId: string) {
 }
 
 async function resolveTag(actor: Actor, branchId: string, input: AssignTagInput) {
+  const ownerId = tagOwnerScope(actor);
   if (input.tagId) {
-    const existing = await repo(AppointmentTag).findOne({ where: { id: input.tagId, branchId } });
+    const existing = await repo(AppointmentTag).findOne({
+      where: tagWhere(branchId, input.tagId, ownerId),
+    });
     if (!existing) throw AppError.notFound('Tag');
     return existing;
   }
   const nameKey = nameKeyOf(input.name!);
-  const found = await repo(AppointmentTag).findOne({ where: { branchId, nameKey } });
+  const found = await repo(AppointmentTag).findOne({
+    where: { branchId, nameKey, createdBy: actor.userId },
+  });
   if (found) return found;
   return repo(AppointmentTag).save(
     repo(AppointmentTag).create({
@@ -98,24 +111,26 @@ async function resolveTag(actor: Actor, branchId: string, input: AssignTagInput)
 }
 
 export const appointmentTagsService = {
-  async list(branchId: string, patientId?: string) {
+  async list(branchId: string, ownerId: string | null, patientId?: string) {
     const rows = (await AppDataSource.query(
       `SELECT t.id, t.name, t.color, t.created_at AS "createdAt", t.updated_at AS "updatedAt",
               COUNT(l.id)::int AS "patientCount",
-              ${patientId ? 'BOOL_OR(l.patient_id = $2)' : 'NULL'} AS "hasPatient"
+              ${patientId ? 'BOOL_OR(l.patient_id = $3)' : 'NULL'} AS "hasPatient"
          FROM appointment_tags t
          LEFT JOIN appointment_tag_links l ON l.tag_id = t.id
-        WHERE t.branch_id = $1 AND t.deleted_at IS NULL
+        WHERE t.branch_id = $1 AND t.deleted_at IS NULL AND ($2::uuid IS NULL OR t.created_by = $2)
         GROUP BY t.id
         ORDER BY t.name ASC`,
-      patientId ? [branchId, patientId] : [branchId],
+      patientId ? [branchId, ownerId, patientId] : [branchId, ownerId],
     )) as TagCountRow[];
     return rows.map((row) => toDto(row, Boolean(patientId)));
   },
 
   async create(actor: Actor, branchId: string, input: CreateTagInput) {
     const nameKey = nameKeyOf(input.name);
-    const existing = await repo(AppointmentTag).findOne({ where: { branchId, nameKey } });
+    const existing = await repo(AppointmentTag).findOne({
+      where: { branchId, nameKey, createdBy: actor.userId },
+    });
     if (existing) throw AppError.conflict('A tag with this name already exists');
     const row = await repo(AppointmentTag).save(
       repo(AppointmentTag).create({
@@ -143,11 +158,15 @@ export const appointmentTagsService = {
   },
 
   async update(actor: Actor, branchId: string, id: string, input: UpdateTagInput) {
-    const tag = await repo(AppointmentTag).findOne({ where: { id, branchId } });
+    const tag = await repo(AppointmentTag).findOne({
+      where: tagWhere(branchId, id, tagOwnerScope(actor)),
+    });
     if (!tag) throw AppError.notFound('Tag');
     if (input.name !== undefined) {
       const nameKey = nameKeyOf(input.name);
-      const clash = await repo(AppointmentTag).findOne({ where: { branchId, nameKey } });
+      const clash = await repo(AppointmentTag).findOne({
+        where: { branchId, nameKey, createdBy: tag.createdBy ?? IsNull() },
+      });
       if (clash && clash.id !== id) throw AppError.conflict('A tag with this name already exists');
       tag.name = input.name.trim();
       tag.nameKey = nameKey;
@@ -158,8 +177,8 @@ export const appointmentTagsService = {
     return tagDto(branchId, id);
   },
 
-  async detail(branchId: string, id: string) {
-    const tag = await repo(AppointmentTag).findOne({ where: { id, branchId } });
+  async detail(branchId: string, id: string, ownerId: string | null) {
+    const tag = await repo(AppointmentTag).findOne({ where: tagWhere(branchId, id, ownerId) });
     if (!tag) throw AppError.notFound('Tag');
     const patients = (await AppDataSource.query(
       `SELECT p.id, p.patient_no AS "patientNo", p.name, p.phone, p.city, p.age,
@@ -191,8 +210,8 @@ export const appointmentTagsService = {
     };
   },
 
-  async unlink(branchId: string, id: string, patientId: string) {
-    const tag = await repo(AppointmentTag).findOne({ where: { id, branchId } });
+  async unlink(branchId: string, id: string, patientId: string, ownerId: string | null) {
+    const tag = await repo(AppointmentTag).findOne({ where: tagWhere(branchId, id, ownerId) });
     if (!tag) throw AppError.notFound('Tag');
     await AppDataSource.query(
       `DELETE FROM appointment_tag_links WHERE tag_id = $1 AND patient_id = $2`,
@@ -201,7 +220,9 @@ export const appointmentTagsService = {
   },
 
   async remove(actor: Actor, branchId: string, id: string) {
-    const tag = await repo(AppointmentTag).findOne({ where: { id, branchId } });
+    const tag = await repo(AppointmentTag).findOne({
+      where: tagWhere(branchId, id, tagOwnerScope(actor)),
+    });
     if (!tag) throw AppError.notFound('Tag');
     await AppDataSource.query(`DELETE FROM appointment_tag_links WHERE tag_id = $1`, [id]);
     tag.deletedBy = actor.userId;

@@ -397,7 +397,7 @@ export const doctorAppService = {
   async patients(staffId: string, search?: string, patientNo?: number) {
     const doctor = await doctorOf(staffId);
     const term = search?.trim();
-    const params: unknown[] = [doctor.id, today(), doctor.branchId];
+    const params: unknown[] = [doctor.id, today(), doctor.branchId, staffId];
     let filter = '';
     if (term) {
       params.push(`%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
@@ -419,7 +419,7 @@ export const doctorAppService = {
                 (SELECT array_agg(t.color ORDER BY t.name)
                    FROM appointment_tag_links l
                    JOIN appointment_tags t ON t.id = l.tag_id
-                  WHERE l.patient_id = p.id AND t.branch_id = $3 AND t.deleted_at IS NULL),
+                  WHERE l.patient_id = p.id AND t.branch_id = $3 AND t.created_by = $4 AND t.deleted_at IS NULL),
                 '{}'
               ) AS "tagColors"
          FROM patients p
@@ -841,10 +841,10 @@ export const doctorAppService = {
       `SELECT t.id, t.name, t.color, COUNT(l.id)::int AS "patientCount"
          FROM appointment_tags t
          LEFT JOIN appointment_tag_links l ON l.tag_id = t.id
-        WHERE t.branch_id = $1 AND t.deleted_at IS NULL
+        WHERE t.branch_id = $1 AND t.created_by = $2 AND t.deleted_at IS NULL
         GROUP BY t.id
         ORDER BY t.name ASC`,
-      [doctor.branchId],
+      [doctor.branchId, staffId],
     )) as { id: string; name: string; color: string; patientCount: number }[];
     return rows.map((r) => ({ ...r, patientCount: Number(r.patientCount) }));
   },
@@ -852,8 +852,8 @@ export const doctorAppService = {
   async tagPatients(staffId: string, tagId: string) {
     const doctor = await doctorOf(staffId);
     const [tag] = (await AppDataSource.query(
-      `SELECT id, name, color FROM appointment_tags WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL`,
-      [tagId, doctor.branchId],
+      `SELECT id, name, color FROM appointment_tags WHERE id = $1 AND branch_id = $2 AND created_by = $3 AND deleted_at IS NULL`,
+      [tagId, doctor.branchId, staffId],
     )) as { id: string; name: string; color: string }[];
     if (!tag) throw AppError.notFound('Tag');
     const patients = (await AppDataSource.query(
@@ -880,7 +880,7 @@ export const doctorAppService = {
   async patientTags(staffId: string, patientId: string) {
     const doctor = await doctorOf(staffId);
     await assertOwnPatient(doctor.id, patientId);
-    return appointmentTagsService.list(doctor.branchId, patientId);
+    return appointmentTagsService.list(doctor.branchId, staffId, patientId);
   },
 
   async addPatientTag(
@@ -897,7 +897,7 @@ export const doctorAppService = {
   async removePatientTag(staffId: string, patientId: string, tagId: string) {
     const doctor = await doctorOf(staffId);
     await assertOwnPatient(doctor.id, patientId);
-    await appointmentTagsService.unlink(doctor.branchId, tagId, patientId);
+    await appointmentTagsService.unlink(doctor.branchId, tagId, patientId, staffId);
   },
 
   async updateTag(

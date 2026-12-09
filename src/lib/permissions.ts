@@ -136,6 +136,7 @@ const MATRIX: Record<Role, Grants> = {
     patients: FULL,
     appointments: FULL,
     appointmentPayments: FULL,
+    appointmentTags: FULL,
     consultations: VIEW_CREATE_UPDATE,
     prescriptions: VIEW_CREATE_UPDATE,
     reports: VIEW,
