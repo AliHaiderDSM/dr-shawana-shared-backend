@@ -6,6 +6,7 @@ export const ROLES = [
   'front_desk',
   'team_manager',
   'sales',
+  'payment_approver',
   'pharmacy',
   'store_keeper',
   'delivery_print',
@@ -149,6 +150,12 @@ const MATRIX: Record<Role, Grants> = {
     returns: VIEW_CREATE,
     products: VIEW,
     inventoryReport: VIEW,
+    reports: VIEW,
+  },
+  payment_approver: {
+    dashboard: VIEW,
+    sales: VIEW,
+    salePayments: ['view', 'update'],
     reports: VIEW,
   },
   pharmacy: {
