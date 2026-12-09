@@ -54,7 +54,7 @@ const moneyTotals = z.object({
   received: moneyOutput,
   remaining: moneyOutput,
   refund: moneyOutput.openapi({ description: 'Money refunded on returns of these sales' }),
-  net: moneyOutput.openapi({ description: 'Total after discounts minus refunds' }),
+  net: moneyOutput.openapi({ description: 'Net bill after discounts (Actual − Discount)' }),
 });
 
 registry.registerPath({
@@ -81,7 +81,7 @@ registry.registerPath({
               returns: z.number().int().openapi({ description: 'Returns recorded on this sale' }),
               returnedQty: quantityOutput.openapi({ description: 'Pieces brought back on those returns' }),
               netAmount: moneyOutput.openapi({
-                description: 'Money received on the sale; refunds are shown apart and are not taken off',
+                description: 'Net bill after discount (Actual − Discount); refunds are shown apart and are not taken off',
               }),
             }),
           ),
