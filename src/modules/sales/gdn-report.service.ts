@@ -26,7 +26,6 @@ interface OrderRow {
   total: string;
   received: string;
   remaining: string;
-  firstPaidOn: string | null;
   lastPaidOn: string | null;
   returned: boolean;
   city: string | null;
@@ -138,7 +137,6 @@ export const gdnReportService = {
               s.dispatched_on::text AS "dispatchedOn", s.cancelled_on::text AS "cancelledOn",
               s.delivery_status AS "deliveryStatus", s.payment_status AS "paymentStatus",
               s.total::text AS total, s.received::text AS received, s.remaining::text AS remaining,
-              (SELECT MIN(sp.date)::text FROM sale_payments sp WHERE sp.sale_id = s.id AND sp.deleted_at IS NULL) AS "firstPaidOn",
               (SELECT MAX(sp.date)::text FROM sale_payments sp WHERE sp.sale_id = s.id AND sp.deleted_at IS NULL) AS "lastPaidOn",
               EXISTS (SELECT 1 FROM sale_returns rt WHERE rt.sale_id = s.id AND rt.deleted_at IS NULL) AS returned,
               COALESCE(s.patient_city, s.city) AS city,
@@ -207,7 +205,6 @@ export const gdnReportService = {
         total: Number(r.total).toFixed(2),
         received: Number(r.received).toFixed(2),
         remaining: Number(r.remaining).toFixed(2),
-        firstPaidOn: r.firstPaidOn,
         lastPaidOn: r.lastPaidOn,
         returned: r.returned,
         city: r.city,
