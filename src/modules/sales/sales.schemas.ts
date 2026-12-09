@@ -292,6 +292,7 @@ export const salePaymentSchema = registry.register(
       .nullable()
       .openapi({ description: 'Null while the payment waits for approval' }),
     approvedBy: z.uuid().nullable(),
+    approvedByName: z.string().nullable(),
     hasProof: z.boolean(),
     proofOriginalName: z.string().nullable(),
     proofs: z.array(z.object({ id: z.uuid(), originalName: z.string(), contentType: z.string() })),

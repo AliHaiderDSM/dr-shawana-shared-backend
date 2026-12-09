@@ -203,6 +203,8 @@ const MATRIX: Record<Role, Grants> = {
   },
   warehouse_keeper: {
     dashboard: VIEW,
+    sales: VIEW,
+    reports: VIEW,
     stock: VIEW_CREATE,
     inventoryReport: VIEW,
     products: VIEW,

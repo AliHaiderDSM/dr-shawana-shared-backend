@@ -100,6 +100,7 @@ salesRouter.get(
         req.auth!.isSuperAdmin,
         type,
         { from: enteredFrom, to: enteredTo ?? enteredFrom },
+        req.auth!.role,
       ),
     );
   },
@@ -120,6 +121,7 @@ salesRouter.get(
         to ?? from ?? day,
         req.auth!.isSuperAdmin,
         type,
+        req.auth!.role,
       ),
     );
   },

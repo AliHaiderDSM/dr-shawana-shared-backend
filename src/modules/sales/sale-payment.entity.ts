@@ -58,4 +58,6 @@ export class SalePayment extends BranchScopedEntity {
 
   @OneToMany(() => SalePaymentProof, (proof) => proof.payment)
   proofs?: SalePaymentProof[];
+
+  approverName?: string | null;
 }

@@ -117,6 +117,7 @@ export function toSalePaymentDto(p: SalePayment) {
     })),
     approvedAt: p.approvedAt,
     approvedBy: p.approvedBy,
+    approvedByName: p.approverName ?? null,
     createdBy: p.createdBy,
     createdAt: p.createdAt,
   };
@@ -194,19 +195,35 @@ function detailed(branchId: string, manager?: EntityManager) {
   return withDetails(sales.query(branchId, manager));
 }
 
+async function attachApproverNames(sale: Sale, manager?: EntityManager) {
+  const ids = [
+    ...new Set((sale.payments ?? []).map((p) => p.approvedBy).filter((x): x is string => Boolean(x))),
+  ];
+  if (ids.length === 0) return sale;
+  const staff = (await (manager ?? AppDataSource.manager).query(
+    `SELECT id, TRIM(CONCAT(first_name, ' ', last_name)) AS name FROM staff_profiles WHERE id = ANY($1::uuid[])`,
+    [ids],
+  )) as { id: string; name: string }[];
+  const byId = new Map(staff.map((s) => [s.id, s.name]));
+  for (const payment of sale.payments ?? []) {
+    payment.approverName = payment.approvedBy ? (byId.get(payment.approvedBy) ?? null) : null;
+  }
+  return sale;
+}
+
 async function getOrder(branchId: string, id: string, manager?: EntityManager) {
   const sale = await withDetails(repo(Sale, manager).createQueryBuilder('sale'))
     .where('sale.id = :id', { id })
     .andWhere('(sale.branchId = :branchId OR sale.fulfillmentBranchId = :branchId)', { branchId })
     .getOne();
   if (!sale) throw AppError.notFound('Sale');
-  return sale;
+  return attachApproverNames(sale, manager);
 }
 
 async function getSale(branchId: string, id: string, manager?: EntityManager) {
   const sale = await detailed(branchId, manager).andWhere('sale.id = :id', { id }).getOne();
   if (!sale) throw AppError.notFound('Sale');
-  return sale;
+  return attachApproverNames(sale, manager);
 }
 
 function assertCanChange(actor: Actor, sale: Sale) {

@@ -1,8 +1,14 @@
 import { AppDataSource } from '../../database/data-source';
 import { AppError } from '../../lib/errors';
+import type { Role } from '../../lib/permissions';
 import { CLINIC_TIME_ZONE } from '../../lib/validation';
 import { isDispatchBranch } from './fulfilment';
 import type { GDN_REPORT_TYPES } from './sales.schemas';
+
+const canViewGdn = (superAdmin: boolean, dispatch: boolean, role?: Role) =>
+  superAdmin || dispatch || role === 'accountant';
+
+const GDN_FORBIDDEN = 'The GDN report is for the Dispatch Department, accountants and the Super Admin';
 
 type GdnReportType = (typeof GDN_REPORT_TYPES)[number];
 
@@ -39,8 +45,14 @@ const daysBetween = (from: string, to: string) =>
 const sum = (rows: { total: string }[]) => rows.reduce((total, r) => total + Number(r.total), 0).toFixed(2);
 
 export const gdnReportService = {
-  async day(branchId: string, date: string, superAdmin: boolean, wanted: GdnReportType = 'online') {
-    return this.period(branchId, date, date, superAdmin, wanted);
+  async day(
+    branchId: string,
+    date: string,
+    superAdmin: boolean,
+    wanted: GdnReportType = 'online',
+    role?: Role,
+  ) {
+    return this.period(branchId, date, date, superAdmin, wanted, {}, role);
   },
 
   async stock(
@@ -49,11 +61,12 @@ export const gdnReportService = {
     to: string,
     superAdmin: boolean,
     wanted: GdnReportType = 'online',
+    role?: Role,
   ) {
     if (from > to) throw AppError.badRequest('The start date must be on or before the end date');
     const dispatch = await isDispatchBranch(AppDataSource.manager, branchId);
-    if (!superAdmin && !dispatch) {
-      throw AppError.forbidden('The GDN report is for the Dispatch Department and the Super Admin');
+    if (!canViewGdn(superAdmin, dispatch, role)) {
+      throw AppError.forbidden(GDN_FORBIDDEN);
     }
     const type: GdnReportType = superAdmin ? wanted : 'online';
     const counters =
@@ -105,13 +118,14 @@ export const gdnReportService = {
     superAdmin: boolean,
     wanted: GdnReportType = 'online',
     entered: { from?: string; to?: string } = {},
+    role?: Role,
   ) {
     if (from > to) throw AppError.badRequest('The start date must be on or before the end date');
     if (daysBetween(from, to) > 366) throw AppError.badRequest('Choose at most one year');
     const dispatch = await isDispatchBranch(AppDataSource.manager, branchId);
     const type: GdnReportType = superAdmin ? wanted : 'online';
-    if (!superAdmin && !dispatch) {
-      throw AppError.forbidden('The GDN report is for the Dispatch Department and the Super Admin');
+    if (!canViewGdn(superAdmin, dispatch, role)) {
+      throw AppError.forbidden(GDN_FORBIDDEN);
     }
     const column = dispatch ? 's.fulfillment_branch_id' : 's.branch_id';
     const [branch] = (await AppDataSource.query('SELECT name, code FROM branches WHERE id = $1', [
