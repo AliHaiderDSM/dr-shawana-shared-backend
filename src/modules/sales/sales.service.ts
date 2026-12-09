@@ -758,7 +758,7 @@ export const salesService = {
       )
       .addSelect('COALESCE(SUM(sale.total), 0)', 'total')
       .addSelect('COALESCE(SUM(sale.received), 0)', 'received')
-      .addSelect('COALESCE(SUM(sale.remaining), 0)', 'remaining')
+      .addSelect('COALESCE(SUM(GREATEST(sale.remaining, 0)), 0)', 'remaining')
       .addSelect(
         'COALESCE(SUM((SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r WHERE r.sale_id = sale.id AND r.deleted_at IS NULL)), 0)',
         'refund',
@@ -785,7 +785,7 @@ export const salesService = {
           .addSelect('COALESCE(SUM(sale.totalQty), 0)', 'qty')
           .addSelect('COALESCE(SUM(sale.total), 0)', 'total')
           .addSelect('COALESCE(SUM(sale.received), 0)', 'received')
-          .addSelect('COALESCE(SUM(sale.remaining), 0)', 'remaining')
+          .addSelect('COALESCE(SUM(GREATEST(sale.remaining, 0)), 0)', 'remaining')
           .groupBy('onlyBranches.id')
           .addGroupBy('onlyBranches.name')
           .orderBy('onlyBranches.name', 'ASC')
