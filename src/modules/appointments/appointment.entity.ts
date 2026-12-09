@@ -20,6 +20,7 @@ export type AppointmentSource = (typeof APPOINTMENT_SOURCES)[number];
 
 @Entity('appointments')
 @Index(['branchId', 'doctorId', 'date'])
+@Index('IDX_appointments_branch_date', { synchronize: false })
 @Index('UQ_appointments_number', ['appointmentNo'], { unique: true, where: '"repeat_no" IS NULL' })
 @Index('UQ_appointments_repeat_number', ['appointmentNo', 'repeatNo'], {
   unique: true,

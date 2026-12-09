@@ -7,6 +7,7 @@ import { Appointment } from './appointment.entity';
 import { PAYMENT_METHODS, type PaymentMethod } from './appointment-payment.entity';
 
 @Entity('appointment_refunds')
+@Index('IDX_appointment_refunds_appt_date', { synchronize: false })
 @Check('CHK_appointment_refunds_amount', `"amount" > 0`)
 export class AppointmentRefund extends BranchScopedEntity {
   @Index('IDX_appointment_refunds_appointment')

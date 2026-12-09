@@ -9,6 +9,7 @@ export const PAYMENT_METHODS = ['cash', 'online'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 @Entity('appointment_payments')
+@Index('IDX_appointment_payments_appt_date', { synchronize: false })
 @Check('CHK_appointment_payments_amount', `"amount" > 0`)
 @Check(
   'CHK_appointment_payments_cash_fields',
