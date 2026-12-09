@@ -154,6 +154,7 @@ const MATRIX: Record<Role, Grants> = {
   },
   payment_approver: {
     dashboard: VIEW,
+    appointments: VIEW,
     sales: VIEW,
     salePayments: ['view', 'update'],
     reports: VIEW,

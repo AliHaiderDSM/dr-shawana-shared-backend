@@ -28,7 +28,7 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 
 ## Roles and permissions
 
-- Roles: `super_admin`, `branch_admin`, `accountant`, `doctor`, `front_desk` (shown as "Appointment Management": patients, appointments, appointment payments, consultations, prescriptions without delete, reports; no sales or inventory), `team_manager`, `sales` (sales, customers without delete, returns, product and inventory views, reports; changes only their own sales; no appointments), `payment_approver` (shown as "Payments & Sales": view sales, view and approve sale payments, reports; no discount requests; the View Sales menu shows them a `salesAwaitingApproval` badge = sales of their branch still awaiting approval — only this role gets that badge), `pharmacy`, `store_keeper`, `delivery_print`.
+- Roles: `super_admin`, `branch_admin`, `accountant`, `doctor`, `front_desk` (shown as "Appointment Management": patients, appointments, appointment payments, consultations, prescriptions without delete, reports; no sales or inventory), `team_manager`, `sales` (sales, customers without delete, returns, product and inventory views, reports; changes only their own sales; no appointments), `payment_approver` (shown as "Payments & Sales": view appointments, view sales, view and approve sale payments, reports; no discount requests; the View Sales menu shows them a `salesAwaitingApproval` badge = sales of their branch still awaiting approval — only this role gets that badge), `pharmacy`, `store_keeper`, `delivery_print`.
 - Permissions are `<module>.<view|create|update|delete>`. `GET /auth/me` returns the current user's list; the matrix is in `src/lib/permissions.ts`.
 
 ## Modules
