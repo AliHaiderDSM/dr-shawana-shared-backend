@@ -23,7 +23,7 @@ discountRequestsRouter.get(
   path,
   authenticate,
   branchScope({ allowAllForSuperAdmin: true }),
-  requirePermission('sales.view'),
+  requirePermission('discountRequests.view'),
   validate({ query: discountRequestListQuerySchema }),
   async (req, res) => {
     const result = await discountRequestsService.list(
@@ -38,7 +38,7 @@ discountRequestsRouter.get(
   `${path}/requesters`,
   authenticate,
   branchScope({ allowAllForSuperAdmin: true }),
-  requirePermission('sales.view'),
+  requirePermission('discountRequests.view'),
   async (req, res) => {
     sendOk(res, await discountRequestsService.requesters(req.branchId ?? null));
   },

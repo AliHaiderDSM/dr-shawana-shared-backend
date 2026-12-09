@@ -24,7 +24,7 @@ const BADGES: Record<BadgeKey, { label: string; path: string; anyOf: Permission[
     path: '/under-observation',
     anyOf: ['stock.view', 'inventoryReport.view', 'sales.update'],
   },
-  discountRequests: { label: 'Discount requests', path: '/discount-requests', anyOf: ['sales.create'] },
+  discountRequests: { label: 'Discount requests', path: '/discount-requests', anyOf: ['discountRequests.view'] },
   returns: { label: 'Returns', path: '/returns', anyOf: ['returns.view'] },
   replacements: { label: 'Replacements', path: '/replacements', anyOf: ['returns.view'] },
   stockReceipts: { label: 'Store receipts', path: '/store-receipts', anyOf: ['stock.view'] },
