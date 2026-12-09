@@ -842,7 +842,7 @@ export const salesService = {
           enteredBy: enteredBy(r.createdBy),
           returns: returnsOf(r.id)?.count ?? 0,
           returnedQty: new Decimal(returnsOf(r.id)?.qty ?? 0).toFixed(3),
-          netAmount: toMoney(r.received),
+          netAmount: toMoney(r.total),
         };
       }),
       meta: {
@@ -858,7 +858,7 @@ export const salesService = {
           received: toMoney(totals?.received ?? 0),
           remaining: toMoney(totals?.remaining ?? 0),
           refund: toMoney(totals?.refund ?? 0),
-          net: toMoney(totals?.received ?? 0),
+          net: toMoney(totals?.total ?? 0),
         },
         ...(byBranch
           ? {
