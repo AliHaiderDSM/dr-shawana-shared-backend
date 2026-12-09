@@ -24,13 +24,14 @@ const BADGES: Record<BadgeKey, { label: string; path: string; anyOf: Permission[
     path: '/under-observation',
     anyOf: ['stock.view', 'inventoryReport.view', 'sales.update'],
   },
-  discountRequests: { label: 'Discount requests', path: '/discount-requests', anyOf: ['sales.view'] },
+  discountRequests: { label: 'Discount requests', path: '/discount-requests', anyOf: ['sales.create'] },
   returns: { label: 'Returns', path: '/returns', anyOf: ['returns.view'] },
   replacements: { label: 'Replacements', path: '/replacements', anyOf: ['returns.view'] },
   stockReceipts: { label: 'Store receipts', path: '/store-receipts', anyOf: ['stock.view'] },
   patientRequests: { label: 'Patient requests', path: '/patient-requests', anyOf: ['patients.view'] },
   patientMessages: { label: 'Patient messages', path: '/messages', anyOf: 'doctor' },
   labReturns: { label: 'Returns at the lab', path: '/lab-returns', anyOf: 'lab' },
+  salesAwaitingApproval: { label: 'Payments to approve', path: '/sales', anyOf: ['salePayments.update'] },
 };
 
 export interface PushMessage {

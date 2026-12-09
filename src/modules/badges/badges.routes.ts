@@ -25,6 +25,7 @@ const countsSchema = registry.register(
     patientRequests: z.number().int(),
     patientMessages: z.number().int(),
     labReturns: z.number().int(),
+    salesAwaitingApproval: z.number().int(),
   }),
 );
 

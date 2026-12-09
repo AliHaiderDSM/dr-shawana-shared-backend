@@ -24,6 +24,7 @@ export interface BadgeCounts {
   patientRequests: number;
   patientMessages: number;
   labReturns: number;
+  salesAwaitingApproval: number;
 }
 
 const PENDING_APPROVAL = `SELECT COUNT(*)::int AS n FROM sale_replacements WHERE status = 'pending_approval' AND deleted_at IS NULL`;
@@ -34,6 +35,9 @@ const TO_SEND = `SELECT COUNT(*)::int AS n FROM sale_replacements rp JOIN sales 
 const OPEN_HOLDS = `SELECT COUNT(*)::int AS n FROM stock_holds WHERE status = 'open' AND ($1::uuid IS NULL OR branch_id = $1)`;
 
 const AT_LAB = `SELECT COUNT(*)::int AS n FROM sale_return_items WHERE disposition = 'lab' AND deleted_at IS NULL`;
+
+const SALES_AWAITING_APPROVAL = `SELECT COUNT(*)::int AS n FROM sales
+  WHERE branch_id = $1 AND payment_status = 'awaiting_approval' AND deleted_at IS NULL`;
 
 const one = async (sql: string, params: unknown[]) => {
   const [row] = (await AppDataSource.query(sql, params)) as { n: number }[];
@@ -79,6 +83,7 @@ export async function badgeCounts(viewer: BadgeViewer): Promise<BadgeCounts> {
       stockReceipts: (await pendingReceipts(null)) + (await pendingGrnEdits()),
       patientRequests: await patientRequestsService.openCount(null),
       labReturns: await one(AT_LAB, []),
+      salesAwaitingApproval: 0,
     };
   }
   const branchId = viewer.branchId as string;
@@ -112,6 +117,7 @@ export async function badgeCounts(viewer: BadgeViewer): Promise<BadgeCounts> {
       stockReceipts: await pendingReceipts(branchId),
       patientRequests: 0,
       labReturns: viewer.role === 'lab_officer' ? await one(AT_LAB, []) : 0,
+      salesAwaitingApproval: 0,
     };
   }
   const [stockRequests, incomingStock, writeOffs, discountRequests, returns] = await Promise.all([
@@ -161,5 +167,7 @@ export async function badgeCounts(viewer: BadgeViewer): Promise<BadgeCounts> {
     stockReceipts: 0,
     patientRequests: await patientRequestsService.openCount(branchId),
     labReturns: 0,
+    salesAwaitingApproval:
+      viewer.role === 'payment_approver' ? await one(SALES_AWAITING_APPROVAL, [branchId]) : 0,
   };
 }
