@@ -421,7 +421,14 @@ export const doctorAppService = {
                    JOIN appointment_tags t ON t.id = l.tag_id
                   WHERE l.patient_id = p.id AND t.branch_id = $3 AND t.created_by = $4 AND t.deleted_at IS NULL),
                 '{}'
-              ) AS "tagColors"
+              ) AS "tagColors",
+              COALESCE(
+                (SELECT json_agg(json_build_object('name', t.name, 'color', t.color) ORDER BY t.name)
+                   FROM appointment_tag_links l
+                   JOIN appointment_tags t ON t.id = l.tag_id
+                  WHERE l.patient_id = p.id AND t.branch_id = $3 AND t.created_by = $4 AND t.deleted_at IS NULL),
+                '[]'
+              ) AS tags
          FROM patients p
          LEFT JOIN appointments a ON a.patient_id = p.id AND a.doctor_id = $1 AND a.deleted_at IS NULL
          LEFT JOIN chat_conversations c ON c.patient_id = p.id AND c.doctor_id = $1
@@ -445,8 +452,14 @@ export const doctorAppService = {
       lastMessage: string | null;
       lastMessageAt: Date | null;
       tagColors: string[];
+      tags: { name: string; color: string }[];
     }[];
-    return rows.map((r) => ({ ...r, lastMessageAt: iso(r.lastMessageAt), tagColors: r.tagColors ?? [] }));
+    return rows.map((r) => ({
+      ...r,
+      lastMessageAt: iso(r.lastMessageAt),
+      tagColors: r.tagColors ?? [],
+      tags: r.tags ?? [],
+    }));
   },
 
   async openChat(staffId: string, patientId: string) {
