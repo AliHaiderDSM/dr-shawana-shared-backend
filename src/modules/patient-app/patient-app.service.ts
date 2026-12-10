@@ -2,6 +2,7 @@ import { patientAuth } from './patient-auth';
 import { AppDataSource } from '../../database/data-source';
 import { repo } from '../../database/transaction';
 import { AppError } from '../../lib/errors';
+import { sendExpoPush } from '../../lib/push';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { today } from '../../lib/validation';
 import { medicalRecordsService } from '../clinical-records/clinical-records.service';
@@ -128,6 +129,33 @@ function toPrescriptionDetail(rx: Prescription, appointmentId: string | null) {
         optional: i.optional,
       })),
   };
+}
+
+async function notifyDoctorsOfUpload(patientId: string, type: 'medical_record' | 'imaging') {
+  const [who] = (await AppDataSource.query(`SELECT name FROM patients WHERE id = $1`, [patientId])) as {
+    name: string;
+  }[];
+  const tokens = (await AppDataSource.query(
+    `SELECT DISTINCT t.token
+       FROM staff_push_tokens t
+       JOIN doctors d ON d.staff_id = t.staff_id AND d.deleted_at IS NULL
+      WHERE EXISTS (
+        SELECT 1 FROM appointments a
+         WHERE a.patient_id = $1 AND a.doctor_id = d.id AND a.deleted_at IS NULL
+      )`,
+    [patientId],
+  )) as { token: string }[];
+  if (tokens.length === 0) return;
+  const gone = await sendExpoPush(
+    tokens.map((t) => t.token),
+    {
+      title: who?.name ?? 'Patient',
+      body: type === 'imaging' ? 'Uploaded new imaging/scans.' : 'Uploaded new medical records.',
+      data: { type: 'doctor_patient_record', patientId },
+    },
+  );
+  if (gone.length)
+    await AppDataSource.query(`DELETE FROM staff_push_tokens WHERE token = ANY($1::text[])`, [gone]);
 }
 
 async function documents(patientId: string) {
@@ -386,6 +414,7 @@ export const patientAppService = {
       type,
       visit?.id ?? null,
     );
+    await notifyDoctorsOfUpload(patientId, type).catch(() => undefined);
     return (await documents(patientId)).find((d) => d.id === record.id) ?? null;
   },
 
