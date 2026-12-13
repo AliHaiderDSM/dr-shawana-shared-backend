@@ -28,7 +28,7 @@ import { patientsService } from '../patients/patients.service';
 import { returnsService } from '../returns/returns.service';
 import { Product } from '../products/product.entity';
 import { discountRequestsService } from '../discount-requests/discount-requests.service';
-import { nextSequence } from '../sequences/sequences';
+import { nextGlobalSequence, nextSequence } from '../sequences/sequences';
 import { SaleItem } from './sale-item.entity';
 import { SalePaymentProof } from './sale-payment-proof.entity';
 import { SalePayment } from './sale-payment.entity';
@@ -973,7 +973,7 @@ export const salesService = {
           today();
         const gdnNo = online
           ? null
-          : `${branch.code}-GDN-${String(await nextSequence(em, branchId, 'gdn')).padStart(6, '0')}`;
+          : `${branch.code}-GDN-${String(await nextGlobalSequence(em, 'gdn')).padStart(6, '0')}`;
 
         const sale = await sales.create(
           branchId,
@@ -1190,7 +1190,7 @@ export const salesService = {
       const [from] = (await em.query('SELECT code FROM branches WHERE id = $1', [sender])) as {
         code: string;
       }[];
-      const gdnNo = `${from?.code ?? 'DSP'}-GDN-${String(await nextSequence(em, sender, 'gdn')).padStart(6, '0')}`;
+      const gdnNo = `${from?.code ?? 'DSP'}-GDN-${String(await nextGlobalSequence(em, 'gdn')).padStart(6, '0')}`;
       await postSaleStock(
         em,
         actor,
