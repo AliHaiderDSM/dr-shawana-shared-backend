@@ -337,6 +337,21 @@ export async function postPlanMessage(
   return message;
 }
 
+export async function postPatientNotice(patientId: string, text: string) {
+  const doctors = (await AppDataSource.query(
+    `SELECT DISTINCT a.doctor_id AS "doctorId"
+       FROM appointments a
+       JOIN doctors d ON d.id = a.doctor_id AND d.deleted_at IS NULL
+      WHERE a.patient_id = $1 AND a.deleted_at IS NULL`,
+    [patientId],
+  )) as { doctorId: string }[];
+  for (const { doctorId } of doctors) {
+    const conversationId = await conversationFor(patientId, doctorId);
+    await send(conversationId, 'patient', null, text, undefined);
+    await realtime.publish('doctor', doctorId, 'message', { conversationId });
+  }
+}
+
 export const doctorChat = {
   async conversations(staffId: string) {
     const doctorId = await doctorOf(staffId);

@@ -15,6 +15,7 @@ import { educationalResourcesService } from '../educational-resources/educationa
 import { patientRequestsService } from './patient-requests.service';
 import { targetVisit } from './patient-intake.service';
 import { planHowToUse } from '../treatment-plans/treatment-plans.service';
+import { postPatientNotice } from '../chat/chat.service';
 
 interface AppointmentRow {
   id: string;
@@ -415,6 +416,10 @@ export const patientAppService = {
       visit?.id ?? null,
     );
     await notifyDoctorsOfUpload(patientId, type).catch(() => undefined);
+    await postPatientNotice(
+      patientId,
+      type === 'imaging' ? 'Uploaded new imaging/scans.' : 'Uploaded new medical records.',
+    ).catch(() => undefined);
     return (await documents(patientId)).find((d) => d.id === record.id) ?? null;
   },
 
