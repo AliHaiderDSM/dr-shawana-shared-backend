@@ -71,6 +71,10 @@ const message = registry.register(
       .openapi({
         description: 'Set when the doctor app added or changed a plan of treatment; open it in My plan',
       }),
+    kind: z
+      .enum(['record_upload'])
+      .nullable()
+      .openapi({ description: 'Set when the patient uploaded medical records; opens their records' }),
     createdAt: z.string(),
   }),
 );

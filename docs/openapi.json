@@ -9531,6 +9531,17 @@
             "format": "uuid",
             "description": "Set when the doctor app added or changed a plan of treatment; open it in My plan"
           },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "record_upload",
+              null
+            ],
+            "description": "Set when the patient uploaded medical records; opens their records"
+          },
           "createdAt": {
             "type": "string"
           }
@@ -9542,6 +9553,7 @@
           "file",
           "replyTo",
           "planId",
+          "kind",
           "createdAt"
         ]
       },
