@@ -212,10 +212,8 @@ describe('appointment advances, balances, refunds and the payment report', () =>
     expect((await api('get', `/branch/appointments/${id}`, admin)).body.data.refundedAmount).toBe('0.00');
   });
 
-  it('opens the payment report to the branch admin but not to other staff', async () => {
-    const sales = await createStaff(fake, { role: 'sales', branchId });
-    expect((await api('get', '/admin/reports/appointment-payments', sales)).status).toBe(403);
-    expect((await api('get', '/admin/reports/appointment-payments', admin)).status).toBe(200);
+  it('keeps both reports for the Super Admin', async () => {
+    expect((await api('get', '/admin/reports/appointment-payments', admin)).status).toBe(403);
     expect(
       (await ownerApi('get', '/admin/reports/appointment-payments?from=2026-10-05&to=2026-10-01')).status,
     ).toBe(400);

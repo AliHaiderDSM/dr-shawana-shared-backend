@@ -7,7 +7,7 @@ import { periodProblem, sendReport, type Report } from '../../lib/report';
 import { today } from '../../lib/validation';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
-import { requireAllBranchAppointmentAccess } from '../../middleware/requireAllBranchAppointmentAccess';
+import { hasAllBranchAppointmentAccess } from '../../middleware/requireAllBranchAppointmentAccess';
 import { requirePermission } from '../../middleware/requirePermission';
 import { requireRole } from '../../middleware/requireRole';
 import { validate, validQuery } from '../../middleware/validate';
@@ -39,6 +39,10 @@ import { reportsService, type ReportScope } from './reports.service';
 export const reportsRouter = Router();
 
 const scoped = [authenticate, branchScope({ allowAllForSuperAdmin: true })];
+const scopedAllBranchAppointments = [
+  authenticate,
+  branchScope({ allowAllForSuperAdmin: true, allowAllFor: hasAllBranchAppointmentAccess }),
+];
 
 async function scopeOf(req: Request): Promise<ReportScope> {
   const branchId = req.branchId ?? null;
@@ -51,10 +55,11 @@ function mount<S extends z.ZodObject>(
   guard: RequestHandler,
   schema: S,
   run: (scope: ReportScope, query: z.output<S>) => Promise<Report>,
+  scope: RequestHandler[] = scoped,
 ) {
   reportsRouter.get(
     `/branch/reports/${name}`,
-    ...scoped,
+    ...scope,
     guard,
     validate({ query: schema }),
     async (req, res) => {
@@ -84,6 +89,7 @@ mount(
   requirePermission('appointmentPayments.view'),
   appointmentPaymentsReportQuerySchema,
   reportsService.appointmentPayments,
+  scopedAllBranchAppointments,
 );
 mount(
   'doctor-sales',
@@ -109,7 +115,7 @@ mount('expenses', requirePermission('expenses.view'), expensesReportQuerySchema,
 reportsRouter.get(
   '/admin/reports/appointment-payments',
   authenticate,
-  requireAllBranchAppointmentAccess,
+  requireRole('super_admin'),
   validate({ query: appointmentPaymentsQuerySchema }),
   async (req, res) => {
     const query = validQuery(req, appointmentPaymentsQuerySchema);

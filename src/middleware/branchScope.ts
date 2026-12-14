@@ -8,6 +8,7 @@ const branchIdQuery = z.uuid();
 interface BranchScopeOptions {
   allowAllForSuperAdmin?: boolean;
   allowAllForAllBranches?: boolean;
+  allowAllFor?: (auth: Express.AuthContext) => boolean;
   otherBranchBooking?: (req: Request) => boolean;
 }
 
@@ -43,6 +44,17 @@ export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
 
     if (requested === undefined && options.allowAllForAllBranches && auth.canBookAllBranches) {
       req.branchId = null;
+      return next();
+    }
+
+    if (options.allowAllFor?.(auth)) {
+      if (requested === undefined) {
+        req.branchId = null;
+        return next();
+      }
+      const parsed = branchIdQuery.safeParse(requested);
+      if (!parsed.success) return next(AppError.badRequest('branchId must be a valid uuid'));
+      req.branchId = parsed.data;
       return next();
     }
 
