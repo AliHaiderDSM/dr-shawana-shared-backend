@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { idParamsSchema } from '../../lib/http';
 import { authenticate } from '../../middleware/auth';
-import { requireAllBranches } from '../../middleware/requireAllBranches';
+import { requireAllBranchAppointmentAccess } from '../../middleware/requireAllBranchAppointmentAccess';
 import { requireRole } from '../../middleware/requireRole';
 import { validate } from '../../middleware/validate';
 import { createBranchAdminSchema } from '../staff/staff.schemas';
@@ -15,7 +15,7 @@ const byId = validate({ params: idParamsSchema });
 branchesRouter.get(
   '/admin/branches/options',
   authenticate,
-  requireAllBranches,
+  requireAllBranchAppointmentAccess,
   branchesController.options,
 );
 

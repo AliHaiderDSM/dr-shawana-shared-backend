@@ -7,6 +7,7 @@ import { periodProblem, sendReport, type Report } from '../../lib/report';
 import { today } from '../../lib/validation';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
+import { requireAllBranchAppointmentAccess } from '../../middleware/requireAllBranchAppointmentAccess';
 import { requirePermission } from '../../middleware/requirePermission';
 import { requireRole } from '../../middleware/requireRole';
 import { validate, validQuery } from '../../middleware/validate';
@@ -108,7 +109,7 @@ mount('expenses', requirePermission('expenses.view'), expensesReportQuerySchema,
 reportsRouter.get(
   '/admin/reports/appointment-payments',
   authenticate,
-  requireRole('super_admin'),
+  requireAllBranchAppointmentAccess,
   validate({ query: appointmentPaymentsQuerySchema }),
   async (req, res) => {
     const query = validQuery(req, appointmentPaymentsQuerySchema);

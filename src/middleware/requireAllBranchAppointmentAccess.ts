@@ -1,0 +1,16 @@
+import { type RequestHandler } from 'express';
+import { AppError } from '../lib/errors';
+import { type Role } from '../lib/permissions';
+
+const REPORT_ROLES: ReadonlySet<Role> = new Set(['branch_admin', 'accountant', 'payment_approver']);
+
+export function hasAllBranchAppointmentAccess(auth: Express.AuthContext | undefined): boolean {
+  if (!auth) return false;
+  return Boolean(auth.isSuperAdmin || auth.canBookAllBranches || REPORT_ROLES.has(auth.role));
+}
+
+export const requireAllBranchAppointmentAccess: RequestHandler = (req, _res, next) => {
+  if (!req.auth) return next(AppError.unauthorized());
+  if (hasAllBranchAppointmentAccess(req.auth)) return next();
+  return next(AppError.forbidden('You cannot view appointment payments across branches'));
+};
