@@ -50,10 +50,7 @@ export interface ReplacementProductLine {
 
 const trim = (value: string | number) => Number(value).toString();
 
-const SOLD_PIECES = `(ii.sale_id = $SALE
-    OR ii.sale_return_item_id IN (SELECT ri.id FROM sale_return_items ri
-                                    JOIN sale_returns r ON r.id = ri.sale_return_id
-                                   WHERE r.sale_id = $SALE))
+const SOLD_PIECES = `ii.sale_id = $SALE
    AND ii.deleted_at IS NULL
    AND NOT EXISTS (SELECT 1 FROM inventory_item_events re
                     WHERE re.item_id = ii.id AND re.reference_type = 'sale_replacement' AND re.type = 'sold'
