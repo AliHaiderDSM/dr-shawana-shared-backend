@@ -1,4 +1,5 @@
 import { branchFolder } from '../../lib/branch-folder';
+import { saleReplacements, saleSummaries } from '../returns/sale-links';
 import { In, type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import { branchScopedRepository } from '../../database/branch-scoped.repository';
 import { repo, withTransaction } from '../../database/transaction';
@@ -818,9 +819,7 @@ export const salesService = {
     const refundOf = (saleId: string) => new Decimal(refunds.find((x) => x.saleId === saleId)?.amount ?? 0);
     const returnsOf = (saleId: string) => refunds.find((x) => x.saleId === saleId);
     const staffIds = [
-      ...new Set(
-        rows.flatMap((r) => [r.createdBy, r.deletedBy]).filter((x): x is string => Boolean(x)),
-      ),
+      ...new Set(rows.flatMap((r) => [r.createdBy, r.deletedBy]).filter((x): x is string => Boolean(x))),
     ];
     const staff = staffIds.length
       ? ((await AppDataSource.query(
@@ -842,6 +841,8 @@ export const salesService = {
     };
     const itemDiscountOf = (saleId: string) =>
       lines.filter((l) => l.saleId === saleId).reduce((sum, l) => sum.plus(l.discountAmount), new Decimal(0));
+    const replacements = await saleReplacements(rows.map((r) => r.id));
+    const labels = await saleSummaries(rows.map((r) => r.id));
     return {
       items: rows.map((r) => {
         const {
@@ -866,6 +867,8 @@ export const salesService = {
           deletedByName: enteredBy(r.deletedBy),
           returns: returnsOf(r.id)?.count ?? 0,
           returnedQty: new Decimal(returnsOf(r.id)?.qty ?? 0).toFixed(3),
+          labels: labels.get(r.id)?.labels ?? [],
+          replacements: replacements.get(r.id) ?? [],
           netAmount: toMoney(r.total),
         };
       }),

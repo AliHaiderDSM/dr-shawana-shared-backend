@@ -16435,6 +16435,44 @@
                   "name",
                   "phone"
                 ]
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "products": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "totalQty": {
+                    "type": "string"
+                  },
+                  "total": {
+                    "type": "string"
+                  },
+                  "received": {
+                    "type": "string"
+                  },
+                  "remaining": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "products",
+                  "labels",
+                  "totalQty",
+                  "total",
+                  "received",
+                  "remaining"
+                ],
+                "description": "The original sale: products, labels and amounts (list only)"
               }
             },
             "required": [
@@ -58274,6 +58312,70 @@
                             "example": "10.000",
                             "description": "Pieces brought back on those returns"
                           },
+                          "labels": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Labels of the pieces sold on this sale"
+                          },
+                          "replacements": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "replacementNo": {
+                                  "type": "string"
+                                },
+                                "date": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string"
+                                },
+                                "sentOn": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string"
+                                },
+                                "products": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "labels": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "totalQty": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "replacementNo",
+                                "date",
+                                "status",
+                                "sentOn",
+                                "reason",
+                                "products",
+                                "labels",
+                                "totalQty"
+                              ]
+                            },
+                            "description": "Replacements of this sale, except rejected ones"
+                          },
                           "netAmount": {
                             "type": "string",
                             "example": "1250.50",
@@ -58317,6 +58419,8 @@
                           "enteredBy",
                           "returns",
                           "returnedQty",
+                          "labels",
+                          "replacements",
                           "netAmount"
                         ]
                       }

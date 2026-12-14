@@ -156,11 +156,9 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
   };
 }
 
-const SALE_LABELS = `(SELECT string_agg(z.name || ': ' || z.serials, '; ' ORDER BY z.name)
-   FROM (SELECT pr.name, string_agg(ii.serial, ', ' ORDER BY ii.serial_no) AS serials
-           FROM inventory_items ii JOIN products pr ON pr.id = ii.product_id
-          WHERE ii.sale_id = s.id AND ii.deleted_at IS NULL
-          GROUP BY pr.name) z)`;
+const SALE_LABELS = `(SELECT string_agg(ii.serial, ', ' ORDER BY ii.serial_no)
+   FROM inventory_items ii
+  WHERE ii.sale_id = s.id AND ii.deleted_at IS NULL)`;
 
 const trimNumber = (value: unknown) => (value === null || value === undefined ? null : String(Number(value)));
 

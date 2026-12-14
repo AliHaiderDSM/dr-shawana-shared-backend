@@ -78,12 +78,37 @@ registry.registerPath({
               discountTotal: moneyOutput.openapi({ description: 'Item discounts plus the sale discount' }),
               refund: moneyOutput.openapi({ description: 'Money refunded on returns of this sale' }),
               enteredBy: z.string().nullable().openapi({ description: 'Staff who entered the sale' }),
-              deletedAt: z.iso.datetime().nullable().optional().openapi({ description: 'When the sale was deleted (deleted view only)' }),
-              deletedByName: z.string().nullable().optional().openapi({ description: 'Staff who deleted the sale (deleted view only)' }),
+              deletedAt: z.iso
+                .datetime()
+                .nullable()
+                .optional()
+                .openapi({ description: 'When the sale was deleted (deleted view only)' }),
+              deletedByName: z
+                .string()
+                .nullable()
+                .optional()
+                .openapi({ description: 'Staff who deleted the sale (deleted view only)' }),
               returns: z.number().int().openapi({ description: 'Returns recorded on this sale' }),
               returnedQty: quantityOutput.openapi({ description: 'Pieces brought back on those returns' }),
+              labels: z.array(z.string()).openapi({ description: 'Labels of the pieces sold on this sale' }),
+              replacements: z
+                .array(
+                  z.object({
+                    id: z.uuid(),
+                    replacementNo: z.string(),
+                    date: z.string(),
+                    status: z.string(),
+                    sentOn: z.string().nullable(),
+                    reason: z.string(),
+                    products: z.string().nullable(),
+                    labels: z.array(z.string()),
+                    totalQty: z.string(),
+                  }),
+                )
+                .openapi({ description: 'Replacements of this sale, except rejected ones' }),
               netAmount: moneyOutput.openapi({
-                description: 'Net bill after discount (Actual − Discount); refunds are shown apart and are not taken off',
+                description:
+                  'Net bill after discount (Actual − Discount); refunds are shown apart and are not taken off',
               }),
             }),
           ),

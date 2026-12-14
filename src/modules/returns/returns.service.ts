@@ -12,6 +12,7 @@ import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { auditService } from '../audit/audit.service';
 import { Branch } from '../branches/branch.entity';
 import { inventoryItemsService } from '../inventory/inventory-items.service';
+import { saleSummaries } from './sale-links';
 import { stockLedger } from '../inventory/stock-ledger';
 import { Sale } from '../sales/sale.entity';
 import { nextSequence } from '../sequences/sequences';
@@ -464,10 +465,16 @@ export const returnsService = {
       saleReturnItemIds: items.flatMap((r) => (r.items ?? []).map((i) => i.id)),
     });
     const serialOf = new Map(pieces.map((p) => [p.saleReturnItemId, p.serial]));
+    const summaries = await saleSummaries(items.map((r) => r.saleId));
     return {
       items: items.map((record) => {
         const dto = toReturnDto(record);
-        return { ...dto, items: dto.items.map((i) => ({ ...i, serial: serialOf.get(i.id) ?? null })) };
+        const summary = summaries.get(record.saleId);
+        return {
+          ...dto,
+          sale: dto.sale && summary ? { ...dto.sale, summary } : dto.sale,
+          items: dto.items.map((i) => ({ ...i, serial: serialOf.get(i.id) ?? null })),
+        };
       }),
       meta,
     };

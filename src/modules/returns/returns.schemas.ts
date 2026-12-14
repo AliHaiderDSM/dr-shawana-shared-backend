@@ -176,7 +176,20 @@ export const saleReturnSchema = registry.register(
         invoiceNo: z.string(),
         date: z.string(),
         saleType: z.string(),
-        patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }).nullable(),
+        patient: z
+          .object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() })
+          .nullable(),
+        summary: z
+          .object({
+            products: z.string().nullable(),
+            labels: z.array(z.string()),
+            totalQty: z.string(),
+            total: z.string(),
+            received: z.string(),
+            remaining: z.string(),
+          })
+          .optional()
+          .openapi({ description: 'The original sale: products, labels and amounts (list only)' }),
       })
       .nullable(),
     date: z.string(),
