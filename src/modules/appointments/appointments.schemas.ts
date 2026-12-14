@@ -211,6 +211,10 @@ export const appointmentListQuerySchema = listQuerySchema(
     .enum(['true', 'false'])
     .optional()
     .openapi({ description: 'true: only repeat visits, false: only main appointments' }),
+  deleted: z
+    .enum(['true', 'false'])
+    .optional()
+    .openapi({ description: 'true: only deleted appointments (branch admin / super admin only)' }),
 });
 
 export const otherBranchesQuerySchema = appointmentListQuerySchema.extend({
@@ -384,6 +388,16 @@ export const appointmentSchema = registry.register(
       .nullable()
       .optional()
       .openapi({ description: 'Staff member who entered the appointment (list only)' }),
+    deletedAt: z
+      .iso.datetime()
+      .nullable()
+      .optional()
+      .openapi({ description: 'When the appointment was deleted (deleted view only)' }),
+    deletedByName: z
+      .string()
+      .nullable()
+      .optional()
+      .openapi({ description: 'Staff member who deleted the appointment (deleted view only)' }),
   }),
 );
 

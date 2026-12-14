@@ -78,10 +78,13 @@ appointmentsRouter.get(
   can('view'),
   validate({ query: appointmentListQuerySchema }),
   async (req, res) => {
-    const { items, meta } = await appointmentsService.list(
-      await viewerOf(req),
-      validQuery(req, appointmentListQuerySchema),
-    );
+    const query = validQuery(req, appointmentListQuerySchema);
+    if (query.deleted === 'true') {
+      const actor = actorFrom(req);
+      if (actor.role !== 'branch_admin' && actor.role !== 'super_admin')
+        throw AppError.forbidden('Only branch admins can view deleted appointments');
+    }
+    const { items, meta } = await appointmentsService.list(await viewerOf(req), query);
     sendOk(res, items, meta);
   },
 );

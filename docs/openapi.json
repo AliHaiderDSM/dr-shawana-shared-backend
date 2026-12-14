@@ -6544,6 +6544,21 @@
               "null"
             ],
             "description": "Staff member who entered the appointment (list only)"
+          },
+          "deletedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the appointment was deleted (deleted view only)"
+          },
+          "deletedByName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Staff member who deleted the appointment (deleted view only)"
           }
         },
         "required": [
@@ -38033,6 +38048,20 @@
             "description": "true: only repeat visits, false: only main appointments",
             "name": "repeat",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true: only deleted appointments (branch admin / super admin only)"
+            },
+            "required": false,
+            "description": "true: only deleted appointments (branch admin / super admin only)",
+            "name": "deleted",
+            "in": "query"
           }
         ],
         "responses": {
@@ -38875,6 +38904,20 @@
                 "true",
                 "false"
               ],
+              "description": "true: only deleted appointments (branch admin / super admin only)"
+            },
+            "required": false,
+            "description": "true: only deleted appointments (branch admin / super admin only)",
+            "name": "deleted",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
               "description": "true: only the appointments the caller booked"
             },
             "required": false,
@@ -39176,6 +39219,20 @@
             "description": "true: only repeat visits, false: only main appointments",
             "name": "repeat",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true: only deleted appointments (branch admin / super admin only)"
+            },
+            "required": false,
+            "description": "true: only deleted appointments (branch admin / super admin only)",
+            "name": "deleted",
+            "in": "query"
           }
         ],
         "responses": {
@@ -39470,6 +39527,20 @@
             "required": false,
             "description": "true: only repeat visits, false: only main appointments",
             "name": "repeat",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true: only deleted appointments (branch admin / super admin only)"
+            },
+            "required": false,
+            "description": "true: only deleted appointments (branch admin / super admin only)",
+            "name": "deleted",
             "in": "query"
           }
         ],

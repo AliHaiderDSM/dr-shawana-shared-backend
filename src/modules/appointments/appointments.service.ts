@@ -363,6 +363,7 @@ async function saveAttachments(
 export const appointmentsService = {
   async list(viewer: Viewer, query: AppointmentListQuery) {
     const qb = appointmentsWithParties(viewer);
+    if (query.deleted === 'true') qb.withDeleted().andWhere('a.deletedAt IS NOT NULL');
     if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.patientId) qb.andWhere('a.patientId = :patientId', { patientId: query.patientId });
     if (query.patientNo) qb.andWhere('patient.patientNo = :patientNo', { patientNo: query.patientNo });
@@ -413,10 +414,20 @@ export const appointmentsService = {
         )
       : [];
     const creatorName = new Map(creators.map((c) => [c.id, c.name]));
+    const deleterIds = [...new Set(items.flatMap((i) => (i.deletedBy ? [i.deletedBy] : [])))];
+    const deleters: { id: string; name: string }[] = deleterIds.length
+      ? await AppDataSource.query(
+          `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
+          [deleterIds],
+        )
+      : [];
+    const deleterName = new Map(deleters.map((d) => [d.id, d.name]));
     return {
       items: items.map((i) => ({
         ...toAppointmentDto(i, paid.get(i.id)),
         createdByName: (i.createdBy ? creatorName.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
+        deletedAt: i.deletedAt ? new Date(i.deletedAt).toISOString() : null,
+        deletedByName: (i.deletedBy ? deleterName.get(i.deletedBy) : undefined) ?? null,
       })),
       meta,
     };
