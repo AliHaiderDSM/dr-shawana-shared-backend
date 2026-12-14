@@ -210,10 +210,6 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
   };
 }
 
-const SALE_LABELS = `(SELECT string_agg(ii.serial, ', ' ORDER BY ii.serial_no)
-   FROM inventory_items ii
-  WHERE ii.sale_id = s.id AND ii.deleted_at IS NULL)`;
-
 const REPLACEMENT_STATES: Record<string, string> = {
   pending_approval: 'Replacement · waiting for approval',
   approved: 'Replacement · approved, not sent',
@@ -376,7 +372,6 @@ export const reportsService = {
               (SELECT string_agg(x.name || ' x ' || trim_scale(x.qty)::text, ', ' ORDER BY x.name)
                  FROM (SELECT pr.name, SUM(si.qty) AS qty FROM sale_items si JOIN products pr ON pr.id = si.product_id
                         WHERE si.sale_id = s.id AND si.deleted_at IS NULL GROUP BY pr.name) x) AS products,
-              ${SALE_LABELS} AS labels,
               s.total_qty::text AS "totalQty", s.subtotal::text AS "subAmount",
               s.discount_amount::text AS discount, s.total::text AS total,
               s.received::text AS received, s.remaining::text AS remaining,
@@ -409,7 +404,6 @@ export const reportsService = {
         { key: 'saleType', label: 'Sale Type' },
         { key: 'city', label: 'Sale City' },
         { key: 'products', label: 'Products' },
-        { key: 'labels', label: 'Labels' },
         { key: 'totalQty', label: 'Total Qty' },
         { key: 'subAmount', label: 'Total Amount' },
         { key: 'discount', label: 'Discount' },
@@ -439,7 +433,6 @@ export const reportsService = {
           customerCity: row.customerCity,
           saleType: 'Replacement',
           products: r.products,
-          labels: r.labels.join(', ') || null,
           totalQty: r.totalQty,
           payment: replacementState(r.status),
         })),
