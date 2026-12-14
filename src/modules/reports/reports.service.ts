@@ -519,7 +519,10 @@ export const reportsService = {
                          WHERE y.appointment_id = a.id AND y.deleted_at IS NULL), '') AS methods,
               COALESCE((SELECT SUM(y.amount) FROM appointment_payments y
                          WHERE y.appointment_id = a.id AND y.deleted_at IS NULL
-                           AND ($${methodParam}::text IS NULL OR y.method::text = $${methodParam})), 0)::numeric(12,2)::text AS amount
+                           AND ($${methodParam}::text IS NULL OR y.method::text = $${methodParam})), 0)::numeric(12,2)::text AS amount,
+              COALESCE((SELECT string_agg(DISTINCT s.account_name, ', ') FROM appointment_payments y
+                         JOIN account_sheets s ON s.id = y.account_sheet_id
+                        WHERE y.appointment_id = a.id AND y.deleted_at IS NULL), '') AS account
          FROM appointments a
          JOIN patients p ON p.id = a.patient_id
          JOIN doctors d ON d.id = a.doctor_id
@@ -543,6 +546,7 @@ export const reportsService = {
         { key: 'visitType', label: 'New / Followup' },
         { key: 'methods', label: 'Payment' },
         { key: 'amount', label: 'Amount' },
+        { key: 'account', label: 'Account' },
         { key: 'issues', label: 'Issues' },
         { key: 'status', label: 'Status' },
       ],
