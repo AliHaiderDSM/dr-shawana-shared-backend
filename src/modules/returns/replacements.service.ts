@@ -25,6 +25,7 @@ import { SaleReplacementFile } from './sale-replacement-file.entity';
 import { SaleReplacementItem } from './sale-replacement-item.entity';
 import { SaleReplacement } from './sale-replacement.entity';
 import { SaleReturn, type ReturnReason } from './sale-return.entity';
+import { saleSummaries } from './sale-links';
 import { phoneLike } from '../patients/phone';
 
 export const REPLACEMENT_REFERENCE = 'sale_replacement';
@@ -444,8 +445,13 @@ export const replacementsService = {
       repo(SaleReplacement).manager,
       items.map((r) => r.id),
     );
+    const summaries = await saleSummaries(items.map((r) => r.saleId));
     return {
-      items: items.map((r) => ({ ...toReplacementDto(r), labels: labels.get(r.id) ?? [] })),
+      items: items.map((r) => ({
+        ...toReplacementDto(r),
+        labels: labels.get(r.id) ?? [],
+        saleSummary: summaries.get(r.saleId),
+      })),
       meta,
     };
   },

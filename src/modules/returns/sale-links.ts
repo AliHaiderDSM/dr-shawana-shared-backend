@@ -3,8 +3,13 @@ import { AppDataSource } from '../../database/data-source';
 const REPLACEMENT_REFERENCE = 'sale_replacement';
 
 export interface SaleSummaryLine {
+  productId: string;
   name: string;
   qty: string;
+  unitPrice: string;
+  grossAmount: string;
+  discount: string;
+  lineTotal: string;
   labels: string[];
 }
 
@@ -12,7 +17,12 @@ export interface SaleSummary {
   products: string | null;
   labels: string[];
   lines: SaleSummaryLine[];
+  saleType: string;
+  paymentStatus: string;
   totalQty: string;
+  grossAmount: string;
+  saleDiscount: string;
+  discountTotal: string;
   total: string;
   received: string;
   remaining: string;
@@ -32,6 +42,16 @@ export interface SaleReplacementLine {
 
 const trim = (value: string | number) => Number(value).toString();
 
+const SOLD_PIECES = `(ii.sale_id = $SALE
+    OR ii.sale_return_item_id IN (SELECT ri.id FROM sale_return_items ri
+                                    JOIN sale_returns r ON r.id = ri.sale_return_id
+                                   WHERE r.sale_id = $SALE))
+   AND ii.deleted_at IS NULL`;
+
+const soldPieces = (sale: string) => SOLD_PIECES.replaceAll('$SALE', sale);
+
+const money = (value: string | number) => Number(value).toFixed(2);
+
 export async function saleSummaries(saleIds: string[]) {
   const summaries = new Map<string, SaleSummary>();
   const ids = [...new Set(saleIds)];
@@ -39,43 +59,64 @@ export async function saleSummaries(saleIds: string[]) {
   const rows = (await AppDataSource.query(
     `SELECT s.id,
             (SELECT string_agg(x.name || ' x ' || trim_scale(x.qty)::text, ', ' ORDER BY x.name)
-               FROM (SELECT COALESCE(pr.name, bu.name, 'Item') AS name, SUM(si.qty) AS qty
-                       FROM sale_items si
-                       LEFT JOIN products pr ON pr.id = si.product_id
-                       LEFT JOIN bundles bu ON bu.id = si.bundle_id
+               FROM (SELECT pr.name, SUM(si.qty) AS qty
+                       FROM sale_items si JOIN products pr ON pr.id = si.product_id
                       WHERE si.sale_id = s.id AND si.deleted_at IS NULL
                       GROUP BY 1) x) AS products,
             COALESCE((SELECT array_agg(ii.serial ORDER BY ii.serial_no) FROM inventory_items ii
-                       WHERE ii.sale_id = s.id AND ii.deleted_at IS NULL), '{}') AS labels,
-            s.total_qty::text AS "totalQty", s.total::text AS total,
-            s.received::text AS received, s.remaining::text AS remaining
+                       WHERE ${soldPieces('s.id')}), '{}') AS labels,
+            s.sale_type::text AS "saleType", s.payment_status::text AS "paymentStatus",
+            s.total_qty::text AS "totalQty", s.discount_amount::text AS "saleDiscount",
+            s.total::text AS total, s.received::text AS received, s.remaining::text AS remaining
        FROM sales s
       WHERE s.id = ANY($1::uuid[])`,
     [ids],
-  )) as (Omit<SaleSummary, 'lines'> & { id: string })[];
+  )) as (Omit<SaleSummary, 'lines' | 'grossAmount' | 'discountTotal'> & { id: string })[];
   const lines = (await AppDataSource.query(
-    `SELECT x.sale_id AS "saleId", x.name, trim_scale(x.qty)::text AS qty,
+    `WITH x AS (
+       SELECT si.sale_id, si.product_id, SUM(si.qty) AS qty,
+              SUM(si.qty * si.unit_price) AS gross, SUM(si.discount_amount) AS discount,
+              SUM(si.line_total) AS line_total
+         FROM sale_items si
+        WHERE si.sale_id = ANY($1::uuid[]) AND si.deleted_at IS NULL
+        GROUP BY si.sale_id, si.product_id)
+     SELECT x.sale_id AS "saleId", x.product_id AS "productId", pr.name,
+            trim_scale(x.qty)::text AS qty,
+            (CASE WHEN x.qty = 0 THEN 0 ELSE x.gross / x.qty END)::text AS "unitPrice",
+            x.gross::text AS "grossAmount", x.discount::text AS discount, x.line_total::text AS "lineTotal",
             COALESCE((SELECT array_agg(ii.serial ORDER BY ii.serial_no)
                         FROM inventory_items ii JOIN products ip ON ip.id = ii.product_id
-                       WHERE ii.sale_id = x.sale_id AND ii.deleted_at IS NULL
-                         AND lower(trim(ip.name)) = lower(trim(x.name))), '{}') AS labels
-       FROM (SELECT si.sale_id, COALESCE(pr.name, bu.name, 'Item') AS name, SUM(si.qty) AS qty
-               FROM sale_items si
-               LEFT JOIN products pr ON pr.id = si.product_id
-               LEFT JOIN bundles bu ON bu.id = si.bundle_id
-              WHERE si.sale_id = ANY($1::uuid[]) AND si.deleted_at IS NULL
-              GROUP BY si.sale_id, 2) x
-      ORDER BY x.name`,
+                       WHERE ${soldPieces('x.sale_id')}
+                         AND (ii.product_id = x.product_id
+                              OR ii.product_id = pr.origin_product_id
+                              OR ip.origin_product_id = x.product_id
+                              OR lower(trim(ip.name)) = lower(trim(pr.name)))), '{}') AS labels
+       FROM x JOIN products pr ON pr.id = x.product_id
+      ORDER BY pr.name`,
     [ids],
   )) as (SaleSummaryLine & { saleId: string })[];
   for (const { id, ...summary } of rows) {
+    const mine = lines
+      .filter((l) => l.saleId === id)
+      .map(({ saleId: _saleId, ...line }) => ({
+        ...line,
+        unitPrice: money(line.unitPrice),
+        grossAmount: money(line.grossAmount),
+        discount: money(line.discount),
+        lineTotal: money(line.lineTotal),
+      }));
+    const gross = mine.reduce((sum, l) => sum + Number(l.grossAmount), 0);
+    const itemDiscount = mine.reduce((sum, l) => sum + Number(l.discount), 0);
     summaries.set(id, {
       ...summary,
-      lines: lines.filter((l) => l.saleId === id).map(({ saleId: _saleId, ...line }) => line),
+      lines: mine,
       totalQty: trim(summary.totalQty),
-      total: Number(summary.total).toFixed(2),
-      received: Number(summary.received).toFixed(2),
-      remaining: Number(summary.remaining).toFixed(2),
+      grossAmount: money(gross),
+      saleDiscount: money(summary.saleDiscount),
+      discountTotal: money(itemDiscount + Number(summary.saleDiscount)),
+      total: money(summary.total),
+      received: money(summary.received),
+      remaining: money(summary.remaining),
     });
   }
   return summaries;

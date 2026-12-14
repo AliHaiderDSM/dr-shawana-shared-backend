@@ -162,6 +162,35 @@ export const returnItemSchema = z.object({
   serial: z.string().nullable().optional().openapi({ description: 'The returned label' }),
 });
 
+export const saleSummarySchema = registry.register(
+  'SaleSummary',
+  z.object({
+    products: z.string().nullable(),
+    labels: z.array(z.string()),
+    lines: z.array(
+      z.object({
+        productId: z.uuid(),
+        name: z.string(),
+        qty: z.string(),
+        unitPrice: z.string(),
+        grossAmount: z.string(),
+        discount: z.string(),
+        lineTotal: z.string(),
+        labels: z.array(z.string()),
+      }),
+    ),
+    saleType: z.string(),
+    paymentStatus: z.string(),
+    totalQty: z.string(),
+    grossAmount: z.string(),
+    saleDiscount: z.string(),
+    discountTotal: z.string(),
+    total: z.string(),
+    received: z.string(),
+    remaining: z.string(),
+  }),
+);
+
 export const saleReturnSchema = registry.register(
   'SaleReturn',
   z.object({
@@ -179,16 +208,7 @@ export const saleReturnSchema = registry.register(
         patient: z
           .object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() })
           .nullable(),
-        summary: z
-          .object({
-            products: z.string().nullable(),
-            labels: z.array(z.string()),
-            lines: z.array(z.object({ name: z.string(), qty: z.string(), labels: z.array(z.string()) })),
-            totalQty: z.string(),
-            total: z.string(),
-            received: z.string(),
-            remaining: z.string(),
-          })
+        summary: saleSummarySchema
           .optional()
           .openapi({ description: 'The original sale: products, labels and amounts (list only)' }),
       })

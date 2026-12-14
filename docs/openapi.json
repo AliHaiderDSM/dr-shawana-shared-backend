@@ -16369,6 +16369,110 @@
           }
         }
       },
+      "SaleSummary": {
+        "type": "object",
+        "properties": {
+          "products": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "qty": {
+                  "type": "string"
+                },
+                "unitPrice": {
+                  "type": "string"
+                },
+                "grossAmount": {
+                  "type": "string"
+                },
+                "discount": {
+                  "type": "string"
+                },
+                "lineTotal": {
+                  "type": "string"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "productId",
+                "name",
+                "qty",
+                "unitPrice",
+                "grossAmount",
+                "discount",
+                "lineTotal",
+                "labels"
+              ]
+            }
+          },
+          "saleType": {
+            "type": "string"
+          },
+          "paymentStatus": {
+            "type": "string"
+          },
+          "totalQty": {
+            "type": "string"
+          },
+          "grossAmount": {
+            "type": "string"
+          },
+          "saleDiscount": {
+            "type": "string"
+          },
+          "discountTotal": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "received": {
+            "type": "string"
+          },
+          "remaining": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "products",
+          "labels",
+          "lines",
+          "saleType",
+          "paymentStatus",
+          "totalQty",
+          "grossAmount",
+          "saleDiscount",
+          "discountTotal",
+          "total",
+          "received",
+          "remaining"
+        ]
+      },
       "SaleReturn": {
         "type": "object",
         "properties": {
@@ -16437,68 +16541,14 @@
                 ]
               },
               "summary": {
-                "type": "object",
-                "properties": {
-                  "products": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SaleSummary"
                   },
-                  "labels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "lines": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        },
-                        "qty": {
-                          "type": "string"
-                        },
-                        "labels": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "name",
-                        "qty",
-                        "labels"
-                      ]
-                    }
-                  },
-                  "totalQty": {
-                    "type": "string"
-                  },
-                  "total": {
-                    "type": "string"
-                  },
-                  "received": {
-                    "type": "string"
-                  },
-                  "remaining": {
-                    "type": "string"
+                  {
+                    "description": "The original sale: products, labels and amounts (list only)"
                   }
-                },
-                "required": [
-                  "products",
-                  "labels",
-                  "lines",
-                  "totalQty",
-                  "total",
-                  "received",
-                  "remaining"
-                ],
-                "description": "The original sale: products, labels and amounts (list only)"
+                ]
               }
             },
             "required": [
@@ -20072,6 +20122,16 @@
               ]
             },
             "description": "Labels sent, per product (list only)"
+          },
+          "saleSummary": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleSummary"
+              },
+              {
+                "description": "The original sale: products, prices, labels and amounts (list only)"
+              }
+            ]
           },
           "totalQty": {
             "type": "string",

@@ -11,6 +11,7 @@ import {
 import { serialsInput } from '../inventory/inventory-items.schemas';
 import { REPLACEMENT_STATUSES } from './sale-replacement.entity';
 import { RETURN_REASONS } from './sale-return.entity';
+import { saleSummarySchema } from './returns.schemas';
 
 export const DIRECT_REPLACEMENT_REASONS = ['damaged', 'wrong_item', 'other'] as const;
 
@@ -129,6 +130,9 @@ export const saleReplacementSchema = registry.register(
       .array(z.object({ name: z.string(), serials: z.array(z.string()) }))
       .optional()
       .openapi({ description: 'Labels sent, per product (list only)' }),
+    saleSummary: saleSummarySchema
+      .optional()
+      .openapi({ description: 'The original sale: products, prices, labels and amounts (list only)' }),
     totalQty: quantityOutput,
     createdBy: z.uuid().nullable(),
     createdAt: z.iso.datetime(),
