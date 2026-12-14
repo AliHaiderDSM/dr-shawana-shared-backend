@@ -198,6 +198,9 @@ appointmentsRouter.post(
   async (req, res) => {
     const input = validBody(req, createAppointmentSchema);
     const actor = actorFrom(req);
+    if (actor.role === 'doctor' && !req.auth?.canBookAppointments) {
+      throw AppError.forbidden('This doctor account is not allowed to book appointments');
+    }
     if (input.payments.length > 0 && !hasPermission(actor.role, 'appointmentPayments.create')) {
       throw AppError.forbidden('You cannot record appointment payments');
     }

@@ -49,6 +49,7 @@ export function toStaffDto(profile: StaffProfile) {
     status: profile.status,
     mustChangePassword: profile.mustChangePassword,
     canBookAllBranches: profile.canBookAllBranches,
+    canBookAppointments: profile.canBookAppointments,
     lastLoginAt: profile.lastLoginAt,
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt,

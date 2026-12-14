@@ -263,6 +263,9 @@
           },
           "canBookAllBranches": {
             "type": "boolean"
+          },
+          "canBookAppointments": {
+            "type": "boolean"
           }
         }
       },
@@ -393,6 +396,9 @@
           "canBookAllBranches": {
             "type": "boolean"
           },
+          "canBookAppointments": {
+            "type": "boolean"
+          },
           "lastLoginAt": {
             "type": [
               "string",
@@ -424,6 +430,7 @@
           "status",
           "mustChangePassword",
           "canBookAllBranches",
+          "canBookAppointments",
           "lastLoginAt",
           "createdAt",
           "updatedAt"

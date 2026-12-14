@@ -8,6 +8,7 @@ declare global {
       branchId: string | null;
       isSuperAdmin: boolean;
       canBookAllBranches?: boolean;
+      canBookAppointments?: boolean;
       sessionId?: string | null;
     }
 

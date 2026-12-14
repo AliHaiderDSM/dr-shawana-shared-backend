@@ -253,6 +253,14 @@ describe('appointments and payments', () => {
       booking({ doctorId: otherDoctorId, timeFrom: '18:00', timeTo: '18:30' }),
     );
     expect(forOther.status).toBe(403);
+    const blocked = await api('post', '/branch/appointments', doctorUser).send(
+      booking({ timeFrom: '18:00', timeTo: '18:30' }),
+    );
+    expect(blocked.status).toBe(403);
+
+    await api('patch', `/branch/staff/${doctorUser.id}`, admin)
+      .send({ canBookAppointments: true })
+      .expect(200);
     const own = await api('post', '/branch/appointments', doctorUser).send(
       booking({ timeFrom: '18:00', timeTo: '18:30' }),
     );

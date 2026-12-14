@@ -574,12 +574,14 @@ export const reportsService = {
       `SELECT a.id, a.branch_id AS "branchId", b.code AS branch, 'APP#' || a.appointment_no || COALESCE('.' || a.repeat_no, '') AS "appointmentNo", to_char(a.date, 'YYYY-MM-DD') AS date,
               p.name AS patient, p.phone, d.display_name AS doctor, a.mode, a.status, a.patient_city AS city,
               string_agg(DISTINCT y.method::text, ', ') AS methods,
+              COALESCE(string_agg(DISTINCT s.account_name, ', '), '') AS account,
               to_char(MAX(y.date), 'YYYY-MM-DD') AS "lastPaymentDate", SUM(y.amount)::numeric(12,2)::text AS amount
          FROM appointment_payments y
          JOIN appointments a ON a.id = y.appointment_id
          JOIN patients p ON p.id = a.patient_id
          JOIN doctors d ON d.id = a.doctor_id
          JOIN branches b ON b.id = a.branch_id
+         LEFT JOIN account_sheets s ON s.id = y.account_sheet_id
         ${f.where}
         GROUP BY b.code, a.id, p.id, d.id
         ORDER BY a.date DESC, a.appointment_no DESC`,
@@ -597,6 +599,7 @@ export const reportsService = {
         { key: 'mode', label: 'Online / Physical' },
         { key: 'status', label: 'Status' },
         { key: 'methods', label: 'Payment' },
+        { key: 'account', label: 'Account' },
         { key: 'lastPaymentDate', label: 'Paid On' },
         { key: 'amount', label: 'Amount' },
       ],

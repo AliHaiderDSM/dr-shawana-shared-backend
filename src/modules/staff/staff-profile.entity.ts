@@ -63,6 +63,9 @@ export class StaffProfile extends AuditedEntity {
   @Column({ name: 'can_book_all_branches', type: 'boolean', default: false })
   canBookAllBranches: boolean;
 
+  @Column({ name: 'can_book_appointments', type: 'boolean', default: false })
+  canBookAppointments: boolean;
+
   @Column({ name: 'must_change_password', type: 'boolean', default: true })
   mustChangePassword: boolean;
 
