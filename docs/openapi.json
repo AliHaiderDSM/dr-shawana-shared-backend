@@ -58444,6 +58444,36 @@
                                     "type": "string"
                                   }
                                 },
+                                "lines": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "productId": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "qty": {
+                                        "type": "string"
+                                      },
+                                      "labels": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "productId",
+                                      "name",
+                                      "qty",
+                                      "labels"
+                                    ]
+                                  }
+                                },
                                 "totalQty": {
                                   "type": "string"
                                 }
@@ -58457,6 +58487,7 @@
                                 "reason",
                                 "products",
                                 "labels",
+                                "lines",
                                 "totalQty"
                               ]
                             },
@@ -69405,13 +69436,14 @@
               "type": "string",
               "enum": [
                 "list",
-                "products"
+                "products",
+                "lines"
               ],
               "default": "list",
-              "description": "list: one Products cell per sale; products: posSoft layout with a name, Qty and Price column for every product"
+              "description": "list: one Products cell per sale; products: posSoft layout with a name, Qty and Price column for every product; lines: one row per product (price, discount, labels) with each replacement below its sale"
             },
             "required": false,
-            "description": "list: one Products cell per sale; products: posSoft layout with a name, Qty and Price column for every product",
+            "description": "list: one Products cell per sale; products: posSoft layout with a name, Qty and Price column for every product; lines: one row per product (price, discount, labels) with each replacement below its sale",
             "name": "layout",
             "in": "query"
           }

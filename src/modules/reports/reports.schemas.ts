@@ -25,9 +25,9 @@ export const saleProductsQuerySchema = z.object({
   createdFrom: dateInput.optional(),
   createdTo: dateInput.optional(),
   createdBy: z.uuid().optional(),
-  layout: z.enum(['list', 'products']).default('list').openapi({
+  layout: z.enum(['list', 'products', 'lines']).default('list').openapi({
     description:
-      'list: one Products cell per sale; products: posSoft layout with a name, Qty and Price column for every product',
+      'list: one Products cell per sale; products: posSoft layout with a name, Qty and Price column for every product; lines: one row per product (price, discount, labels) with each replacement below its sale',
   }),
 });
 

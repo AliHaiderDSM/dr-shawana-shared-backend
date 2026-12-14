@@ -2,7 +2,7 @@ import { AppDataSource } from '../../database/data-source';
 import { AppError } from '../../lib/errors';
 import type { Role } from '../../lib/permissions';
 import { CLINIC_TIME_ZONE } from '../../lib/validation';
-import { saleReplacements } from '../returns/sale-links';
+import { saleReplacements, saleSummaries } from '../returns/sale-links';
 import { isDispatchBranch } from './fulfilment';
 import type { GDN_REPORT_TYPES } from './sales.schemas';
 
@@ -196,6 +196,7 @@ export const gdnReportService = {
         )) as { saleId: string; name: string; serials: string[] }[])
       : [];
     const replacements = await saleReplacements(rows.map((r) => r.id));
+    const summaries = await saleSummaries(rows.map((r) => r.id));
     const orders = rows.map((r) => {
       const office = r.saleType === 'office';
       const fromBefore = !office && r.date < from;
@@ -227,6 +228,8 @@ export const gdnReportService = {
           .map((i) => ({ name: i.name, qty: Number(i.qty).toString() })),
         labels: pieces.filter((p) => p.saleId === r.id).map((p) => ({ name: p.name, serials: p.serials })),
         replacements: replacements.get(r.id) ?? [],
+        lines: summaries.get(r.id)?.lines ?? [],
+        saleDiscount: summaries.get(r.id)?.saleDiscount ?? '0.00',
       };
     });
     const opening = orders.filter((o) => o.fromBefore);

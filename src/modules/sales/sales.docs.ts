@@ -102,6 +102,14 @@ registry.registerPath({
                     reason: z.string(),
                     products: z.string().nullable(),
                     labels: z.array(z.string()),
+                    lines: z.array(
+                      z.object({
+                        productId: z.uuid(),
+                        name: z.string(),
+                        qty: z.string(),
+                        labels: z.array(z.string()),
+                      }),
+                    ),
                     totalQty: z.string(),
                   }),
                 )

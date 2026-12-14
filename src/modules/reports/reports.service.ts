@@ -21,7 +21,7 @@ import {
   type BranchStockQuery,
 } from './reports.schemas';
 import { phoneLike } from '../patients/phone';
-import { saleReplacements } from '../returns/sale-links';
+import { saleReplacements, saleSummaries } from '../returns/sale-links';
 
 export interface ReportScope {
   branchId: string | null;
@@ -218,6 +218,128 @@ const REPLACEMENT_STATES: Record<string, string> = {
 
 const replacementState = (status: string) => REPLACEMENT_STATES[status] ?? `Replacement · ${status}`;
 
+const PAYMENT_STATES: Record<string, string> = {
+  unpaid: 'Unpaid',
+  partial: 'Partly paid',
+  paid: 'Paid',
+  awaiting_approval: 'Awaiting approval',
+};
+
+const REASONS: Record<string, string> = {
+  damaged: 'Damaged on arrival',
+  expired: 'Expired on arrival',
+  wrong_item: 'Wrong item',
+  customer_refused: 'Customer refused',
+  not_delivered: 'Not delivered',
+  other: 'Other',
+};
+
+const SALE_TYPES: Record<string, string> = { office: 'Office sale', online: 'Online sale' };
+
+async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Report> {
+  const saleIds = rows.map((r) => String(r.id));
+  const [summaries, replacements] = await Promise.all([saleSummaries(saleIds), saleReplacements(saleIds)]);
+  const out: Row[] = [];
+  for (const row of rows) {
+    const summary = summaries.get(String(row.id));
+    const head: Row = {
+      branch: row.branch,
+      entry: 'Sale',
+      no: row.invoiceNo,
+      date: row.date,
+      invoice: row.invoiceNo,
+      customer: row.customer,
+      phone: row.phone,
+      city: row.customerCity,
+      saleType: SALE_TYPES[String(row.saleType)] ?? row.saleType,
+    };
+    const amounts: Row = {
+      received: row.received,
+      remaining: row.remaining,
+      payment: row.payment,
+      account: row.account,
+      status: summary ? (PAYMENT_STATES[summary.paymentStatus] ?? summary.paymentStatus) : null,
+    };
+    const lines: Row[] = (summary?.lines ?? []).map((l) => ({
+      product: l.name,
+      labels: l.labels.join(', ') || null,
+      qty: trimNumber(l.qty),
+      unitPrice: l.unitPrice,
+      discount: l.discount,
+      actual: l.lineTotal,
+    }));
+    if (summary && Number(summary.saleDiscount) > 0) {
+      lines.push({
+        product: 'Sale discount',
+        discount: summary.saleDiscount,
+        actual: new Decimal(summary.saleDiscount).negated().toFixed(2),
+      });
+    }
+    out.push(
+      ...(lines.length ? lines : [{}]).map((line, i) => (i === 0 ? { ...head, ...line, ...amounts } : line)),
+    );
+    const unitOf = (productId: string, name: string) => {
+      const line =
+        summary?.lines.find((l) => l.productId === productId) ?? summary?.lines.find((l) => l.name === name);
+      return line && Number(line.qty) ? new Decimal(line.lineTotal).div(line.qty) : null;
+    };
+    for (const replacement of replacements.get(String(row.id)) ?? []) {
+      const replacementHead: Row = {
+        ...head,
+        entry: 'Replacement',
+        no: replacement.replacementNo,
+        date: replacement.date,
+        reason: REASONS[replacement.reason] ?? replacement.reason,
+        status: `${replacementState(replacement.status)}${replacement.sentOn ? ` on ${replacement.sentOn}` : ''}`,
+      };
+      const replacementLines: Row[] = replacement.lines.map((l) => {
+        const unit = unitOf(l.productId, l.name);
+        return {
+          product: l.name,
+          labels: l.labels.join(', ') || null,
+          qty: trimNumber(l.qty),
+          unitPrice: unit ? unit.toFixed(2) : null,
+          actual: unit ? unit.times(l.qty).toFixed(2) : null,
+        };
+      });
+      out.push(
+        ...(replacementLines.length ? replacementLines : [{}]).map((line, i) =>
+          i === 0 ? { ...replacementHead, ...line } : line,
+        ),
+      );
+    }
+    out.push({});
+  }
+  const report = build(
+    scope,
+    'Sale Products Report',
+    [
+      { key: 'entry', label: 'Entry' },
+      { key: 'no', label: 'No.' },
+      { key: 'date', label: 'Date' },
+      { key: 'invoice', label: 'Invoice' },
+      { key: 'customer', label: 'Customer' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'city', label: 'City' },
+      { key: 'saleType', label: 'Sale type' },
+      { key: 'reason', label: 'Reason' },
+      { key: 'product', label: 'Product' },
+      { key: 'labels', label: 'Labels' },
+      { key: 'qty', label: 'Qty' },
+      { key: 'unitPrice', label: 'Unit price' },
+      { key: 'discount', label: 'Discount' },
+      { key: 'actual', label: 'Actual amount' },
+      { key: 'received', label: 'Received' },
+      { key: 'remaining', label: 'Remaining' },
+      { key: 'payment', label: 'Payment' },
+      { key: 'account', label: 'Account' },
+      { key: 'status', label: 'Status' },
+    ],
+    out,
+  );
+  return report;
+}
+
 const trimNumber = (value: unknown) => (value === null || value === undefined ? null : String(Number(value)));
 
 const srFirst = (columns: ReportColumn[]) => [
@@ -390,6 +512,7 @@ export const reportsService = {
       row.sr = rows.length - index;
     });
     if (q.layout === 'products') return saleProductsByProduct(scope, rows);
+    if (q.layout === 'lines') return saleProductsByLine(scope, rows);
     const report = build(
       scope,
       'Sale Products Report',

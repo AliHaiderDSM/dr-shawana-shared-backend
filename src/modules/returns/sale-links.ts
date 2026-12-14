@@ -37,7 +37,15 @@ export interface SaleReplacementLine {
   reason: string;
   products: string | null;
   labels: string[];
+  lines: ReplacementProductLine[];
   totalQty: string;
+}
+
+export interface ReplacementProductLine {
+  productId: string;
+  name: string;
+  qty: string;
+  labels: string[];
 }
 
 const trim = (value: string | number) => Number(value).toString();
@@ -144,9 +152,33 @@ export async function saleReplacements(saleIds: string[]) {
       WHERE rp.sale_id = ANY($1::uuid[]) AND rp.deleted_at IS NULL AND rp.status <> 'rejected'
       ORDER BY rp.date, rp.replacement_seq`,
     [ids, REPLACEMENT_REFERENCE],
-  )) as (SaleReplacementLine & { saleId: string })[];
+  )) as (Omit<SaleReplacementLine, 'lines'> & { saleId: string })[];
+  const products = rows.length
+    ? ((await AppDataSource.query(
+        `SELECT ri.sale_replacement_id AS "replacementId", ri.product_id AS "productId", p.name,
+                trim_scale(SUM(ri.qty))::text AS qty,
+                COALESCE((SELECT array_agg(y.serial ORDER BY y.serial_no)
+                            FROM (SELECT DISTINCT i.serial, i.serial_no FROM inventory_item_events e
+                                    JOIN inventory_items i ON i.id = e.item_id
+                                    JOIN products ip ON ip.id = i.product_id
+                                   WHERE e.reference_type = $2 AND e.reference_id = ri.sale_replacement_id
+                                     AND e.type = 'sold'
+                                     AND (i.product_id = ri.product_id OR i.product_id = p.origin_product_id
+                                          OR ip.origin_product_id = ri.product_id
+                                          OR lower(trim(ip.name)) = lower(trim(p.name)))) y), '{}') AS labels
+           FROM sale_replacement_items ri
+           JOIN products p ON p.id = ri.product_id
+          WHERE ri.sale_replacement_id = ANY($1::uuid[]) AND ri.deleted_at IS NULL
+          GROUP BY ri.sale_replacement_id, ri.product_id, p.name, p.origin_product_id
+          ORDER BY p.name`,
+        [rows.map((r) => r.id), REPLACEMENT_REFERENCE],
+      )) as (ReplacementProductLine & { replacementId: string })[])
+    : [];
   for (const { saleId, ...line } of rows) {
-    bySale.set(saleId, [...(bySale.get(saleId) ?? []), { ...line, totalQty: trim(line.totalQty) }]);
+    const lines = products
+      .filter((p) => p.replacementId === line.id)
+      .map(({ replacementId: _replacementId, ...product }) => product);
+    bySale.set(saleId, [...(bySale.get(saleId) ?? []), { ...line, lines, totalQty: trim(line.totalQty) }]);
   }
   return bySale;
 }
