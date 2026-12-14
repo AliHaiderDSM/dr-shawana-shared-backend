@@ -842,6 +842,7 @@ describe('POS sales', () => {
             saleId: order.body.data.id,
             date: '2026-10-04',
             reason: 'other',
+            note: 'Return attempt',
             items: [{ productId: toner, qty: '1' }],
           })
         ).status,

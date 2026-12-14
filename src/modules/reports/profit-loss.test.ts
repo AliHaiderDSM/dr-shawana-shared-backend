@@ -92,6 +92,7 @@ describe('Profit and loss', () => {
       saleId,
       date: '2026-09-12',
       reason: 'other',
+      note: 'Returned item',
       items: [{ productId: serum, qty: '1' }],
       refund: { amount: '500', method: 'cash', accountSheetId: cashSheet, date: '2026-09-12' },
     });

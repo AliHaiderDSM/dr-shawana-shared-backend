@@ -107,6 +107,7 @@ describe('Sale returns and barcodes', () => {
     const tooMany = await api('post', '/branch/returns', frontDesk).send({
       saleId,
       reason: 'other',
+      note: 'Customer changed mind',
       items: [{ productId: serum, qty: '4' }],
     });
     expect(tooMany.status).toBe(422);
@@ -114,6 +115,7 @@ describe('Sale returns and barcodes', () => {
     const tooMuchRefund = await api('post', '/branch/returns', frontDesk).send({
       saleId,
       reason: 'other',
+      note: 'Customer changed mind',
       items: [{ productId: serum, qty: '1' }],
       refund: { amount: '5000', method: 'cash', accountSheetId: cashSheet },
     });
@@ -210,6 +212,7 @@ describe('Sale returns and barcodes', () => {
     const second = await api('post', '/branch/returns', frontDesk).send({
       saleId,
       reason: 'other',
+      note: 'Second return',
       items: [{ productId: serum, qty: '1' }],
     });
     expect(second.body.data.returnNo).toBe('LHR-RET-000002');
@@ -290,6 +293,7 @@ describe('Sale returns and barcodes', () => {
       await api('post', '/branch/returns', frontDesk).send({
         saleId: sale.body.data.id,
         reason: 'damaged',
+        note: 'Damaged on arrival',
         items: [
           { productId: serum, qty: '1' },
           { productId: toner, qty: '1' },

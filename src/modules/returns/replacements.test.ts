@@ -114,6 +114,7 @@ describe('Replacements with and without a return', () => {
 
   it('waits for the Super Admin before a return replacement leaves the stock', async () => {
     const body = {
+      note: 'Customer sent a photo',
       items: [
         { productId: serum, qty: '1' },
         { productId: toner, qty: '1' },
@@ -126,6 +127,7 @@ describe('Replacements with and without a return', () => {
       (await api('post', `/branch/returns/${returnId}/replacements`, islamabadAdmin).send(body)).status,
     ).toBe(404);
     const tooMany = await api('post', `/branch/returns/${returnId}/replacements`).send({
+      note: 'Replace the cracked bottle',
       items: [{ productId: serum, qty: '2' }],
     });
     expect(tooMany.status).toBe(422);
@@ -154,6 +156,7 @@ describe('Replacements with and without a return', () => {
     expect(
       (
         await api('post', `/branch/returns/${returnId}/replacements`).send({
+          note: 'Replace the toner',
           items: [{ productId: toner, qty: '1' }],
         })
       ).status,
@@ -285,6 +288,7 @@ describe('Replacements with and without a return', () => {
     expect(order.status).toBe(201);
     const notDispatched = await api('post', `/branch/sales/${order.body.data.id}/replacements`).send({
       reason: 'damaged',
+      note: 'Bottle damaged in transit',
       items: [{ productId: toner, qty: '1' }],
     });
     expect(notDispatched.status).toBe(409);
@@ -293,11 +297,13 @@ describe('Replacements with and without a return', () => {
     const ret = await api('post', '/branch/returns', frontDesk).send({
       saleId: order.body.data.id,
       reason: 'damaged',
+      note: 'Both toners returned damaged',
       items: [{ productId: toner, qty: '2' }],
     });
     expect(ret.status).toBe(201);
     const before = await stockOf(toner);
     const created = await api('post', `/branch/returns/${ret.body.data.id}/replacements`, dispatcher).send({
+      note: 'Send fresh toners',
       items: [{ productId: toner, qty: '2' }],
     });
     expect(created.status).toBe(201);
@@ -318,6 +324,7 @@ describe('Replacements with and without a return', () => {
 
     const another = await api('post', `/branch/sales/${saleId}/replacements`, dispatcher).send({
       reason: 'wrong_item',
+      note: 'Wrong item delivered',
       items: [{ productId: toner, qty: '1' }],
     });
     expect(another.status).toBe(201);

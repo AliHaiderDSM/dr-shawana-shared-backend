@@ -251,6 +251,7 @@ describe('product batches: stock in, FEFO sales, expiry and returns', () => {
     const ret = await api('post', '/branch/returns', frontDesk).send({
       saleId,
       reason: 'other',
+      note: 'Returned item',
       items: [{ productId: serum, qty: '1' }],
     });
     expect(ret.status).toBe(201);
@@ -289,6 +290,7 @@ describe('product batches: stock in, FEFO sales, expiry and returns', () => {
     const ret = await api('post', '/branch/returns', frontDesk).send({
       saleId: sale.body.data.id,
       reason: 'other',
+      note: 'Returned item',
       items: [{ productId: serum, qty: '2' }],
     });
     const resolved = await api(

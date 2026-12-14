@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { registry } from '../../lib/openapi';
 import { listQuerySchema } from '../../lib/pagination';
-import { dateInput, optionalText, positiveQuantityInput, quantityOutput } from '../../lib/validation';
+import {
+  dateInput,
+  optionalText,
+  positiveQuantityInput,
+  quantityOutput,
+  requiredText,
+} from '../../lib/validation';
 import { serialsInput } from '../inventory/inventory-items.schemas';
 import { REPLACEMENT_STATUSES } from './sale-replacement.entity';
 import { RETURN_REASONS } from './sale-return.entity';
@@ -20,7 +26,7 @@ export const createReplacementSchema = registry.register(
   'CreateSaleReplacement',
   z.object({
     date: dateInput.optional(),
-    note: optionalText(2000),
+    note: requiredText(1, 2000),
     items: itemsInput,
   }),
 );
@@ -30,7 +36,7 @@ export const createDirectReplacementSchema = registry.register(
   z.object({
     date: dateInput.optional(),
     reason: z.enum(DIRECT_REPLACEMENT_REASONS),
-    note: optionalText(2000),
+    note: requiredText(1, 2000),
     items: itemsInput,
   }),
 );

@@ -10,6 +10,7 @@ import {
   optionalText,
   positiveQuantityInput,
   quantityOutput,
+  requiredText,
 } from '../../lib/validation';
 import { PAYMENT_METHODS } from '../appointments/appointment-payment.entity';
 import { RETURN_DISPOSITIONS } from './sale-return-item.entity';
@@ -37,7 +38,7 @@ export const createReturnSchema = registry.register(
         description:
           'Why the customer returned it. damaged: it reached the customer damaged; send a replacement from the return. expired is kept only on old returns.',
       }),
-      note: optionalText(5000),
+      note: requiredText(1, 5000),
       items: z
         .array(
           z.object({ productId: z.uuid(), qty: positiveQuantityInput, serials: serialsInput.optional() }),

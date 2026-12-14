@@ -16119,10 +16119,8 @@
             "description": "Why the customer returned it. damaged: it reached the customer damaged; send a replacement from the return. expired is kept only on old returns."
           },
           "note": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
+            "minLength": 1,
             "maxLength": 5000
           },
           "items": {
@@ -16164,6 +16162,7 @@
         "required": [
           "saleId",
           "reason",
+          "note",
           "items"
         ]
       },
@@ -19612,10 +19611,8 @@
             "example": "2026-09-30"
           },
           "note": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
+            "minLength": 1,
             "maxLength": 2000
           },
           "items": {
@@ -19642,6 +19639,7 @@
           }
         },
         "required": [
+          "note",
           "items"
         ]
       },
@@ -19662,10 +19660,8 @@
             ]
           },
           "note": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
+            "minLength": 1,
             "maxLength": 2000
           },
           "items": {
@@ -19693,6 +19689,7 @@
         },
         "required": [
           "reason",
+          "note",
           "items"
         ]
       },

@@ -261,12 +261,14 @@ describe('labelled pieces: DSM serials from stock in to sale and return', () => 
     const unscanned = await api('post', '/branch/returns', frontDesk).send({
       saleId,
       reason: 'other',
+      note: 'Returned item',
       items: [{ productId: serum, qty: '1' }],
     });
     expect(unscanned.status).toBe(422);
     const notOnSale = await api('post', '/branch/returns', frontDesk).send({
       saleId,
       reason: 'other',
+      note: 'Returned item',
       items: [{ productId: serum, qty: '1', serials: [serials[60]] }],
     });
     expect(notOnSale.status).toBe(422);
@@ -274,6 +276,7 @@ describe('labelled pieces: DSM serials from stock in to sale and return', () => 
     const ret = await api('post', '/branch/returns', frontDesk).send({
       saleId,
       reason: 'other',
+      note: 'Returned item',
       items: [{ productId: serum, qty: '2', serials: [serials[20], serials[21]] }],
     });
     expect(ret.status).toBe(201);
