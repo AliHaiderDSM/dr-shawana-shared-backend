@@ -183,6 +183,7 @@ export const saleReturnSchema = registry.register(
           .object({
             products: z.string().nullable(),
             labels: z.array(z.string()),
+            lines: z.array(z.object({ name: z.string(), qty: z.string(), labels: z.array(z.string()) })),
             totalQty: z.string(),
             total: z.string(),
             received: z.string(),

@@ -16451,6 +16451,31 @@
                       "type": "string"
                     }
                   },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "qty": {
+                          "type": "string"
+                        },
+                        "labels": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "qty",
+                        "labels"
+                      ]
+                    }
+                  },
                   "totalQty": {
                     "type": "string"
                   },
@@ -16467,6 +16492,7 @@
                 "required": [
                   "products",
                   "labels",
+                  "lines",
                   "totalQty",
                   "total",
                   "received",

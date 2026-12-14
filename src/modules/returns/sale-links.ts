@@ -2,9 +2,16 @@ import { AppDataSource } from '../../database/data-source';
 
 const REPLACEMENT_REFERENCE = 'sale_replacement';
 
+export interface SaleSummaryLine {
+  name: string;
+  qty: string;
+  labels: string[];
+}
+
 export interface SaleSummary {
   products: string | null;
   labels: string[];
+  lines: SaleSummaryLine[];
   totalQty: string;
   total: string;
   received: string;
@@ -45,10 +52,26 @@ export async function saleSummaries(saleIds: string[]) {
        FROM sales s
       WHERE s.id = ANY($1::uuid[])`,
     [ids],
-  )) as (SaleSummary & { id: string })[];
+  )) as (Omit<SaleSummary, 'lines'> & { id: string })[];
+  const lines = (await AppDataSource.query(
+    `SELECT x.sale_id AS "saleId", x.name, trim_scale(x.qty)::text AS qty,
+            COALESCE((SELECT array_agg(ii.serial ORDER BY ii.serial_no)
+                        FROM inventory_items ii JOIN products ip ON ip.id = ii.product_id
+                       WHERE ii.sale_id = x.sale_id AND ii.deleted_at IS NULL
+                         AND lower(trim(ip.name)) = lower(trim(x.name))), '{}') AS labels
+       FROM (SELECT si.sale_id, COALESCE(pr.name, bu.name, 'Item') AS name, SUM(si.qty) AS qty
+               FROM sale_items si
+               LEFT JOIN products pr ON pr.id = si.product_id
+               LEFT JOIN bundles bu ON bu.id = si.bundle_id
+              WHERE si.sale_id = ANY($1::uuid[]) AND si.deleted_at IS NULL
+              GROUP BY si.sale_id, 2) x
+      ORDER BY x.name`,
+    [ids],
+  )) as (SaleSummaryLine & { saleId: string })[];
   for (const { id, ...summary } of rows) {
     summaries.set(id, {
       ...summary,
+      lines: lines.filter((l) => l.saleId === id).map(({ saleId: _saleId, ...line }) => line),
       totalQty: trim(summary.totalQty),
       total: Number(summary.total).toFixed(2),
       received: Number(summary.received).toFixed(2),
