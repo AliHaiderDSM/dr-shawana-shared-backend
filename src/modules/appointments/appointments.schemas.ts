@@ -520,6 +520,8 @@ export const appointmentOverviewSchema = registry.register(
     fee: moneyOutput,
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
+    deletedAt: z.iso.datetime().nullable().optional(),
+    deletedByName: z.string().nullable().optional(),
     patient: z
       .object({
         id: z.uuid(),

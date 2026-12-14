@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import { idempotent } from '../../middleware/idempotency';
 import { actorFrom } from '../../lib/actor';
+import { AppError } from '../../lib/errors';
 import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/http';
 import { branchIdOf, idOf } from '../../lib/request';
 import { today } from '../../lib/validation';
@@ -48,7 +49,13 @@ salesRouter.use(path, authenticate, (req, res, next) =>
 );
 
 salesRouter.get(path, can('view'), validate({ query: saleListQuerySchema }), async (req, res) => {
-  const { items, meta } = await salesService.list(req.branchId ?? null, validQuery(req, saleListQuerySchema));
+  const query = validQuery(req, saleListQuerySchema);
+  if (query.deleted === 'true') {
+    const actor = actorFrom(req);
+    if (actor.role !== 'branch_admin' && actor.role !== 'super_admin')
+      throw AppError.forbidden('Only branch admins can view deleted sales');
+  }
+  const { items, meta } = await salesService.list(req.branchId ?? null, query);
   sendOk(res, items, meta);
 });
 

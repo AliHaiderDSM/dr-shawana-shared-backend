@@ -78,6 +78,8 @@ registry.registerPath({
               discountTotal: moneyOutput.openapi({ description: 'Item discounts plus the sale discount' }),
               refund: moneyOutput.openapi({ description: 'Money refunded on returns of this sale' }),
               enteredBy: z.string().nullable().openapi({ description: 'Staff who entered the sale' }),
+              deletedAt: z.iso.datetime().nullable().optional().openapi({ description: 'When the sale was deleted (deleted view only)' }),
+              deletedByName: z.string().nullable().optional().openapi({ description: 'Staff who deleted the sale (deleted view only)' }),
               returns: z.number().int().openapi({ description: 'Returns recorded on this sale' }),
               returnedQty: quantityOutput.openapi({ description: 'Pieces brought back on those returns' }),
               netAmount: moneyOutput.openapi({

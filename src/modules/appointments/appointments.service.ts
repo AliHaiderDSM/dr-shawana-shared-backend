@@ -438,8 +438,9 @@ export const appointmentsService = {
       .createQueryBuilder('a')
       .leftJoinAndSelect('a.patient', 'patient')
       .leftJoinAndSelect('a.doctor', 'doctor')
-      .leftJoinAndMapOne('a.branch', Branch, 'branch', 'branch.id = a.branch_id')
-      .where('a.deleted_at IS NULL');
+      .leftJoinAndMapOne('a.branch', Branch, 'branch', 'branch.id = a.branch_id');
+    if (query.deleted === 'true') qb.withDeleted().where('a.deletedAt IS NOT NULL');
+    else qb.where('a.deleted_at IS NULL');
     if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
     if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.patientId) qb.andWhere('a.patientId = :patientId', { patientId: query.patientId });
@@ -471,6 +472,14 @@ export const appointmentsService = {
         )
       : [];
     const creatorName = new Map(creators.map((c) => [c.id, c.name]));
+    const deleterIds = [...new Set(items.flatMap((i) => (i.deletedBy ? [i.deletedBy] : [])))];
+    const deleters: { id: string; name: string }[] = deleterIds.length
+      ? await AppDataSource.query(
+          `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
+          [deleterIds],
+        )
+      : [];
+    const deleterName = new Map(deleters.map((d) => [d.id, d.name]));
     return {
       items: items.map((a) => {
         const branch = (a as Appointment & { branch?: Branch }).branch;
@@ -487,6 +496,8 @@ export const appointmentsService = {
           fee: toMoney(a.fee),
           createdAt: a.createdAt,
           createdByName: (a.createdBy ? creatorName.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
+          deletedAt: a.deletedAt ? new Date(a.deletedAt).toISOString() : null,
+          deletedByName: (a.deletedBy ? deleterName.get(a.deletedBy) : undefined) ?? null,
           patient: a.patient
             ? {
                 id: a.patient.id,

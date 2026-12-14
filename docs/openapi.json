@@ -7346,6 +7346,19 @@
               "null"
             ]
           },
+          "deletedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "deletedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "patient": {
             "type": [
               "object",
@@ -57791,6 +57804,20 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true: only deleted sales (branch admin / super admin only)"
+            },
+            "required": false,
+            "description": "true: only deleted sales (branch admin / super admin only)",
+            "name": "deleted",
+            "in": "query"
           }
         ],
         "responses": {
@@ -58200,6 +58227,21 @@
                               "null"
                             ],
                             "description": "Staff who entered the sale"
+                          },
+                          "deletedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "When the sale was deleted (deleted view only)"
+                          },
+                          "deletedByName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Staff who deleted the sale (deleted view only)"
                           },
                           "returns": {
                             "type": "integer",

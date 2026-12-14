@@ -635,6 +635,7 @@ async function recompute(
 }
 
 function applyFilters(qb: SelectQueryBuilder<Sale>, query: SaleListQuery) {
+  if (query.deleted === 'true') qb.withDeleted().andWhere('sale.deletedAt IS NOT NULL');
   if (query.patientId) qb.andWhere('sale.patientId = :patientId', { patientId: query.patientId });
   if (query.createdBy) qb.andWhere('sale.createdBy = :createdBy', { createdBy: query.createdBy });
   if (query.saleType) qb.andWhere('sale.saleType = :saleType', { saleType: query.saleType });
@@ -816,7 +817,11 @@ export const salesService = {
       : [[], [], []];
     const refundOf = (saleId: string) => new Decimal(refunds.find((x) => x.saleId === saleId)?.amount ?? 0);
     const returnsOf = (saleId: string) => refunds.find((x) => x.saleId === saleId);
-    const staffIds = [...new Set(rows.map((r) => r.createdBy).filter((x): x is string => Boolean(x)))];
+    const staffIds = [
+      ...new Set(
+        rows.flatMap((r) => [r.createdBy, r.deletedBy]).filter((x): x is string => Boolean(x)),
+      ),
+    ];
     const staff = staffIds.length
       ? ((await AppDataSource.query(
           `SELECT id, TRIM(CONCAT(first_name, ' ', last_name)) AS name FROM staff_profiles WHERE id = ANY($1::uuid[])`,
@@ -857,6 +862,8 @@ export const salesService = {
           discountTotal: toMoney(itemDiscountOf(r.id).plus(r.discountAmount)),
           refund: toMoney(refundOf(r.id)),
           enteredBy: enteredBy(r.createdBy),
+          deletedAt: r.deletedAt ? new Date(r.deletedAt).toISOString() : null,
+          deletedByName: enteredBy(r.deletedBy),
           returns: returnsOf(r.id)?.count ?? 0,
           returnedQty: new Decimal(returnsOf(r.id)?.qty ?? 0).toFixed(3),
           netAmount: toMoney(r.total),

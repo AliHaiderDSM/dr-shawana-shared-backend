@@ -225,6 +225,10 @@ export const saleListQuerySchema = listQuerySchema(['date', 'createdAt', 'invoic
     enteredFrom: dateInput.optional().openapi({ description: 'Only sales entered on or after this day' }),
     enteredTo: dateInput.optional().openapi({ description: 'Only sales entered on or before this day' }),
     branchId: z.uuid().optional(),
+    deleted: z
+      .enum(['true', 'false'])
+      .optional()
+      .openapi({ description: 'true: only deleted sales (branch admin / super admin only)' }),
   },
 );
 
