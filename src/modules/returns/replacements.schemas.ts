@@ -90,7 +90,9 @@ export const saleReplacementSchema = registry.register(
         date: z.string(),
         saleType: z.string(),
         fulfillmentBranchId: z.uuid().nullable(),
-        patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }).nullable(),
+        patient: z
+          .object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() })
+          .nullable(),
       })
       .nullable(),
     date: z.string(),
@@ -122,6 +124,10 @@ export const saleReplacementSchema = registry.register(
       }),
     ),
     serials: z.array(z.string()).optional().openapi({ description: 'Labels sent (detail only)' }),
+    labels: z
+      .array(z.object({ name: z.string(), serials: z.array(z.string()) }))
+      .optional()
+      .openapi({ description: 'Labels sent, per product (list only)' }),
     totalQty: quantityOutput,
     createdBy: z.uuid().nullable(),
     createdAt: z.iso.datetime(),

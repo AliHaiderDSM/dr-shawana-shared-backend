@@ -16633,7 +16633,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The returned label (detail only)"
+                  "description": "The returned label"
                 }
               },
               "required": [
@@ -19986,6 +19986,28 @@
               "type": "string"
             },
             "description": "Labels sent (detail only)"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "serials": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "serials"
+              ]
+            },
+            "description": "Labels sent, per product (list only)"
           },
           "totalQty": {
             "type": "string",

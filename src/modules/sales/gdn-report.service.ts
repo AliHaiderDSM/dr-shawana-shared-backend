@@ -184,6 +184,16 @@ export const gdnReportService = {
           [rows.map((r) => r.id)],
         )) as { saleId: string; name: string; qty: string }[])
       : [];
+    const pieces = rows.length
+      ? ((await AppDataSource.query(
+          `SELECT ii.sale_id AS "saleId", pr.name, array_agg(ii.serial ORDER BY ii.serial_no) AS serials
+             FROM inventory_items ii JOIN products pr ON pr.id = ii.product_id
+            WHERE ii.sale_id = ANY($1::uuid[]) AND ii.deleted_at IS NULL
+            GROUP BY ii.sale_id, pr.name
+            ORDER BY pr.name`,
+          [rows.map((r) => r.id)],
+        )) as { saleId: string; name: string; serials: string[] }[])
+      : [];
     const orders = rows.map((r) => {
       const office = r.saleType === 'office';
       const fromBefore = !office && r.date < from;
@@ -213,6 +223,7 @@ export const gdnReportService = {
         items: items
           .filter((i) => i.saleId === r.id)
           .map((i) => ({ name: i.name, qty: Number(i.qty).toString() })),
+        labels: pieces.filter((p) => p.saleId === r.id).map((p) => ({ name: p.name, serials: p.serials })),
       };
     });
     const opening = orders.filter((o) => o.fromBefore);

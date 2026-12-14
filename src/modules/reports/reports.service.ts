@@ -59,6 +59,18 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
         [rows.map((r) => r.id)],
       )
     : [];
+  const pieces = rows.length
+    ? await query(
+        `SELECT ii.sale_id AS "saleId", pr.name, string_agg(ii.serial, ', ' ORDER BY ii.serial_no) AS serials
+           FROM inventory_items ii JOIN products pr ON pr.id = ii.product_id
+          WHERE ii.sale_id = ANY($1::uuid[]) AND ii.deleted_at IS NULL
+          GROUP BY ii.sale_id, pr.name`,
+        [rows.map((r) => r.id)],
+      )
+    : [];
+  const labelsOf = new Map(
+    pieces.map((p) => [`${String(p.saleId)}|${String(p.name).trim().toLowerCase()}`, p.serials]),
+  );
   const names = [...new Set(lines.map((l) => String(l.name)))].sort((a, b) => a.localeCompare(b));
   const keyOf = new Map(names.map((name, i) => [name, `p${i}`]));
   const productColumns = names.flatMap((name) => {
@@ -67,6 +79,7 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
       { key: `${key}Name`, label: name },
       { key: `${key}Qty`, label: 'Qty' },
       { key: `${key}Price`, label: 'Price' },
+      { key: `${key}Labels`, label: 'Labels' },
     ];
   });
   const bySale = new Map<string, Row[]>();
@@ -93,12 +106,15 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
       cells[`${key}Name`] = '-';
       cells[`${key}Qty`] = '-';
       cells[`${key}Price`] = '-';
+      cells[`${key}Labels`] = '-';
     }
     for (const line of bySale.get(String(row.id)) ?? []) {
       const key = keyOf.get(String(line.name))!;
       cells[`${key}Name`] = line.name;
       cells[`${key}Qty`] = trimNumber(line.qty);
       cells[`${key}Price`] = trimNumber(line.price);
+      cells[`${key}Labels`] =
+        labelsOf.get(`${String(row.id)}|${String(line.name).trim().toLowerCase()}`) ?? '-';
       for (const [field, value] of [
         [`${key}Qty`, line.qty],
         [`${key}Price`, line.price],
@@ -139,6 +155,12 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
     },
   };
 }
+
+const SALE_LABELS = `(SELECT string_agg(z.name || ': ' || z.serials, '; ' ORDER BY z.name)
+   FROM (SELECT pr.name, string_agg(ii.serial, ', ' ORDER BY ii.serial_no) AS serials
+           FROM inventory_items ii JOIN products pr ON pr.id = ii.product_id
+          WHERE ii.sale_id = s.id AND ii.deleted_at IS NULL
+          GROUP BY pr.name) z)`;
 
 const trimNumber = (value: unknown) => (value === null || value === undefined ? null : String(Number(value)));
 
@@ -294,6 +316,7 @@ export const reportsService = {
               (SELECT string_agg(x.name || ' x ' || trim_scale(x.qty)::text, ', ' ORDER BY x.name)
                  FROM (SELECT pr.name, SUM(si.qty) AS qty FROM sale_items si JOIN products pr ON pr.id = si.product_id
                         WHERE si.sale_id = s.id AND si.deleted_at IS NULL GROUP BY pr.name) x) AS products,
+              ${SALE_LABELS} AS labels,
               s.total_qty::text AS "totalQty", s.subtotal::text AS "subAmount",
               s.discount_amount::text AS discount, s.total::text AS total,
               s.received::text AS received, s.remaining::text AS remaining,
@@ -326,6 +349,7 @@ export const reportsService = {
         { key: 'saleType', label: 'Sale Type' },
         { key: 'city', label: 'Sale City' },
         { key: 'products', label: 'Products' },
+        { key: 'labels', label: 'Labels' },
         { key: 'totalQty', label: 'Total Qty' },
         { key: 'subAmount', label: 'Total Amount' },
         { key: 'discount', label: 'Discount' },

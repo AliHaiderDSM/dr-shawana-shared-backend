@@ -159,7 +159,7 @@ export const returnItemSchema = z.object({
   proposedBy: z.uuid().nullable(),
   proposedAt: z.iso.datetime().nullable(),
   proposalNote: z.string().nullable(),
-  serial: z.string().nullable().optional().openapi({ description: 'The returned label (detail only)' }),
+  serial: z.string().nullable().optional().openapi({ description: 'The returned label' }),
 });
 
 export const saleReturnSchema = registry.register(

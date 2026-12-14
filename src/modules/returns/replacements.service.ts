@@ -106,6 +106,29 @@ async function serialsOf(manager: EntityManager, id: string) {
   return rows.map((r) => r.serial);
 }
 
+async function labelsOf(manager: EntityManager, ids: string[]) {
+  const byReplacement = new Map<string, { name: string; serials: string[] }[]>();
+  if (ids.length === 0) return byReplacement;
+  const rows = (await manager.query(
+    `SELECT x.id, x.name, array_agg(x.serial ORDER BY x.serial_no) AS serials
+       FROM (SELECT DISTINCT e.reference_id AS id, p.name, i.serial, i.serial_no
+               FROM inventory_item_events e
+               JOIN inventory_items i ON i.id = e.item_id
+               JOIN products p ON p.id = i.product_id
+              WHERE e.reference_type = $1 AND e.reference_id = ANY($2::uuid[]) AND e.type = 'sold') x
+      GROUP BY x.id, x.name
+      ORDER BY x.name`,
+    [REPLACEMENT_REFERENCE, ids],
+  )) as { id: string; name: string; serials: string[] }[];
+  for (const row of rows) {
+    byReplacement.set(row.id, [
+      ...(byReplacement.get(row.id) ?? []),
+      { name: row.name, serials: row.serials },
+    ]);
+  }
+  return byReplacement;
+}
+
 async function lockSale(manager: EntityManager, saleId: string) {
   const sale = await repo(Sale, manager)
     .createQueryBuilder('s')
@@ -416,7 +439,14 @@ export const replacementsService = {
       { ...query, search: undefined },
       { sortMap: { date: 'rp.date', createdAt: 'rp.createdAt', replacementNo: 'rp.replacementNo' } },
     );
-    return { items: items.map((r) => toReplacementDto(r)), meta };
+    const labels = await labelsOf(
+      repo(SaleReplacement).manager,
+      items.map((r) => r.id),
+    );
+    return {
+      items: items.map((r) => ({ ...toReplacementDto(r), labels: labels.get(r.id) ?? [] })),
+      meta,
+    };
   },
 
   async get(branchId: string | null, id: string) {

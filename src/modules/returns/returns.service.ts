@@ -460,7 +460,17 @@ export const returnsService = {
       { ...query, search: undefined },
       { sortMap: { date: 'sr.date', createdAt: 'sr.createdAt', returnSeq: 'sr.returnSeq' } },
     );
-    return { items: items.map(toReturnDto), meta };
+    const pieces = await inventoryItemsService.itemsOf(repo(SaleReturn).manager, {
+      saleReturnItemIds: items.flatMap((r) => (r.items ?? []).map((i) => i.id)),
+    });
+    const serialOf = new Map(pieces.map((p) => [p.saleReturnItemId, p.serial]));
+    return {
+      items: items.map((record) => {
+        const dto = toReturnDto(record);
+        return { ...dto, items: dto.items.map((i) => ({ ...i, serial: serialOf.get(i.id) ?? null })) };
+      }),
+      meta,
+    };
   },
 
   async get(branchId: string | null, id: string) {
