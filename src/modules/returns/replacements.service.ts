@@ -421,6 +421,7 @@ export const replacementsService = {
   async list(branchId: string | null, query: ReplacementListQuery) {
     const qb = detailed(branchId);
     if (query.status) qb.andWhere('rp.status = :status', { status: query.status });
+    if (query.reason) qb.andWhere('rp.reason = :reason', { reason: query.reason });
     if (query.kind === 'with_return') qb.andWhere('rp.saleReturnId IS NOT NULL');
     if (query.kind === 'without_return') qb.andWhere('rp.saleReturnId IS NULL');
     if (query.saleId) qb.andWhere('rp.saleId = :saleId', { saleId: query.saleId });

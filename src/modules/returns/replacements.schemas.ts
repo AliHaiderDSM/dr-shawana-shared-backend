@@ -59,6 +59,7 @@ export const replacementListQuerySchema = listQuerySchema(
   '-createdAt',
 ).extend({
   status: z.enum(REPLACEMENT_STATUSES).optional(),
+  reason: z.enum(RETURN_REASONS).optional(),
   kind: z.enum(['with_return', 'without_return']).optional(),
   saleId: z.uuid().optional(),
   saleReturnId: z.uuid().optional(),

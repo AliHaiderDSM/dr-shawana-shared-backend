@@ -21,6 +21,7 @@ import {
   type BranchStockQuery,
 } from './reports.schemas';
 import { phoneLike } from '../patients/phone';
+import { saleReplacements } from '../returns/sale-links';
 
 export interface ReportScope {
   branchId: string | null;
@@ -71,7 +72,27 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
   const labelsOf = new Map(
     pieces.map((p) => [`${String(p.saleId)}|${String(p.name).trim().toLowerCase()}`, p.serials]),
   );
-  const names = [...new Set(lines.map((l) => String(l.name)))].sort((a, b) => a.localeCompare(b));
+  const replaced = rows.length
+    ? await query(
+        `SELECT rp.sale_id AS "saleId", rp.id, rp.replacement_no AS "replacementNo", to_char(rp.date, 'YYYY-MM-DD') AS date,
+                rp.status::text AS status, p.name, SUM(ri.qty)::text AS qty,
+                (SELECT string_agg(y.serial, ', ' ORDER BY y.serial_no)
+                   FROM (SELECT DISTINCT i.serial, i.serial_no FROM inventory_item_events e
+                           JOIN inventory_items i ON i.id = e.item_id
+                          WHERE e.reference_type = 'sale_replacement' AND e.reference_id = rp.id
+                            AND e.type = 'sold' AND i.product_id = p.id) y) AS serials
+           FROM sale_replacements rp
+           JOIN sale_replacement_items ri ON ri.sale_replacement_id = rp.id AND ri.deleted_at IS NULL
+           JOIN products p ON p.id = ri.product_id
+          WHERE rp.sale_id = ANY($1::uuid[]) AND rp.deleted_at IS NULL AND rp.status <> 'rejected'
+          GROUP BY rp.id, p.id
+          ORDER BY rp.date, rp.replacement_seq`,
+        [rows.map((r) => r.id)],
+      )
+    : [];
+  const names = [...new Set([...lines, ...replaced].map((l) => String(l.name)))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const keyOf = new Map(names.map((name, i) => [name, `p${i}`]));
   const productColumns = names.flatMap((name) => {
     const key = keyOf.get(name)!;
@@ -86,8 +107,47 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
   for (const line of lines)
     bySale.set(String(line.saleId), [...(bySale.get(String(line.saleId)) ?? []), line]);
   const totals: Record<string, Decimal> = {};
-  const out = rows.map((row) => {
+  const emptyProducts = () => {
+    const cells: Row = {};
+    for (const name of names) {
+      const key = keyOf.get(name)!;
+      cells[`${key}Name`] = '-';
+      cells[`${key}Qty`] = '-';
+      cells[`${key}Price`] = '-';
+      cells[`${key}Labels`] = '-';
+    }
+    return cells;
+  };
+  const replacementRows = (row: Row) => {
+    const mine = replaced.filter((r) => r.saleId === row.id);
+    const firsts = mine.filter((r, index) => mine.findIndex((x) => x.id === r.id) === index);
+    return firsts.map((first) => {
+      const parts = mine.filter((r) => r.id === first.id);
+      const cells: Row = {
+        id: row.id,
+        branchId: row.branchId,
+        branch: row.branch,
+        invoiceNo: first.replacementNo,
+        date: first.date,
+        customer: row.customer,
+        phone: row.phone,
+        totalQty: trimNumber(parts.reduce((sum, p) => sum.plus(String(p.qty)), new Decimal(0)).toString()),
+        payment: replacementState(String(first.status)),
+        ...emptyProducts(),
+      };
+      for (const part of parts) {
+        const key = keyOf.get(String(part.name))!;
+        cells[`${key}Name`] = part.name;
+        cells[`${key}Qty`] = trimNumber(part.qty);
+        cells[`${key}Labels`] = part.serials ?? '-';
+      }
+      return cells;
+    });
+  };
+  const out = rows.flatMap((row) => {
     const cells: Row = {
+      id: row.id,
+      branchId: row.branchId,
       sr: row.sr,
       branch: row.branch,
       invoiceNo: row.invoiceNo,
@@ -100,14 +160,8 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
       received: row.received,
       remaining: row.remaining,
       payment: row.payment,
+      ...emptyProducts(),
     };
-    for (const name of names) {
-      const key = keyOf.get(name)!;
-      cells[`${key}Name`] = '-';
-      cells[`${key}Qty`] = '-';
-      cells[`${key}Price`] = '-';
-      cells[`${key}Labels`] = '-';
-    }
     for (const line of bySale.get(String(row.id)) ?? []) {
       const key = keyOf.get(String(line.name))!;
       cells[`${key}Name`] = line.name;
@@ -121,7 +175,7 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
       ] as const)
         totals[field] = (totals[field] ?? new Decimal(0)).plus(String(value ?? 0));
     }
-    return cells;
+    return [cells, ...replacementRows(row)];
   });
   const sums = sumBy(rows, ['totalQty', 'subAmount', 'discount', 'received', 'remaining'], 2);
   const report = build(
@@ -159,6 +213,14 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
 const SALE_LABELS = `(SELECT string_agg(ii.serial, ', ' ORDER BY ii.serial_no)
    FROM inventory_items ii
   WHERE ii.sale_id = s.id AND ii.deleted_at IS NULL)`;
+
+const REPLACEMENT_STATES: Record<string, string> = {
+  pending_approval: 'Replacement · waiting for approval',
+  approved: 'Replacement · approved, not sent',
+  sent: 'Replacement · sent',
+};
+
+const replacementState = (status: string) => REPLACEMENT_STATES[status] ?? `Replacement · ${status}`;
 
 const trimNumber = (value: unknown) => (value === null || value === undefined ? null : String(Number(value)));
 
@@ -360,9 +422,28 @@ export const reportsService = {
       rows,
       ['subAmount', 'discount', 'total', 'received', 'remaining'],
     );
+    const replacements = await saleReplacements(rows.map((r) => String(r.id)));
     return {
       ...report,
       columns: srFirst(report.columns),
+      rows: rows.flatMap((row) => [
+        row,
+        ...(replacements.get(String(row.id)) ?? []).map((r) => ({
+          id: row.id,
+          branchId: row.branchId,
+          branch: row.branch,
+          invoiceNo: r.replacementNo,
+          date: r.date,
+          customer: row.customer,
+          phone: row.phone,
+          customerCity: row.customerCity,
+          saleType: 'Replacement',
+          products: r.products,
+          labels: r.labels.join(', ') || null,
+          totalQty: r.totalQty,
+          payment: replacementState(r.status),
+        })),
+      ]),
       totals: { ...report.totals, ...sumBy(rows, ['totalQty'], 3) },
     };
   },

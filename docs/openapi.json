@@ -66328,6 +66328,22 @@
             "schema": {
               "type": "string",
               "enum": [
+                "damaged",
+                "expired",
+                "wrong_item",
+                "customer_refused",
+                "not_delivered",
+                "other"
+              ]
+            },
+            "required": false,
+            "name": "reason",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
                 "with_return",
                 "without_return"
               ]
