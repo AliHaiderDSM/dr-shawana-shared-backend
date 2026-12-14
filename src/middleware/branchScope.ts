@@ -9,6 +9,7 @@ interface BranchScopeOptions {
   allowAllForSuperAdmin?: boolean;
   allowAllForAllBranches?: boolean;
   allowAllFor?: (auth: Express.AuthContext) => boolean;
+  readOtherBranchFor?: (auth: Express.AuthContext) => boolean;
   otherBranchBooking?: (req: Request) => boolean;
 }
 
@@ -59,6 +60,17 @@ export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
     }
 
     if (!auth.branchId) return next(AppError.forbidden('Your account is not assigned to a branch'));
+    if (
+      requested !== undefined &&
+      requested !== auth.branchId &&
+      req.method === 'GET' &&
+      options.readOtherBranchFor?.(auth)
+    ) {
+      const parsed = branchIdQuery.safeParse(requested);
+      if (!parsed.success) return next(AppError.badRequest('branchId must be a valid uuid'));
+      req.branchId = parsed.data;
+      return next();
+    }
     if (requested !== undefined && requested !== auth.branchId) {
       if (!auth.canBookAllBranches || !options.otherBranchBooking?.(req)) {
         return next(AppError.forbidden('You can only access your own branch'));

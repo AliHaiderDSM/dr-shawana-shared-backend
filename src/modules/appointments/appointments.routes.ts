@@ -14,6 +14,7 @@ import {
 } from '../../lib/upload';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
+import { isCrossBranchReportRole } from '../../middleware/requireAllBranchAppointmentAccess';
 import { requirePermission } from '../../middleware/requirePermission';
 import { requireRole } from '../../middleware/requireRole';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
@@ -57,7 +58,11 @@ const viewerOf = async (req: Request) => ({
 });
 const paymentOf = (req: Request) => validParams(req, paymentParamsSchema);
 
-appointmentsRouter.use(path, authenticate, branchScope({ otherBranchBooking: () => true }));
+appointmentsRouter.use(
+  path,
+  authenticate,
+  branchScope({ otherBranchBooking: () => true, readOtherBranchFor: isCrossBranchReportRole }),
+);
 appointmentsRouter.use('/branch/appointment-payments', authenticate, branchScope());
 
 appointmentsRouter.get(

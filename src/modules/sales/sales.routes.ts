@@ -8,6 +8,7 @@ import { today } from '../../lib/validation';
 import { documentsUpload, jsonDataField, uploadedFiles } from '../../lib/upload';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
+import { isCrossBranchReportRole } from '../../middleware/requireAllBranchAppointmentAccess';
 import { requirePermission } from '../../middleware/requirePermission';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
 import { gdnReportService } from './gdn-report.service';
@@ -45,6 +46,7 @@ salesRouter.use(path, authenticate, (req, res, next) =>
     allowAllForSuperAdmin:
       req.method === 'GET' &&
       (req.path === '/' || req.path === '/delivery-slips' || req.path === '/cities'),
+    readOtherBranchFor: isCrossBranchReportRole,
   })(req, res, next),
 );
 
