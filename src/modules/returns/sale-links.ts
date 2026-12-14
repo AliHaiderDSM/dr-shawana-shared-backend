@@ -54,7 +54,10 @@ const SOLD_PIECES = `(ii.sale_id = $SALE
     OR ii.sale_return_item_id IN (SELECT ri.id FROM sale_return_items ri
                                     JOIN sale_returns r ON r.id = ri.sale_return_id
                                    WHERE r.sale_id = $SALE))
-   AND ii.deleted_at IS NULL`;
+   AND ii.deleted_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM inventory_item_events re
+                    WHERE re.item_id = ii.id AND re.reference_type = 'sale_replacement' AND re.type = 'sold'
+                      AND re.reference_id IN (SELECT rp.id FROM sale_replacements rp WHERE rp.sale_id = $SALE))`;
 
 const soldPieces = (sale: string) => SOLD_PIECES.replaceAll('$SALE', sale);
 

@@ -64,7 +64,9 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
     ? await query(
         `SELECT ii.sale_id AS "saleId", pr.name, string_agg(ii.serial, ', ' ORDER BY ii.serial_no) AS serials
            FROM inventory_items ii JOIN products pr ON pr.id = ii.product_id
-          WHERE ii.sale_id = ANY($1::uuid[]) AND ii.deleted_at IS NULL
+          WHERE ii.sale_id = ANY($1::uuid[]) AND ii.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM inventory_item_events re
+                    WHERE re.item_id = ii.id AND re.reference_type = 'sale_replacement' AND re.type = 'sold'
+                      AND re.reference_id IN (SELECT rp.id FROM sale_replacements rp WHERE rp.sale_id = ii.sale_id))
           GROUP BY ii.sale_id, pr.name`,
         [rows.map((r) => r.id)],
       )
