@@ -4,6 +4,7 @@ import { actorFrom } from '../../lib/actor';
 import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/http';
 import { branchIdOf, idOf } from '../../lib/request';
 import { documentsUpload, jsonDataField, uploadedFiles } from '../../lib/upload';
+import { REPLACEMENT_ROLES } from '../../lib/permissions';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
 import { requirePermission } from '../../middleware/requirePermission';
@@ -92,7 +93,7 @@ returnsRouter.post(
 
 returnsRouter.post(
   `${path}/:id/replacements`,
-  requireRole('branch_admin', 'dispatcher'),
+  requireRole(...REPLACEMENT_ROLES),
   idempotent('replacement-create'),
   validate({ params: idParamsSchema }),
   documentsUpload('files'),

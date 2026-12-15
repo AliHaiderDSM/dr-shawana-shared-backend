@@ -3,6 +3,7 @@ import { actorFrom } from '../../lib/actor';
 import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/http';
 import { branchIdOf, idOf } from '../../lib/request';
 import { documentsUpload, jsonDataField, uploadedFiles } from '../../lib/upload';
+import { REPLACEMENT_ROLES } from '../../lib/permissions';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
 import { idempotent } from '../../middleware/idempotency';
@@ -22,7 +23,7 @@ export const replacementsRouter = Router();
 
 const path = '/branch/replacements';
 const byId = validate({ params: idParamsSchema });
-const requester = requireRole('branch_admin', 'dispatcher');
+const requester = requireRole(...REPLACEMENT_ROLES);
 
 replacementsRouter.use(path, authenticate, (req, res, next) =>
   branchScope({ allowAllForSuperAdmin: req.method === 'GET' })(req, res, next),

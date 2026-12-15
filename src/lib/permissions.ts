@@ -236,7 +236,7 @@ const ONE_BRANCH_EMPLOYEE: Grants = {
   patients: VIEW_CREATE_UPDATE,
   sales: FULL,
   discountRequests: VIEW,
-  returns: VIEW,
+  returns: VIEW_CREATE_UPDATE,
   categories: VIEW,
   products: VIEW,
   suppliers: VIEW,
@@ -288,6 +288,10 @@ export function canManageRole(actorRole: Role, targetRole: Role): boolean {
   if (actorRole === 'branch_admin') return (ROLES_CREATABLE_BY_BRANCH_ADMIN as Role[]).includes(targetRole);
   return false;
 }
+
+export const REPLACEMENT_ROLES: readonly BranchRole[] = region.clinic
+  ? ['branch_admin', 'dispatcher']
+  : ['branch_admin', 'dispatcher', 'sales'];
 
 export const canSendStockOut = (role: Role) =>
   hasPermission(role, 'stock.create') && (region.clinic || role !== 'sales');
