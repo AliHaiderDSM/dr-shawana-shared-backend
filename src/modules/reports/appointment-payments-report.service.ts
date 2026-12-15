@@ -63,7 +63,8 @@ export const appointmentPaymentsReportService = {
   async entries(from: string, to: string, branchId: string | null) {
     const appointments = await many(
       `SELECT a.id, a.appointment_no AS "appointmentNo", a.date::text AS "visitDate", ${BOOKED_ON}::text AS "bookedOn",
-              a.created_at AS "createdAt", a.status::text AS status, a.fee::text AS fee,
+              a.created_at AS "createdAt", a.status::text AS status, GREATEST(a.fee - a.discount_amount, 0)::text AS fee,
+              a.fee::text AS "grossFee", a.discount_amount::text AS discount,
               p.name AS "patientName", p.phone AS "patientPhone", d.display_name AS "doctorName",
               b.code AS "branchCode", b.name AS "branchName"
          FROM appointments a
@@ -235,6 +236,8 @@ export const appointmentPaymentsReportService = {
           bookedOn: a.bookedOn as string,
           status,
           fee: money(fee),
+          grossFee: money(new Decimal((a.grossFee as string | null) ?? 0)),
+          discount: money(new Decimal((a.discount as string | null) ?? 0)),
           history: historyOf.get(a.id as string) ?? [],
         },
         patient: { name: a.patientName as string | null, phone: a.patientPhone as string | null },

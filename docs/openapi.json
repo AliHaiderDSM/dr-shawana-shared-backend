@@ -5946,6 +5946,15 @@
             "maxItems": 10,
             "default": []
           },
+          "autoDiscount": {
+            "type": "boolean",
+            "description": "true: whatever of the fee is not paid by the payments becomes a discount (only once something is paid); false: no discount. Left out on edit: the discount stays."
+          },
+          "discountRequestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Super Admin's approved appointment discount request, needed above 5%"
+          },
           "repeatOfId": {
             "type": "string",
             "format": "uuid",
@@ -6058,6 +6067,15 @@
               ]
             },
             "description": "When moving branch: the new-branch account for each existing refund"
+          },
+          "autoDiscount": {
+            "type": "boolean",
+            "description": "true: whatever of the fee is not paid by the payments becomes a discount (only once something is paid); false: no discount. Left out on edit: the discount stays."
+          },
+          "discountRequestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Super Admin's approved appointment discount request, needed above 5%"
           }
         }
       },
@@ -6495,6 +6513,19 @@
             "type": "string",
             "example": "1250.50"
           },
+          "discountAmount": {
+            "type": "string",
+            "example": "1250.50"
+          },
+          "discountPercent": {
+            "type": "string",
+            "example": "28.57"
+          },
+          "netFee": {
+            "type": "string",
+            "example": "1250.50",
+            "description": "Fee minus discount"
+          },
           "receivedAmount": {
             "type": "string",
             "example": "1250.50"
@@ -6502,7 +6533,7 @@
           "remainingAmount": {
             "type": "string",
             "example": "1250.50",
-            "description": "Fee minus received, never below zero"
+            "description": "Net fee minus received, never below zero"
           },
           "paymentStatus": {
             "type": "string",
@@ -6582,6 +6613,9 @@
           "status",
           "source",
           "fee",
+          "discountAmount",
+          "discountPercent",
+          "netFee",
           "receivedAmount",
           "remainingAmount",
           "paymentStatus",
@@ -6830,6 +6864,19 @@
             "type": "string",
             "example": "1250.50"
           },
+          "discountAmount": {
+            "type": "string",
+            "example": "1250.50"
+          },
+          "discountPercent": {
+            "type": "string",
+            "example": "28.57"
+          },
+          "netFee": {
+            "type": "string",
+            "example": "1250.50",
+            "description": "Fee minus discount"
+          },
           "receivedAmount": {
             "type": "string",
             "example": "1250.50"
@@ -6837,7 +6884,7 @@
           "remainingAmount": {
             "type": "string",
             "example": "1250.50",
-            "description": "Fee minus received, never below zero"
+            "description": "Net fee minus received, never below zero"
           },
           "paymentStatus": {
             "type": "string",
@@ -7048,6 +7095,9 @@
           "status",
           "source",
           "fee",
+          "discountAmount",
+          "discountPercent",
+          "netFee",
           "receivedAmount",
           "remainingAmount",
           "paymentStatus",
@@ -7336,6 +7386,10 @@
             "type": "string",
             "example": "1250.50"
           },
+          "discountAmount": {
+            "type": "string",
+            "example": "1250.50"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -7447,6 +7501,7 @@
           "mode",
           "visitType",
           "fee",
+          "discountAmount",
           "createdAt",
           "createdByName",
           "patient",
@@ -18311,6 +18366,19 @@
             "type": "string",
             "maxLength": 200,
             "description": "Name of a new customer that is not saved yet"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "appointment"
+            ],
+            "description": "appointment: a discount on an appointment fee (saleAmount is the fee, no productId or bundleId). Default sale."
+          },
+          "appointmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The appointment, when already saved"
           }
         },
         "required": [
@@ -18402,9 +18470,10 @@
             "type": "string",
             "enum": [
               "item",
-              "sale"
+              "sale",
+              "appointment"
             ],
-            "description": "item: one product or bundle; sale: overall discount"
+            "description": "item: one product or bundle; sale: overall discount; appointment: appointment fee discount"
           },
           "productId": {
             "type": [
@@ -18503,6 +18572,20 @@
               "null"
             ]
           },
+          "appointmentId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "appointmentNo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "APP#120"
+          },
           "customer": {
             "type": [
               "object",
@@ -18557,6 +18640,8 @@
           "decisionNote",
           "saleId",
           "invoiceNo",
+          "appointmentId",
+          "appointmentNo",
           "customer",
           "createdAt"
         ]

@@ -101,6 +101,12 @@ export class Appointment extends BranchScopedEntity {
   @Column({ ...moneyColumn({ default: '0' }), name: 'fee' })
   fee: Decimal;
 
+  @Column({ ...moneyColumn({ default: '0' }), name: 'discount_amount' })
+  discountAmount: Decimal;
+
+  @Column({ name: 'discount_percent', type: 'numeric', precision: 5, scale: 2, default: 0 })
+  discountPercent: string;
+
   @Column({ type: 'text', nullable: true })
   remark: string | null;
 

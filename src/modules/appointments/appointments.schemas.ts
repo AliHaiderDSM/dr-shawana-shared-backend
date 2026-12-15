@@ -65,6 +65,16 @@ export const paymentInputSchema = registry.register(
   }),
 );
 
+const discountFields = {
+  autoDiscount: z.boolean().optional().openapi({
+    description:
+      'true: whatever of the fee is not paid by the payments becomes a discount (only once something is paid); false: no discount. Left out on edit: the discount stays.',
+  }),
+  discountRequestId: z.uuid().optional().openapi({
+    description: "The Super Admin's approved appointment discount request, needed above 5%",
+  }),
+};
+
 const timeRangeValid = (v: { timeFrom?: string; timeTo?: string }) =>
   !v.timeFrom || !v.timeTo || v.timeTo > v.timeFrom;
 const timeRangeIssue = { message: 'Time to must be after time from', path: ['timeTo'] };
@@ -90,6 +100,7 @@ export const createAppointmentSchema = registry.register(
         .optional()
         .openapi({ description: 'Optional medical record; its files go in "medicalRecordFiles"' }),
       payments: z.array(paymentInputSchema).max(10).default([]),
+      ...discountFields,
       repeatOfId: z.uuid().optional().openapi({
         description:
           'Book a repeat visit of an earlier completed appointment of the same patient. It is numbered APP#<number>.<repeat>, its fee is 0 and it takes no payments.',
@@ -133,6 +144,7 @@ export const updateAppointmentSchema = registry.register(
       refundAccounts: z
         .array(z.object({ refundId: z.uuid(), accountSheetId: z.uuid() }))
         .openapi({ description: 'When moving branch: the new-branch account for each existing refund' }),
+      ...discountFields,
     }),
   ).refine(timeRangeValid, timeRangeIssue),
 );
@@ -195,15 +207,9 @@ export const appointmentListQuerySchema = listQuerySchema(
   to: dateInput.optional(),
   visitType: z.enum(VISIT_TYPES).optional(),
   createdBy: z.uuid().optional(),
-  enteredBy: z
-    .string()
-    .trim()
-    .min(1)
-    .max(150)
-    .optional()
-    .openapi({
-      description: 'Entry By name: the staff member who booked it, or the posSoft user for imported ones',
-    }),
+  enteredBy: z.string().trim().min(1).max(150).optional().openapi({
+    description: 'Entry By name: the staff member who booked it, or the posSoft user for imported ones',
+  }),
   createdOn: dateInput
     .optional()
     .openapi({ description: 'Booking date (posSoft "appointment date" filter)' }),
@@ -368,8 +374,11 @@ const appointmentBase = {
   status: z.enum(APPOINTMENT_STATUSES),
   source: z.enum(APPOINTMENT_SOURCES),
   fee: moneyOutput,
+  discountAmount: moneyOutput,
+  discountPercent: z.string().openapi({ example: '28.57' }),
+  netFee: moneyOutput.openapi({ description: 'Fee minus discount' }),
   receivedAmount: moneyOutput,
-  remainingAmount: moneyOutput.openapi({ description: 'Fee minus received, never below zero' }),
+  remainingAmount: moneyOutput.openapi({ description: 'Net fee minus received, never below zero' }),
   paymentStatus: z.enum(['paid', 'partial', 'unpaid']).openapi({
     description: 'paid: fee fully received; partial: an advance was received; unpaid: nothing yet',
   }),
@@ -388,8 +397,8 @@ export const appointmentSchema = registry.register(
       .nullable()
       .optional()
       .openapi({ description: 'Staff member who entered the appointment (list only)' }),
-    deletedAt: z
-      .iso.datetime()
+    deletedAt: z.iso
+      .datetime()
       .nullable()
       .optional()
       .openapi({ description: 'When the appointment was deleted (deleted view only)' }),
@@ -518,6 +527,7 @@ export const appointmentOverviewSchema = registry.register(
     mode: z.enum(APPOINTMENT_MODES),
     visitType: z.enum(VISIT_TYPES),
     fee: moneyOutput,
+    discountAmount: moneyOutput,
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
     deletedAt: z.iso.datetime().nullable().optional(),

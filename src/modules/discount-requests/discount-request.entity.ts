@@ -1,11 +1,15 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BranchScopedEntity } from '../../database/branch-scoped.entity';
 import { type Decimal, moneyColumn, quantityColumn } from '../../database/transformers';
+import { Appointment } from '../appointments/appointment.entity';
 import { Bundle } from '../bundles/bundle.entity';
 import { Product } from '../products/product.entity';
 
 export const DISCOUNT_REQUEST_STATUSES = ['pending', 'approved', 'rejected', 'cancelled', 'used'] as const;
 export type DiscountRequestStatus = (typeof DISCOUNT_REQUEST_STATUSES)[number];
+
+export const DISCOUNT_REQUEST_PURPOSES = ['sale', 'appointment'] as const;
+export type DiscountRequestPurpose = (typeof DISCOUNT_REQUEST_PURPOSES)[number];
 
 @Entity('discount_requests')
 export class DiscountRequest extends BranchScopedEntity {
@@ -67,4 +71,20 @@ export class DiscountRequest extends BranchScopedEntity {
 
   @Column({ name: 'customer_name', type: 'varchar', length: 200, nullable: true })
   customerName: string | null;
+
+  @Column({
+    type: 'enum',
+    enum: DISCOUNT_REQUEST_PURPOSES,
+    enumName: 'discount_request_purpose',
+    default: 'sale',
+  })
+  purpose: DiscountRequestPurpose;
+
+  @Index()
+  @Column({ name: 'appointment_id', type: 'uuid', nullable: true })
+  appointmentId: string | null;
+
+  @ManyToOne(() => Appointment, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'appointment_id' })
+  appointment?: Appointment | null;
 }

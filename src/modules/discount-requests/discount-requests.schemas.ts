@@ -16,7 +16,7 @@ import {
   positiveQuantityInput,
   quantityOutput,
 } from '../../lib/validation';
-import { DISCOUNT_REQUEST_STATUSES } from './discount-request.entity';
+import { DISCOUNT_REQUEST_PURPOSES, DISCOUNT_REQUEST_STATUSES } from './discount-request.entity';
 
 const percent = z
   .union([z.number(), z.string().trim()])
@@ -44,6 +44,15 @@ export const createDiscountRequestSchema = registry.register(
         .max(200)
         .optional()
         .openapi({ description: 'Name of a new customer that is not saved yet' }),
+      purpose: z.enum(DISCOUNT_REQUEST_PURPOSES).optional().openapi({
+        description:
+          'appointment: a discount on an appointment fee (saleAmount is the fee, no productId or bundleId). Default sale.',
+      }),
+      appointmentId: z.uuid().optional().openapi({ description: 'The appointment, when already saved' }),
+    })
+    .refine((v) => v.purpose !== 'appointment' || !(v.productId || v.bundleId), {
+      message: 'An appointment discount is on the fee only',
+      path: ['productId'],
     })
     .refine((v) => !(v.productId && v.bundleId), {
       message: 'Give either productId or bundleId',
@@ -94,9 +103,10 @@ export const discountRequestSchema = registry.register(
     requestNo: z.string(),
     branch: z.object({ id: z.uuid(), name: z.string(), code: z.string() }),
     requestedBy: person,
-    scope: z
-      .enum(['item', 'sale'])
-      .openapi({ description: 'item: one product or bundle; sale: overall discount' }),
+    scope: z.enum(['item', 'sale', 'appointment']).openapi({
+      description:
+        'item: one product or bundle; sale: overall discount; appointment: appointment fee discount',
+    }),
     productId: z.uuid().nullable(),
     bundleId: z.uuid().nullable(),
     itemName: z.string(),
@@ -111,6 +121,8 @@ export const discountRequestSchema = registry.register(
     decisionNote: z.string().nullable(),
     saleId: z.uuid().nullable(),
     invoiceNo: z.string().nullable(),
+    appointmentId: z.uuid().nullable(),
+    appointmentNo: z.string().nullable().openapi({ example: 'APP#120' }),
     customer: z
       .object({ id: z.uuid().nullable(), name: z.string(), phone: z.string().nullable() })
       .nullable(),

@@ -40,6 +40,9 @@ interface Row {
   decisionNote: string | null;
   saleId: string | null;
   invoiceNo: string | null;
+  purpose: DiscountRequest['purpose'];
+  appointmentId: string | null;
+  appointmentNo: string | null;
   customerId: string | null;
   customerName: string | null;
   customerPhone: string | null;
@@ -50,14 +53,16 @@ const SELECT = `
   SELECT r.id, r.request_no AS "requestNo", r.branch_id AS "branchId", b.name AS "branchName", b.code AS "branchCode",
          r.created_by AS "requesterId", NULLIF(TRIM(CONCAT(rq.first_name, ' ', rq.last_name)), '') AS "requesterName",
          rq.role::text AS "requesterRole",
-         r.product_id AS "productId", r.bundle_id AS "bundleId", COALESCE(p.name, bu.name, CASE WHEN r.product_id IS NULL AND r.bundle_id IS NULL THEN 'Overall discount on the sale' END, 'Item') AS "itemName",
+         r.product_id AS "productId", r.bundle_id AS "bundleId", COALESCE(p.name, bu.name, CASE WHEN r.purpose = 'appointment' THEN 'Appointment fee discount' WHEN r.product_id IS NULL AND r.bundle_id IS NULL THEN 'Overall discount on the sale' END, 'Item') AS "itemName",
+         r.purpose::text AS purpose, r.appointment_id AS "appointmentId",
+         CASE WHEN ap.id IS NULL THEN NULL ELSE CONCAT('APP#', ap.appointment_no, CASE WHEN ap.repeat_no IS NULL THEN '' ELSE CONCAT('.', ap.repeat_no) END) END AS "appointmentNo",
          r.qty::text AS qty, r.unit_price::text AS "unitPrice", r.discount_percent::text AS "discountPercent",
          r.note, r.status, r.decided_by AS "deciderId",
          NULLIF(TRIM(CONCAT(dc.first_name, ' ', dc.last_name)), '') AS "deciderName", dc.role::text AS "deciderRole",
          r.decided_at AS "decidedAt", r.decision_note AS "decisionNote", r.sale_id AS "saleId",
-         s.invoice_no AS "invoiceNo", COALESCE(sp.id, rp.id) AS "customerId",
-         COALESCE(sp.name, rp.name, r.customer_name) AS "customerName",
-         COALESCE(sp.phone, rp.phone) AS "customerPhone", r.created_at AS "createdAt"
+         s.invoice_no AS "invoiceNo", COALESCE(sp.id, ap_p.id, rp.id) AS "customerId",
+         COALESCE(sp.name, ap_p.name, rp.name, r.customer_name) AS "customerName",
+         COALESCE(sp.phone, ap_p.phone, rp.phone) AS "customerPhone", r.created_at AS "createdAt"
     FROM discount_requests r
     JOIN branches b ON b.id = r.branch_id
     LEFT JOIN staff_profiles rq ON rq.id = r.created_by
@@ -67,6 +72,8 @@ const SELECT = `
     LEFT JOIN sales s ON s.id = r.sale_id
     LEFT JOIN patients sp ON sp.id = s.patient_id
     LEFT JOIN patients rp ON rp.id = r.patient_id
+    LEFT JOIN appointments ap ON ap.id = r.appointment_id
+    LEFT JOIN patients ap_p ON ap_p.id = ap.patient_id
    WHERE r.deleted_at IS NULL`;
 
 function toDto(r: Row) {
@@ -78,7 +85,12 @@ function toDto(r: Row) {
     requestedBy: r.requesterId
       ? { id: r.requesterId, name: r.requesterName ?? 'Staff', role: r.requesterRole ?? '' }
       : null,
-    scope: r.productId || r.bundleId ? ('item' as const) : ('sale' as const),
+    scope:
+      r.purpose === 'appointment'
+        ? ('appointment' as const)
+        : r.productId || r.bundleId
+          ? ('item' as const)
+          : ('sale' as const),
     productId: r.productId,
     bundleId: r.bundleId,
     itemName: r.itemName,
@@ -95,6 +107,8 @@ function toDto(r: Row) {
     decisionNote: r.decisionNote,
     saleId: r.saleId,
     invoiceNo: r.invoiceNo,
+    appointmentId: r.appointmentId,
+    appointmentNo: r.appointmentNo,
     customer: r.customerName ? { id: r.customerId, name: r.customerName, phone: r.customerPhone } : null,
     createdAt: new Date(r.createdAt).toISOString(),
   };
@@ -137,7 +151,8 @@ async function record(
   );
 }
 
-const isOverall = (request: DiscountRequest) => !request.productId && !request.bundleId;
+const isOverall = (request: DiscountRequest) =>
+  request.purpose === 'sale' && !request.productId && !request.bundleId;
 
 export interface OverallDiscount {
   discountAmount: Decimal;
@@ -245,6 +260,16 @@ export const discountRequestsService = {
         if (!bundle) throw AppError.badRequest('The bundle was not found in this branch');
         unitPrice = toMoney(bundle.totalPrice);
       }
+      const purpose = input.purpose ?? 'sale';
+      if (input.appointmentId) {
+        if (purpose !== 'appointment')
+          throw AppError.badRequest('Only an appointment discount takes an appointment');
+        const [appointment] = (await em.query(
+          'SELECT id FROM appointments WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL',
+          [input.appointmentId, branchId],
+        )) as { id: string }[];
+        if (!appointment) throw AppError.badRequest('The appointment was not found in this branch');
+      }
       if (input.patientId) {
         const [patient] = (await em.query('SELECT id FROM patients WHERE id = $1 AND deleted_at IS NULL', [
           input.patientId,
@@ -266,6 +291,8 @@ export const discountRequestsService = {
           note: input.note ?? null,
           patientId: input.patientId ?? null,
           customerName: input.patientId ? null : input.customerName || null,
+          purpose,
+          appointmentId: input.appointmentId ?? null,
           status: 'pending',
           createdBy: actor.userId,
           updatedBy: actor.userId,
@@ -357,6 +384,7 @@ export const discountRequestsService = {
       }
       if (
         isOverall(request) ||
+        request.purpose !== 'sale' ||
         (request.productId ?? null) !== (input.productId ?? null) ||
         (request.bundleId ?? null) !== (input.bundleId ?? null)
       ) {
@@ -446,6 +474,65 @@ export const discountRequestsService = {
         WHERE sale_id = $1 AND status = 'used' AND NOT (id = ANY($2::uuid[]))
           AND product_id IS NULL AND bundle_id IS NULL`,
       [saleId, keep, actor.userId],
+    );
+  },
+
+  async consumeAppointment(
+    manager: EntityManager,
+    actor: Actor,
+    branchId: string,
+    appointmentId: string,
+    discount: OverallDiscount,
+  ) {
+    const keep: string[] = [];
+    const percent = new Decimal(discount.discountPercent ?? 0);
+    if (!actor.isSuperAdmin && discount.discountAmount.gt(0) && percent.gt(FREE_DISCOUNT_PERCENT)) {
+      const earlier = await repo(DiscountRequest, manager).findOneBy({
+        appointmentId,
+        status: 'used',
+        purpose: 'appointment',
+      });
+      const requestId = discount.discountRequestId ?? earlier?.id;
+      if (!requestId) {
+        throw AppError.unprocessable(
+          "A discount above 5% needs the Super Admin's approval. Send a discount request first.",
+          { field: 'fee' },
+        );
+      }
+      const request = await lockRequest(manager, requestId);
+      const reusable = request.status === 'used' && request.appointmentId === appointmentId;
+      if (
+        request.branchId !== branchId ||
+        request.purpose !== 'appointment' ||
+        (request.appointmentId !== null && request.appointmentId !== appointmentId)
+      ) {
+        throw AppError.unprocessable('This approval is not for this appointment', { field: 'fee' });
+      }
+      if (request.status === 'pending') {
+        throw AppError.unprocessable('The discount is still waiting for the Super Admin', { field: 'fee' });
+      }
+      if (request.status !== 'approved' && !reusable) {
+        throw AppError.unprocessable(`The discount request was ${request.status}`, { field: 'fee' });
+      }
+      const allowed = toMoney(new Decimal(request.unitPrice).times(request.discountPercent).div(100));
+      if (discount.discountAmount.gt(allowed)) {
+        throw AppError.unprocessable(
+          `The approved discount is ${new Decimal(request.discountPercent).toFixed(2)}% (${allowed.toFixed(2)}). Ask again for a bigger discount.`,
+          { field: 'fee' },
+        );
+      }
+      keep.push(request.id);
+      if (!reusable) {
+        request.status = 'used';
+        request.appointmentId = appointmentId;
+        request.updatedBy = actor.userId;
+        await repo(DiscountRequest, manager).save(request);
+      }
+    }
+    await manager.query(
+      `UPDATE discount_requests SET status = 'approved', updated_by = $3
+        WHERE appointment_id = $1 AND status = 'used' AND NOT (id = ANY($2::uuid[]))`,
+      [appointmentId, keep, actor.userId],
     );
   },
 };

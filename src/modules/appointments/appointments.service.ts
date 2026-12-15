@@ -19,6 +19,7 @@ import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { auditService } from '../audit/audit.service';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { medicalRecordsService, uploadMedicalFiles } from '../clinical-records/clinical-records.service';
+import { discountRequestsService } from '../discount-requests/discount-requests.service';
 import { doctorsService, type Viewer } from '../doctors/doctors.service';
 import { MedicalRecordFile } from '../medical-records/medical-record-file.entity';
 import { MedicalRecord } from '../medical-records/medical-record.entity';
@@ -64,8 +65,14 @@ const toFileDto = (f: AppointmentAttachment | MedicalRecordFile) => ({
   createdAt: f.createdAt,
 });
 
-function balanceOf(fee: Decimal | string | null | undefined, paid: AppointmentPayment[]) {
-  const total = new Decimal(fee ?? 0);
+function balanceOf(
+  fee: Decimal | string | null | undefined,
+  discount: Decimal | string | null | undefined,
+  paid: AppointmentPayment[],
+) {
+  const gross = new Decimal(fee ?? 0);
+  const discountAmount = Decimal.min(new Decimal(discount ?? 0), gross);
+  const total = gross.minus(discountAmount);
   const received = paid.reduce((sum, p) => sum.plus(p.amount), new Decimal(0));
   const remaining = Decimal.max(total.minus(received), 0);
   const status = received.isZero()
@@ -76,7 +83,9 @@ function balanceOf(fee: Decimal | string | null | undefined, paid: AppointmentPa
       ? 'paid'
       : 'partial';
   return {
-    fee: toMoney(total),
+    fee: toMoney(gross),
+    discountAmount: toMoney(discountAmount),
+    netFee: toMoney(total),
     remainingAmount: toMoney(remaining),
     paymentStatus: status as 'paid' | 'partial' | 'unpaid',
   };
@@ -133,8 +142,54 @@ function toAppointmentDto(a: Appointment, paid: AppointmentPayment[] = []) {
       : null,
     doctor: doctor ? { id: doctor.id, name: doctor.displayName } : null,
     ...paymentTotals(paid),
-    ...balanceOf(a.fee, paid),
+    ...balanceOf(a.fee, a.discountAmount, paid),
+    discountPercent: new Decimal(a.discountPercent ?? 0).toFixed(2),
   };
+}
+
+function autoDiscountOf(fee: Decimal | string, received: Decimal) {
+  const gross = new Decimal(fee);
+  if (received.lte(0) || gross.lte(0)) return { amount: new Decimal(0), percent: new Decimal(0) };
+  const amount = toMoney(Decimal.max(gross.minus(received), 0));
+  return { amount, percent: amount.times(100).div(gross).toDecimalPlaces(2) };
+}
+
+async function applyDiscount(
+  em: EntityManager,
+  actor: Actor,
+  appointment: Appointment,
+  input: { autoDiscount?: boolean; discountRequestId?: string },
+) {
+  const gross = new Decimal(appointment.fee ?? 0);
+  const previous = new Decimal(appointment.discountAmount ?? 0);
+  if (input.autoDiscount === undefined) {
+    const kept = Decimal.min(new Decimal(appointment.discountAmount ?? 0), gross);
+    appointment.discountAmount = toMoney(kept);
+    appointment.discountPercent = gross.gt(0) ? kept.times(100).div(gross).toFixed(2) : '0.00';
+  } else if (input.autoDiscount) {
+    const rows = (await em.query(
+      'SELECT COALESCE(SUM(amount), 0)::text AS received FROM appointment_payments WHERE appointment_id = $1 AND deleted_at IS NULL',
+      [appointment.id],
+    )) as { received: string }[];
+    const discount = autoDiscountOf(gross, new Decimal(rows[0]?.received ?? 0));
+    appointment.discountAmount = discount.amount;
+    appointment.discountPercent = discount.percent.toFixed(2);
+  } else {
+    appointment.discountAmount = toMoney(0);
+    appointment.discountPercent = '0.00';
+  }
+  await em.query('UPDATE appointments SET discount_amount = $2, discount_percent = $3 WHERE id = $1', [
+    appointment.id,
+    appointment.discountAmount.toFixed(2),
+    appointment.discountPercent,
+  ]);
+  if (new Decimal(appointment.discountAmount).gt(0) && new Decimal(appointment.discountAmount).lte(previous))
+    return;
+  await discountRequestsService.consumeAppointment(em, actor, appointment.branchId, appointment.id, {
+    discountAmount: new Decimal(appointment.discountAmount),
+    discountPercent: appointment.discountPercent,
+    discountRequestId: input.discountRequestId,
+  });
 }
 
 async function loadDetail(viewer: Viewer, id: string, manager?: EntityManager) {
@@ -494,6 +549,7 @@ export const appointmentsService = {
           mode: a.mode,
           visitType: a.visitType,
           fee: toMoney(a.fee),
+          discountAmount: toMoney(a.discountAmount ?? 0),
           createdAt: a.createdAt,
           createdByName: (a.createdBy ? creatorName.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
           deletedAt: a.deletedAt ? new Date(a.deletedAt).toISOString() : null,
@@ -786,6 +842,10 @@ export const appointmentsService = {
           );
         }
         await insertPayments(em, actor, branchId, appointment.id, input.payments, proofUploads);
+        await applyDiscount(em, actor, appointment, {
+          autoDiscount: repeat ? false : input.autoDiscount,
+          discountRequestId: input.discountRequestId,
+        });
 
         const detail = await loadDetail(viewer, appointment.id, em);
         await auditService.record(
@@ -808,7 +868,14 @@ export const appointmentsService = {
     return withTransaction(async (em) => {
       const current = await getAppointmentRecord(viewer, id, em);
       const previousDoctorId = current.doctorId;
-      const { branchId: targetBranchId, paymentAccounts, refundAccounts, ...fields } = input;
+      const {
+        branchId: targetBranchId,
+        paymentAccounts,
+        refundAccounts,
+        autoDiscount,
+        discountRequestId,
+        ...fields
+      } = input;
       const movingBranch = targetBranchId != null && targetBranchId !== current.branchId;
       const branchId = movingBranch ? targetBranchId : current.branchId;
       const doctorId = fields.doctorId ?? current.doctorId;
@@ -848,6 +915,10 @@ export const appointmentsService = {
 
       Object.assign(current, fields, slot, { updatedBy: actor.userId });
       await appointments.save(current, em);
+      await applyDiscount(em, actor, current, {
+        autoDiscount: current.repeatNo !== null ? false : autoDiscount,
+        discountRequestId,
+      });
 
       if (doctorId !== previousDoctorId) {
         await em.query(
