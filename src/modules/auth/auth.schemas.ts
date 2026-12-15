@@ -78,6 +78,9 @@ export const meSchema = registry.register(
         timeZone: z.string().openapi({ example: 'Asia/Karachi' }),
         phoneExample: z.string().openapi({ example: '923001234567' }),
         clinic: z.boolean().openapi({ description: 'false: no doctors, appointments or patient app' }),
+        onlineDeliveryCharge: z
+          .string()
+          .openapi({ example: '12.00', description: 'Added to every new online sale' }),
       })
       .openapi({ description: 'Where this installation runs: currency, time zone and phone format' }),
     dispatchDepartmentId: z

@@ -22,6 +22,7 @@ export interface SaleSummary {
   totalQty: string;
   grossAmount: string;
   saleDiscount: string;
+  deliveryCharge: string;
   discountTotal: string;
   total: string;
   received: string;
@@ -75,6 +76,7 @@ export async function saleSummaries(saleIds: string[]) {
                        WHERE ${soldPieces('s.id')}), '{}') AS labels,
             s.sale_type::text AS "saleType", s.payment_status::text AS "paymentStatus",
             s.total_qty::text AS "totalQty", s.discount_amount::text AS "saleDiscount",
+            s.delivery_charge::text AS "deliveryCharge",
             s.total::text AS total, s.received::text AS received, s.remaining::text AS remaining
        FROM sales s
       WHERE s.id = ANY($1::uuid[])`,
@@ -121,6 +123,7 @@ export async function saleSummaries(saleIds: string[]) {
       totalQty: trim(summary.totalQty),
       grossAmount: money(gross),
       saleDiscount: money(summary.saleDiscount),
+      deliveryCharge: money(summary.deliveryCharge),
       discountTotal: money(itemDiscount + Number(summary.saleDiscount)),
       total: money(summary.total),
       received: money(summary.received),

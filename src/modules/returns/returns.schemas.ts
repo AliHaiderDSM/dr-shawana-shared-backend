@@ -184,6 +184,7 @@ export const saleSummarySchema = registry.register(
     totalQty: z.string(),
     grossAmount: z.string(),
     saleDiscount: z.string(),
+    deliveryCharge: z.string(),
     discountTotal: z.string(),
     total: z.string(),
     received: z.string(),

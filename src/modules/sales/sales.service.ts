@@ -1,3 +1,4 @@
+import { region } from '../../config/region';
 import { branchFolder } from '../../lib/branch-folder';
 import { saleReplacements, saleSummaries } from '../returns/sale-links';
 import { In, type EntityManager, type SelectQueryBuilder } from 'typeorm';
@@ -622,6 +623,7 @@ async function recompute(
       ? { ...discount, keptDiscount: { subtotal: sale.subtotal, amount: sale.discountAmount } }
       : discount,
     payments.some((p) => !p.approvedAt),
+    sale.deliveryCharge ?? 0,
   );
   await repo(Sale, manager).update(
     { id: sale.id },
@@ -758,6 +760,7 @@ export const salesService = {
       .addSelect('COALESCE(SUM(sale.totalQty), 0)', 'qty')
       .addSelect('COALESCE(SUM(sale.subtotal), 0)', 'subtotal')
       .addSelect('COALESCE(SUM(sale.discountAmount), 0)', 'discount')
+      .addSelect('COALESCE(SUM(sale.deliveryCharge), 0)', 'deliveryCharge')
       .addSelect(
         'COALESCE(SUM((SELECT COALESCE(SUM(x.discount_amount), 0) FROM sale_items x WHERE x.sale_id = sale.id AND x.deleted_at IS NULL)), 0)',
         'itemDiscount',
@@ -885,6 +888,7 @@ export const salesService = {
           itemDiscount: toMoney(totals?.itemDiscount ?? 0),
           gross: toMoney(new Decimal(totals?.subtotal ?? 0).plus(totals?.itemDiscount ?? 0)),
           discountTotal: toMoney(new Decimal(totals?.discount ?? 0).plus(totals?.itemDiscount ?? 0)),
+          deliveryCharge: toMoney(totals?.deliveryCharge ?? 0),
           total: toMoney(totals?.total ?? 0),
           received: toMoney(totals?.received ?? 0),
           remaining: toMoney(totals?.remaining ?? 0),
@@ -976,7 +980,13 @@ export const salesService = {
           : await patientsService.require(input.patientId as string, em);
         const lines = await resolveLines(branchId, input.items, em, fulfiller?.id ?? branchId);
         const received = input.payments.reduce((sum, p) => sum.plus(p.amount), new Decimal(0));
-        const totals = saleTotals(lines, received, input, online && input.payments.length > 0);
+        const totals = saleTotals(
+          lines,
+          received,
+          input,
+          online && input.payments.length > 0,
+          online ? region.onlineDeliveryCharge : 0,
+        );
         const seq = await nextSequence(em, branchId, 'sale');
         const date =
           input.payments

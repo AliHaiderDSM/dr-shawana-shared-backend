@@ -50,6 +50,7 @@ const moneyTotals = z.object({
   itemDiscount: moneyOutput,
   gross: moneyOutput.openapi({ description: 'Before any discount' }),
   discountTotal: moneyOutput.openapi({ description: 'Item discounts plus sale discounts' }),
+  deliveryCharge: moneyOutput,
   total: moneyOutput,
   received: moneyOutput,
   remaining: moneyOutput,

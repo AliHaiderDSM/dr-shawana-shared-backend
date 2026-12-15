@@ -3,7 +3,13 @@ import { type EntityManager } from 'typeorm';
 import { withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
-import { canManageRole, DISPATCH_ROLES, WAREHOUSE_ROLES, type Role } from '../../lib/permissions';
+import {
+  canManageRole,
+  DISPATCH_ROLES,
+  STAFF_ROLES,
+  WAREHOUSE_ROLES,
+  type Role,
+} from '../../lib/permissions';
 import { assertDoctorPhoneFree } from './doctor-phone';
 import { auditService } from '../audit/audit.service';
 import { branchesRepository } from '../branches/branches.repository';
@@ -71,6 +77,9 @@ export function assertCanManage(actor: Actor, role: Role) {
 }
 
 function assertRoleFitsBranch(kind: string, role: Role) {
+  if (!(STAFF_ROLES as readonly Role[]).includes(role)) {
+    throw AppError.unprocessable('This role is not used in this system');
+  }
   if (kind === 'warehouse' && !WAREHOUSE_ROLES.includes(role)) {
     throw AppError.conflict(
       'The Super Admin stock has only Warehouse Keepers and Lab Officers. The Super Admin runs it.',

@@ -27,20 +27,21 @@ export function saleTotals(
   received: DecimalInput,
   discount: DiscountChoice,
   awaitingApproval = false,
+  charge: DecimalInput = 0,
 ) {
   const subtotal = toMoney(lines.reduce((sum, l) => sum.plus(lineTotal(l)), new Decimal(0)));
+  const deliveryCharge = toMoney(charge);
   const paid = toMoney(received);
+  const unpaid = Decimal.min(subtotal, Decimal.max(0, subtotal.plus(deliveryCharge).minus(paid)));
   let discountPercent: Decimal;
   let discountAmount: Decimal;
   if (discount.autoDiscount) {
-    discountAmount = toMoney(Decimal.max(0, subtotal.minus(paid)));
+    discountAmount = toMoney(unpaid);
     discountPercent = subtotal.isZero()
       ? new Decimal(0)
       : discountAmount.div(subtotal).times(100).toDecimalPlaces(2);
   } else if (discount.keptDiscount && subtotal.eq(discount.keptDiscount.subtotal)) {
-    discountAmount = toMoney(
-      Decimal.min(new Decimal(discount.keptDiscount.amount), Decimal.max(0, subtotal.minus(paid))),
-    );
+    discountAmount = toMoney(Decimal.min(new Decimal(discount.keptDiscount.amount), unpaid));
     discountPercent = subtotal.isZero()
       ? new Decimal(0)
       : discountAmount.div(subtotal).times(100).toDecimalPlaces(2);
@@ -48,7 +49,7 @@ export function saleTotals(
     discountPercent = new Decimal(discount.discountPercent ?? 0).toDecimalPlaces(2);
     discountAmount = toMoney(subtotal.times(discountPercent).div(100));
   }
-  const total = toMoney(subtotal.minus(discountAmount));
+  const total = toMoney(subtotal.minus(discountAmount).plus(deliveryCharge));
   const remaining = toMoney(total.minus(paid));
   const totalQty = lines.reduce((sum, l) => sum.plus(l.qty), new Decimal(0));
   const paymentStatus: PaymentStatus = awaitingApproval
@@ -63,6 +64,7 @@ export function saleTotals(
     subtotal,
     discountPercent: discountPercent.toFixed(2),
     discountAmount,
+    deliveryCharge,
     total,
     received: paid,
     remaining,

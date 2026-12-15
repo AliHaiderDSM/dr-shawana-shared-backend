@@ -67,6 +67,9 @@ export class Sale extends BranchScopedEntity {
   @Column({ ...moneyColumn({ default: '0' }), name: 'discount_amount' })
   discountAmount: Decimal;
 
+  @Column({ ...moneyColumn({ default: '0' }), name: 'delivery_charge' })
+  deliveryCharge: Decimal;
+
   @Column({ ...moneyColumn(), name: 'total' })
   total: Decimal;
 

@@ -1,7 +1,9 @@
-import { Router, type Request, type Response } from 'express';
+import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { type z } from 'zod';
 import { actorFrom } from '../../lib/actor';
 import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/http';
+import { AppError } from '../../lib/errors';
+import { canSendStockOut } from '../../lib/permissions';
 import { branchIdOf, idOf } from '../../lib/request';
 import { documentsUpload, jsonDataField, uploadedFiles } from '../../lib/upload';
 import { authenticate } from '../../middleware/auth';
@@ -54,6 +56,7 @@ function mountDocumentRoutes(
   service: StockDocumentService,
   schemas: { list: z.ZodType; create: z.ZodType; update: z.ZodType },
   files: boolean,
+  canCreate: RequestHandler,
 ) {
   const byId = validate({ params: idParamsSchema });
   const byAttachment = validate({ params: attachmentParamsSchema });
@@ -73,7 +76,7 @@ function mountDocumentRoutes(
 
   stockDocumentsRouter.post(
     path,
-    requirePermission('stock.create'),
+    canCreate,
     ...(files ? [documentsUpload('files'), jsonDataField] : []),
     validate({ body: schemas.create }),
     async (req: Request, res: Response) => {
@@ -150,6 +153,7 @@ mountDocumentRoutes(
     update: updateStockInSchema,
   },
   false,
+  requirePermission('stock.create'),
 );
 
 mountDocumentRoutes(
@@ -161,4 +165,8 @@ mountDocumentRoutes(
     update: updateStockOutSchema,
   },
   true,
+  (req, _res, next) => {
+    if (!req.auth || !canSendStockOut(req.auth.role)) throw AppError.forbidden();
+    next();
+  },
 );

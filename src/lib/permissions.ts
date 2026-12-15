@@ -231,6 +231,24 @@ const MATRIX: Record<Role, Grants> = {
   },
 };
 
+const ONE_BRANCH_EMPLOYEE: Grants = {
+  dashboard: VIEW,
+  patients: VIEW_CREATE_UPDATE,
+  sales: FULL,
+  discountRequests: VIEW,
+  returns: VIEW,
+  categories: VIEW,
+  products: VIEW,
+  suppliers: VIEW,
+  stock: VIEW_CREATE,
+  inventoryReport: VIEW,
+  reports: VIEW,
+};
+
+export const STAFF_ROLES: readonly BranchRole[] = region.clinic ? BRANCH_ROLES : ['sales'];
+
+const grantsOf = (role: Role) => (role === 'sales' && !region.clinic ? ONE_BRANCH_EMPLOYEE : MATRIX[role]);
+
 const CLINICAL_MODULES: readonly Module[] = [
   'doctors',
   'appointments',
@@ -254,7 +272,7 @@ function expand(grants: Grants): ReadonlySet<Permission> {
 }
 
 const PERMISSIONS_BY_ROLE = new Map<Role, ReadonlySet<Permission>>(
-  ROLES.map((role) => [role, expand(MATRIX[role])]),
+  ROLES.map((role) => [role, expand(grantsOf(role))]),
 );
 
 export function permissionsFor(role: Role): Permission[] {
@@ -270,6 +288,9 @@ export function canManageRole(actorRole: Role, targetRole: Role): boolean {
   if (actorRole === 'branch_admin') return (ROLES_CREATABLE_BY_BRANCH_ADMIN as Role[]).includes(targetRole);
   return false;
 }
+
+export const canSendStockOut = (role: Role) =>
+  hasPermission(role, 'stock.create') && (region.clinic || role !== 'sales');
 
 export const canReportWriteOffs = (role: Role) =>
   role === 'dispatcher' || role === 'warehouse_keeper' || hasPermission(role, 'stock.update');

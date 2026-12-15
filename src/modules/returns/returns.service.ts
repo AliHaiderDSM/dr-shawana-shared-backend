@@ -521,7 +521,9 @@ export const returnsService = {
     const tracked = new Set([...lines.keys()].filter((id) => stockTracked.has(stockMap.get(id) ?? id)));
     const stockIdOf = (id: string) => stockMap.get(id) ?? id;
     const subtotal = new Decimal(sale.subtotal);
-    const kept = subtotal.gt(0) ? new Decimal(sale.total).div(subtotal) : new Decimal(1);
+    const kept = subtotal.gt(0)
+      ? new Decimal(sale.total).minus(sale.deliveryCharge).div(subtotal)
+      : new Decimal(1);
     return {
       saleId,
       invoiceNo: sale.invoiceNo,

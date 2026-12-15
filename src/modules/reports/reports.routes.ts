@@ -1,5 +1,6 @@
 import { Router, type Request, type RequestHandler } from 'express';
 import { type z } from 'zod';
+import { region } from '../../config/region';
 import { actorFrom } from '../../lib/actor';
 import { sendOk } from '../../lib/http';
 import { AppError } from '../../lib/errors';
@@ -78,6 +79,9 @@ function mount<S extends z.ZodObject>(
 }
 
 const adminOrAccountant = requireRole('branch_admin', 'accountant');
+const stockReportReaders = region.clinic
+  ? adminOrAccountant
+  : requireRole('branch_admin', 'accountant', 'sales');
 
 mount(
   'sale-products',
@@ -86,8 +90,8 @@ mount(
   reportsService.saleProducts,
   scopedAllBranchSales,
 );
-mount('purchases', adminOrAccountant, purchasesQuerySchema, reportsService.purchases);
-mount('stock', adminOrAccountant, stockReportQuerySchema, reportsService.stock);
+mount('purchases', stockReportReaders, purchasesQuerySchema, reportsService.purchases);
+mount('stock', stockReportReaders, stockReportQuerySchema, reportsService.stock);
 mount('branch-stock', adminOrAccountant, branchStockQuerySchema, reportsService.branchStock);
 mount(
   'appointments',

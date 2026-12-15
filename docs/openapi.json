@@ -642,6 +642,11 @@
               "clinic": {
                 "type": "boolean",
                 "description": "false: no doctors, appointments or patient app"
+              },
+              "onlineDeliveryCharge": {
+                "type": "string",
+                "example": "12.00",
+                "description": "Added to every new online sale"
               }
             },
             "required": [
@@ -651,7 +656,8 @@
               "locale",
               "timeZone",
               "phoneExample",
-              "clinic"
+              "clinic",
+              "onlineDeliveryCharge"
             ],
             "description": "Where this installation runs: currency, time zone and phone format"
           },
@@ -16548,6 +16554,9 @@
           "saleDiscount": {
             "type": "string"
           },
+          "deliveryCharge": {
+            "type": "string"
+          },
           "discountTotal": {
             "type": "string"
           },
@@ -16570,6 +16579,7 @@
           "totalQty",
           "grossAmount",
           "saleDiscount",
+          "deliveryCharge",
           "discountTotal",
           "total",
           "received",
@@ -17688,6 +17698,10 @@
             "type": "string",
             "example": "1250.50"
           },
+          "deliveryCharge": {
+            "type": "string",
+            "example": "1250.50"
+          },
           "total": {
             "type": "string",
             "example": "1250.50"
@@ -18066,6 +18080,7 @@
           "subtotal",
           "discountPercent",
           "discountAmount",
+          "deliveryCharge",
           "total",
           "received",
           "remaining",
@@ -58193,6 +58208,10 @@
                             "type": "string",
                             "example": "1250.50"
                           },
+                          "deliveryCharge": {
+                            "type": "string",
+                            "example": "1250.50"
+                          },
                           "total": {
                             "type": "string",
                             "example": "1250.50"
@@ -58647,6 +58666,7 @@
                           "subtotal",
                           "discountPercent",
                           "discountAmount",
+                          "deliveryCharge",
                           "total",
                           "received",
                           "remaining",
@@ -58712,6 +58732,10 @@
                                   "example": "1250.50",
                                   "description": "Item discounts plus sale discounts"
                                 },
+                                "deliveryCharge": {
+                                  "type": "string",
+                                  "example": "1250.50"
+                                },
                                 "total": {
                                   "type": "string",
                                   "example": "1250.50"
@@ -58742,6 +58766,7 @@
                                 "itemDiscount",
                                 "gross",
                                 "discountTotal",
+                                "deliveryCharge",
                                 "total",
                                 "received",
                                 "remaining",

@@ -1,3 +1,4 @@
+import { region } from '../../config/region';
 import Decimal from 'decimal.js';
 import { AppDataSource } from '../../database/data-source';
 import { repo } from '../../database/transaction';
@@ -49,6 +50,11 @@ function build(
     ...(all && totalKeys.length > 0 ? { byBranch: breakdown(rows, totalKeys, scale) } : {}),
   };
 }
+
+const hasDeliveryCharge = (row: Row) => Number(row.deliveryCharge ?? 0) > 0;
+
+const deliveryColumns = (rows: Row[]) =>
+  rows.some(hasDeliveryCharge) ? [{ key: 'deliveryCharge', label: 'Delivery Charge' }] : [];
 
 async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<Report> {
   const lines = rows.length
@@ -102,7 +108,7 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
       { key: `${key}Name`, label: name },
       { key: `${key}Qty`, label: 'Qty' },
       { key: `${key}Price`, label: 'Price' },
-      { key: `${key}Labels`, label: 'Labels' },
+      ...(region.clinic ? [{ key: `${key}Labels`, label: 'Labels' }] : []),
     ];
   });
   const bySale = new Map<string, Row[]>();
@@ -159,6 +165,7 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
       totalQty: row.totalQty,
       subAmount: row.subAmount,
       discount: row.discount,
+      deliveryCharge: row.deliveryCharge,
       received: row.received,
       remaining: row.remaining,
       payment: row.payment,
@@ -179,7 +186,11 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
     }
     return [cells, ...replacementRows(row)];
   });
-  const sums = sumBy(rows, ['totalQty', 'subAmount', 'discount', 'received', 'remaining'], 2);
+  const sums = sumBy(
+    rows,
+    ['totalQty', 'subAmount', 'discount', 'deliveryCharge', 'received', 'remaining'],
+    2,
+  );
   const report = build(
     scope,
     'Sale Products Report',
@@ -193,6 +204,7 @@ async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<R
       { key: 'totalQty', label: 'Total Qty' },
       { key: 'subAmount', label: 'Total Amount' },
       { key: 'discount', label: 'Discount' },
+      ...deliveryColumns(rows),
       { key: 'received', label: 'Received' },
       { key: 'remaining', label: 'Remaining' },
       { key: 'payment', label: 'Payment' },
@@ -277,6 +289,7 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
         actual: new Decimal(summary.saleDiscount).negated().toFixed(2),
       });
     }
+    if (hasDeliveryCharge(row)) lines.push({ product: 'Delivery charge', actual: row.deliveryCharge });
     out.push(
       ...(lines.length ? lines : [{}]).map((line, i) => (i === 0 ? { ...head, ...line, ...amounts } : line)),
     );
@@ -326,7 +339,7 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
       { key: 'saleType', label: 'Sale type' },
       { key: 'reason', label: 'Reason' },
       { key: 'product', label: 'Product' },
-      { key: 'labels', label: 'Labels' },
+      ...(region.clinic ? [{ key: 'labels', label: 'Labels' }] : []),
       { key: 'qty', label: 'Qty' },
       { key: 'unitPrice', label: 'Unit price' },
       { key: 'discount', label: 'Discount' },
@@ -497,7 +510,7 @@ export const reportsService = {
                  FROM (SELECT pr.name, SUM(si.qty) AS qty FROM sale_items si JOIN products pr ON pr.id = si.product_id
                         WHERE si.sale_id = s.id AND si.deleted_at IS NULL GROUP BY pr.name) x) AS products,
               s.total_qty::text AS "totalQty", s.subtotal::text AS "subAmount",
-              s.discount_amount::text AS discount, s.total::text AS total,
+              s.discount_amount::text AS discount, s.delivery_charge::text AS "deliveryCharge", s.total::text AS total,
               s.received::text AS received, s.remaining::text AS remaining,
               (SELECT string_agg(DISTINCT initcap(y.method::text), ', ') FROM sale_payments y
                 WHERE y.sale_id = s.id AND y.deleted_at IS NULL) AS payment,
@@ -532,14 +545,15 @@ export const reportsService = {
         { key: 'totalQty', label: 'Total Qty' },
         { key: 'subAmount', label: 'Total Amount' },
         { key: 'discount', label: 'Discount' },
-        { key: 'total', label: 'After Discount' },
+        ...deliveryColumns(rows),
+        { key: 'total', label: rows.some(hasDeliveryCharge) ? 'Net Amount' : 'After Discount' },
         { key: 'received', label: 'Received' },
         { key: 'remaining', label: 'Remaining' },
         { key: 'payment', label: 'Payment' },
         { key: 'account', label: 'Account' },
       ],
       rows,
-      ['subAmount', 'discount', 'total', 'received', 'remaining'],
+      ['subAmount', 'discount', 'deliveryCharge', 'total', 'received', 'remaining'],
     );
     const replacements = await saleReplacements(rows.map((r) => String(r.id)));
     return {
@@ -841,7 +855,7 @@ export const reportsService = {
       `SELECT b.code AS branch, d.display_name AS doctor, d.commission_percent::text AS "commissionPercent",
               s.invoice_no AS "invoiceNo", to_char(s.date, 'YYYY-MM-DD') AS date, p.name AS patient, p.phone,
               SUM(si.qty)::numeric(12,3)::text AS qty, s.discount_amount::text AS discount, s.total::text AS total,
-              ROUND(s.total * d.commission_percent / 100, 2)::numeric(12,2)::text AS commission
+              ROUND((s.total - s.delivery_charge) * d.commission_percent / 100, 2)::numeric(12,2)::text AS commission
          FROM sales s
          JOIN doctors d ON d.branch_id = s.branch_id
           AND EXISTS (SELECT 1 FROM appointments a

@@ -102,7 +102,7 @@ export const profitLossService = {
     const sales = await many(
       `SELECT s.id, b.code AS "branchCode", b.name AS "branchName",
               (CASE WHEN s.sale_type = 'online' THEN s.dispatched_on ELSE s.date END)::text AS day,
-              s.subtotal::text AS subtotal, s.total::text AS total,
+              s.subtotal::text AS subtotal, (s.total - s.delivery_charge)::text AS total,
               COALESCE((SELECT SUM(y.amount) FROM sale_payments y
                          WHERE y.sale_id = s.id AND y.deleted_at IS NULL AND y.approved_at IS NOT NULL), 0)::text AS received
          FROM sales s JOIN branches b ON b.id = s.branch_id
@@ -332,7 +332,7 @@ export const profitLossService = {
     const sales = await many(
       `SELECT s.id, s.invoice_no AS "invoiceNo", s.sale_type::text AS "saleType", ${SALE_DAY}::text AS day,
               b.code AS "branchCode", b.name AS "branchName", pt.name AS patient,
-              s.subtotal::text AS subtotal, s.total::text AS total, ${RECEIVED}::text AS received,
+              s.subtotal::text AS subtotal, (s.total - s.delivery_charge)::text AS total, ${RECEIVED}::text AS received,
               l.qty::text AS qty, l.gross::text AS gross, l.line_total::text AS "lineTotal"
          FROM sales s
          JOIN branches b ON b.id = s.branch_id

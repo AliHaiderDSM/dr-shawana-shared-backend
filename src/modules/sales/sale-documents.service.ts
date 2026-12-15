@@ -63,6 +63,7 @@ export const saleDocumentsService = {
         subtotal: dto.subtotal,
         discountPercent: dto.discountPercent,
         discountAmount: dto.discountAmount,
+        deliveryCharge: dto.deliveryCharge,
         total: dto.total,
         received: dto.received,
         remaining: dto.remaining,
