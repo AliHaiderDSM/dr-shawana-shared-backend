@@ -10,6 +10,7 @@ export interface PricedLine {
 export interface DiscountChoice {
   autoDiscount?: boolean;
   discountPercent?: DecimalInput;
+  keptDiscount?: { subtotal: DecimalInput; amount: DecimalInput };
 }
 
 export function lineDiscount(line: PricedLine) {
@@ -33,6 +34,13 @@ export function saleTotals(
   let discountAmount: Decimal;
   if (discount.autoDiscount) {
     discountAmount = toMoney(Decimal.max(0, subtotal.minus(paid)));
+    discountPercent = subtotal.isZero()
+      ? new Decimal(0)
+      : discountAmount.div(subtotal).times(100).toDecimalPlaces(2);
+  } else if (discount.keptDiscount && subtotal.eq(discount.keptDiscount.subtotal)) {
+    discountAmount = toMoney(
+      Decimal.min(new Decimal(discount.keptDiscount.amount), Decimal.max(0, subtotal.minus(paid))),
+    );
     discountPercent = subtotal.isZero()
       ? new Decimal(0)
       : discountAmount.div(subtotal).times(100).toDecimalPlaces(2);

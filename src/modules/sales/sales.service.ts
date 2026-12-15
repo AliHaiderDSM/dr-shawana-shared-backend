@@ -613,10 +613,14 @@ async function recompute(
     .andWhere('sp.saleId = :id', { id: sale.id })
     .getMany();
   const received = payments.reduce((sum, p) => sum.plus(p.amount), new Decimal(0));
+  const unchangedPercent =
+    !discount.autoDiscount && new Decimal(discount.discountPercent ?? 0).eq(sale.discountPercent ?? 0);
   const totals = saleTotals(
     items,
     received,
-    discount,
+    unchangedPercent && new Decimal(sale.discountAmount ?? 0).gt(0)
+      ? { ...discount, keptDiscount: { subtotal: sale.subtotal, amount: sale.discountAmount } }
+      : discount,
     payments.some((p) => !p.approvedAt),
   );
   await repo(Sale, manager).update(
