@@ -36,6 +36,7 @@
     "import:possoft-delta": "ts-node scripts/import-possoft-delta.ts",
     "resync:possoft-appointments": "ts-node scripts/resync-possoft-appointments.ts",
     "sync:possoft-names": "ts-node scripts/sync-possoft-names.ts",
+    "sync:possoft-completed": "ts-node scripts/sync-possoft-completed.ts",
     "import:possoft-materials": "ts-node scripts/import-possoft-materials.ts",
     "import:possoft-medical": "ts-node scripts/import-possoft-medical.ts",
     "import:possoft-product-images": "ts-node scripts/import-possoft-product-images.ts",
