@@ -1,3 +1,4 @@
+import { region } from '../../config/region';
 import { AppDataSource } from '../../database/data-source';
 import { withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
@@ -47,6 +48,15 @@ async function toMe(profile: StaffProfile) {
         }
       : null,
     permissions: permissionsFor(profile.role),
+    region: {
+      code: region.code,
+      country: region.country,
+      currency: region.currency,
+      locale: region.locale,
+      timeZone: region.timeZone,
+      phoneExample: region.phoneExample,
+      clinic: region.clinic,
+    },
     dispatchDepartmentId: dispatch?.id ?? null,
   };
 }

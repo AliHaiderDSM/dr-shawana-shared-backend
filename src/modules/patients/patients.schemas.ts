@@ -12,13 +12,14 @@ import { securedDocs } from '../../lib/openapi-crud';
 import { listQuerySchema } from '../../lib/pagination';
 import { atLeastOneField, dateInput, moneyOutput, optionalText, requiredText } from '../../lib/validation';
 import { BHRT_STATUSES } from './patient.entity';
+import { region } from '../../config/region';
 import { normalizePhone } from './phone';
 
 export const phoneInput = z
   .string()
   .trim()
   .max(30)
-  .refine((v) => normalizePhone(v) !== null, 'Enter a valid phone number, e.g. 923001234567')
+  .refine((v) => normalizePhone(v) !== null, `Enter a valid phone number, e.g. ${region.phoneExample}`)
   .openapi({ example: '923001234567' });
 
 const ageInput = z

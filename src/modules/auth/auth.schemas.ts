@@ -69,6 +69,17 @@ export const meSchema = registry.register(
     role: z.enum(ROLES),
     branch: meBranchSchema.nullable(),
     permissions: z.array(z.string()),
+    region: z
+      .object({
+        code: z.enum(['pk', 'us']),
+        country: z.string(),
+        currency: z.string().openapi({ example: 'PKR' }),
+        locale: z.string().openapi({ example: 'en-PK' }),
+        timeZone: z.string().openapi({ example: 'Asia/Karachi' }),
+        phoneExample: z.string().openapi({ example: '923001234567' }),
+        clinic: z.boolean().openapi({ description: 'false: no doctors, appointments or patient app' }),
+      })
+      .openapi({ description: 'Where this installation runs: currency, time zone and phone format' }),
     dispatchDepartmentId: z
       .uuid()
       .nullable()

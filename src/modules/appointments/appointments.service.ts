@@ -16,6 +16,7 @@ import { uploadMany, withUploads, type UploadedFile } from '../../lib/file-uploa
 import { withoutInternals } from '../../lib/http';
 import { applyListQuery, escapeLike, pageMeta } from '../../lib/pagination';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
+import { CLINIC_TIME_ZONE } from '../../lib/validation';
 import { auditService } from '../audit/audit.service';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { medicalRecordsService, uploadMedicalFiles } from '../clinical-records/clinical-records.service';
@@ -413,7 +414,7 @@ export const appointmentsService = {
     if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
     if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
     if (query.createdOn)
-      qb.andWhere("(a.createdAt AT TIME ZONE 'Asia/Karachi')::date = :createdOn", {
+      qb.andWhere(`(a.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date = :createdOn`, {
         createdOn: query.createdOn,
       });
     if (query.repeat === 'true') qb.andWhere('a.repeatNo IS NOT NULL');
@@ -577,7 +578,7 @@ export const appointmentsService = {
     if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
     if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
     if (query.createdOn)
-      qb.andWhere("(a.createdAt AT TIME ZONE 'Asia/Karachi')::date = :createdOn", {
+      qb.andWhere(`(a.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date = :createdOn`, {
         createdOn: query.createdOn,
       });
     if (query.repeat === 'true') qb.andWhere('a.repeatNo IS NOT NULL');

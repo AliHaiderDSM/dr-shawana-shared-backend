@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { region } from '../config/region';
 import './openapi';
 
 const decimal = (scale: number) =>
@@ -47,7 +48,7 @@ export const moneyOutput = z.string().openapi({ example: '1250.50' });
 
 export const quantityOutput = z.string().openapi({ example: '10.000' });
 
-export const CLINIC_TIME_ZONE = 'Asia/Karachi';
+export const CLINIC_TIME_ZONE = region.timeZone;
 
 const clinicDay = new Intl.DateTimeFormat('en-CA', {
   timeZone: CLINIC_TIME_ZONE,

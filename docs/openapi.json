@@ -610,6 +610,51 @@
               "type": "string"
             }
           },
+          "region": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "pk",
+                  "us"
+                ]
+              },
+              "country": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string",
+                "example": "PKR"
+              },
+              "locale": {
+                "type": "string",
+                "example": "en-PK"
+              },
+              "timeZone": {
+                "type": "string",
+                "example": "Asia/Karachi"
+              },
+              "phoneExample": {
+                "type": "string",
+                "example": "923001234567"
+              },
+              "clinic": {
+                "type": "boolean",
+                "description": "false: no doctors, appointments or patient app"
+              }
+            },
+            "required": [
+              "code",
+              "country",
+              "currency",
+              "locale",
+              "timeZone",
+              "phoneExample",
+              "clinic"
+            ],
+            "description": "Where this installation runs: currency, time zone and phone format"
+          },
           "dispatchDepartmentId": {
             "type": [
               "string",
@@ -624,6 +669,7 @@
           "role",
           "branch",
           "permissions",
+          "region",
           "dispatchDepartmentId"
         ]
       },

@@ -1,3 +1,5 @@
+import { region } from '../config/region';
+
 export const ROLES = [
   'super_admin',
   'branch_admin',
@@ -229,9 +231,23 @@ const MATRIX: Record<Role, Grants> = {
   },
 };
 
+const CLINICAL_MODULES: readonly Module[] = [
+  'doctors',
+  'appointments',
+  'appointmentPayments',
+  'appointmentTags',
+  'consultations',
+  'prescriptions',
+];
+
+export const MODULES_OFF_IN_REGION: readonly Module[] = region.clinic
+  ? []
+  : [...CLINICAL_MODULES, ...MANUFACTURING_MODULES];
+
 function expand(grants: Grants): ReadonlySet<Permission> {
   const permissions = new Set<Permission>();
   for (const [module, actions] of Object.entries(grants)) {
+    if (MODULES_OFF_IN_REGION.includes(module as Module)) continue;
     for (const action of actions ?? []) permissions.add(`${module}.${action}` as Permission);
   }
   return permissions;

@@ -27,6 +27,22 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    REGION: z
+      .string()
+      .toLowerCase()
+      .pipe(z.enum(['pk', 'us']))
+      .default('pk'),
+    TIME_ZONE: z
+      .string()
+      .refine((v) => {
+        try {
+          new Intl.DateTimeFormat('en-US', { timeZone: v });
+          return true;
+        } catch {
+          return false;
+        }
+      }, 'must be an IANA time zone, e.g. America/New_York')
+      .optional(),
 
     DATABASE_URL: isTest ? postgresUrl.optional() : postgresUrl,
     TEST_DATABASE_URL: isTest ? postgresUrl : postgresUrl.optional(),

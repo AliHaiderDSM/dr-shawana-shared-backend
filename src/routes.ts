@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { region } from './config/region';
 import { notifyStaffOnChange } from './middleware/staffNotify';
 import { accountsRouter } from './modules/accounts/accounts.routes';
 import { appointmentsRouter } from './modules/appointments/appointments.routes';
@@ -71,12 +72,16 @@ apiRouter.use(inventoryRouter);
 apiRouter.use(manufacturingRouter);
 apiRouter.use(patientsRouter);
 apiRouter.use(doctorsRouter);
-apiRouter.use(patientLinksRouter);
-apiRouter.use(chatRouter);
+if (region.clinic) {
+  apiRouter.use(patientLinksRouter);
+  apiRouter.use(chatRouter);
+}
 apiRouter.use(pushRouter);
-apiRouter.use(doctorAppRouter);
-apiRouter.use(appLoginRouter);
-apiRouter.use(patientAppRouter);
+if (region.clinic) {
+  apiRouter.use(doctorAppRouter);
+  apiRouter.use(appLoginRouter);
+  apiRouter.use(patientAppRouter);
+}
 apiRouter.use(appointmentsRouter);
 apiRouter.use(appointmentTagsRouter);
 apiRouter.use(consultationsRouter);
