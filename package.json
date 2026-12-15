@@ -48,6 +48,7 @@
     "import:possoft-history": "ts-node scripts/import-possoft-history.ts",
     "fix:clinical-branches": "ts-node scripts/fix-clinical-branches.ts",
     "fix:duplicate-doctors": "ts-node scripts/fix-duplicate-doctors.ts",
+    "setup:usa-branch": "ts-node scripts/setup-usa-branch.ts",
     "fix:duplicate-accounts": "ts-node scripts/fix-duplicate-accounts.ts",
     "fix:clinical-remarks": "ts-node scripts/fix-clinical-remarks.ts",
     "backfill:possoft-entered-by": "ts-node scripts/backfill-possoft-entered-by.ts"
