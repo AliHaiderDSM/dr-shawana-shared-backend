@@ -1,4 +1,5 @@
 import { type EntityManager } from 'typeorm';
+import { region } from '../../config/region';
 import { AppDataSource } from '../../database/data-source';
 import { repo, withTransaction } from '../../database/transaction';
 import { Decimal, toMoney, toQuantity } from '../../database/transformers';
@@ -15,6 +16,8 @@ import { DiscountRequest } from './discount-request.entity';
 import { type CreateDiscountRequestInput, type DiscountRequestListQuery } from './discount-requests.schemas';
 
 export const FREE_DISCOUNT_PERCENT = new Decimal(5);
+
+const skipsApproval = (actor: Actor) => actor.isSuperAdmin || !region.discountApproval;
 
 interface Row {
   id: string;
@@ -348,7 +351,7 @@ export const discountRequestsService = {
     const earlier = await repo(DiscountRequest, manager).findBy({ saleId, status: 'used' });
     for (const [index, input] of inputs.entries()) {
       const percent = new Decimal(input.discountPercent ?? 0);
-      if (percent.lte(FREE_DISCOUNT_PERCENT) || actor.isSuperAdmin) continue;
+      if (percent.lte(FREE_DISCOUNT_PERCENT) || skipsApproval(actor)) continue;
       if (!input.productId && !input.bundleId) continue;
       const label = `Item ${index + 1}`;
       const requestId =
@@ -425,7 +428,7 @@ export const discountRequestsService = {
     saleId: string,
     discount: OverallDiscount,
   ) {
-    if (actor.isSuperAdmin) return;
+    if (skipsApproval(actor)) return;
     const earlier = (await repo(DiscountRequest, manager).findBy({ saleId, status: 'used' })).find(isOverall);
     const keep: string[] = [];
     const overallPercent = new Decimal(discount.discountPercent ?? 0);

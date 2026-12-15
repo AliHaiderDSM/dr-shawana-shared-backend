@@ -12,6 +12,7 @@ export interface RegionSettings {
   phoneExample: string;
   clinic: boolean;
   onlineDeliveryCharge: string;
+  discountApproval: boolean;
 }
 
 const REGIONS: Record<RegionCode, RegionSettings> = {
@@ -25,6 +26,7 @@ const REGIONS: Record<RegionCode, RegionSettings> = {
     phoneExample: '923001234567',
     clinic: true,
     onlineDeliveryCharge: '0.00',
+    discountApproval: true,
   },
   us: {
     code: 'us',
@@ -36,6 +38,7 @@ const REGIONS: Record<RegionCode, RegionSettings> = {
     phoneExample: '12125551234',
     clinic: false,
     onlineDeliveryCharge: '12.00',
+    discountApproval: false,
   },
 };
 
