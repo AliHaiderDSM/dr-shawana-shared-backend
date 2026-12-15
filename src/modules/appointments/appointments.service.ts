@@ -147,37 +147,18 @@ function toAppointmentDto(a: Appointment, paid: AppointmentPayment[] = []) {
   };
 }
 
-function autoDiscountOf(fee: Decimal | string, received: Decimal) {
-  const gross = new Decimal(fee);
-  if (received.lte(0) || gross.lte(0)) return { amount: new Decimal(0), percent: new Decimal(0) };
-  const amount = toMoney(Decimal.max(gross.minus(received), 0));
-  return { amount, percent: amount.times(100).div(gross).toDecimalPlaces(2) };
-}
-
 async function applyDiscount(
   em: EntityManager,
   actor: Actor,
   appointment: Appointment,
-  input: { autoDiscount?: boolean; discountRequestId?: string },
+  input: { discountAmount?: string; discountRequestId?: string },
 ) {
-  const gross = new Decimal(appointment.fee ?? 0);
+  const gross = Decimal.max(new Decimal(appointment.fee ?? 0), 0);
   const previous = new Decimal(appointment.discountAmount ?? 0);
-  if (input.autoDiscount === undefined) {
-    const kept = Decimal.min(new Decimal(appointment.discountAmount ?? 0), gross);
-    appointment.discountAmount = toMoney(kept);
-    appointment.discountPercent = gross.gt(0) ? kept.times(100).div(gross).toFixed(2) : '0.00';
-  } else if (input.autoDiscount) {
-    const rows = (await em.query(
-      'SELECT COALESCE(SUM(amount), 0)::text AS received FROM appointment_payments WHERE appointment_id = $1 AND deleted_at IS NULL',
-      [appointment.id],
-    )) as { received: string }[];
-    const discount = autoDiscountOf(gross, new Decimal(rows[0]?.received ?? 0));
-    appointment.discountAmount = discount.amount;
-    appointment.discountPercent = discount.percent.toFixed(2);
-  } else {
-    appointment.discountAmount = toMoney(0);
-    appointment.discountPercent = '0.00';
-  }
+  const wanted = input.discountAmount === undefined ? previous : new Decimal(input.discountAmount);
+  const amount = toMoney(Decimal.min(Decimal.max(wanted, 0), gross));
+  appointment.discountAmount = amount;
+  appointment.discountPercent = gross.gt(0) ? amount.times(100).div(gross).toFixed(2) : '0.00';
   await em.query('UPDATE appointments SET discount_amount = $2, discount_percent = $3 WHERE id = $1', [
     appointment.id,
     appointment.discountAmount.toFixed(2),
@@ -843,7 +824,7 @@ export const appointmentsService = {
         }
         await insertPayments(em, actor, branchId, appointment.id, input.payments, proofUploads);
         await applyDiscount(em, actor, appointment, {
-          autoDiscount: repeat ? false : input.autoDiscount,
+          discountAmount: repeat ? '0' : input.discountAmount,
           discountRequestId: input.discountRequestId,
         });
 
@@ -872,7 +853,7 @@ export const appointmentsService = {
         branchId: targetBranchId,
         paymentAccounts,
         refundAccounts,
-        autoDiscount,
+        discountAmount,
         discountRequestId,
         ...fields
       } = input;
@@ -916,7 +897,7 @@ export const appointmentsService = {
       Object.assign(current, fields, slot, { updatedBy: actor.userId });
       await appointments.save(current, em);
       await applyDiscount(em, actor, current, {
-        autoDiscount: current.repeatNo !== null ? false : autoDiscount,
+        discountAmount: current.repeatNo !== null ? '0' : discountAmount,
         discountRequestId,
       });
 

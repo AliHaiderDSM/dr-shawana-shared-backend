@@ -66,9 +66,9 @@ export const paymentInputSchema = registry.register(
 );
 
 const discountFields = {
-  autoDiscount: z.boolean().optional().openapi({
+  discountAmount: moneyInput.optional().openapi({
     description:
-      'true: whatever of the fee is not paid by the payments becomes a discount (only once something is paid); false: no discount. Left out on edit: the discount stays.',
+      'Discount on the fee, entered by hand (capped at the fee). Unpaid fee stays as remaining. Left out on edit: the discount stays.',
   }),
   discountRequestId: z.uuid().optional().openapi({
     description: "The Super Admin's approved appointment discount request, needed above 5%",

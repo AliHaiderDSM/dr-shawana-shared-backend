@@ -5946,9 +5946,10 @@
             "maxItems": 10,
             "default": []
           },
-          "autoDiscount": {
-            "type": "boolean",
-            "description": "true: whatever of the fee is not paid by the payments becomes a discount (only once something is paid); false: no discount. Left out on edit: the discount stays."
+          "discountAmount": {
+            "type": "string",
+            "example": "1250.50",
+            "description": "Discount on the fee, entered by hand (capped at the fee). Unpaid fee stays as remaining. Left out on edit: the discount stays."
           },
           "discountRequestId": {
             "type": "string",
@@ -6068,9 +6069,10 @@
             },
             "description": "When moving branch: the new-branch account for each existing refund"
           },
-          "autoDiscount": {
-            "type": "boolean",
-            "description": "true: whatever of the fee is not paid by the payments becomes a discount (only once something is paid); false: no discount. Left out on edit: the discount stays."
+          "discountAmount": {
+            "type": "string",
+            "example": "1250.50",
+            "description": "Discount on the fee, entered by hand (capped at the fee). Unpaid fee stays as remaining. Left out on edit: the discount stays."
           },
           "discountRequestId": {
             "type": "string",
