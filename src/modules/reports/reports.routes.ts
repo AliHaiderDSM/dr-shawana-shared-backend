@@ -44,6 +44,11 @@ const scopedAllBranchAppointments = [
   branchScope({ allowAllForSuperAdmin: true, allowAllFor: hasAllBranchAppointmentAccess }),
 ];
 
+const scopedAllBranchSales = [
+  authenticate,
+  branchScope({ allowAllForSuperAdmin: true, allowAllFor: (auth) => auth.role === 'payment_approver' }),
+];
+
 async function scopeOf(req: Request): Promise<ReportScope> {
   const branchId = req.branchId ?? null;
   const doctorId = branchId ? (await doctorsService.viewer(actorFrom(req), branchId)).doctorId : null;
@@ -74,7 +79,13 @@ function mount<S extends z.ZodObject>(
 
 const adminOrAccountant = requireRole('branch_admin', 'accountant');
 
-mount('sale-products', requirePermission('sales.view'), saleProductsQuerySchema, reportsService.saleProducts);
+mount(
+  'sale-products',
+  requirePermission('sales.view'),
+  saleProductsQuerySchema,
+  reportsService.saleProducts,
+  scopedAllBranchSales,
+);
 mount('purchases', adminOrAccountant, purchasesQuerySchema, reportsService.purchases);
 mount('stock', adminOrAccountant, stockReportQuerySchema, reportsService.stock);
 mount('branch-stock', adminOrAccountant, branchStockQuerySchema, reportsService.branchStock);

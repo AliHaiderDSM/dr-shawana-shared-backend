@@ -6,6 +6,7 @@ import { withoutInternals } from '../../lib/http';
 import { today } from '../../lib/validation';
 import { auditService } from '../audit/audit.service';
 import { type AccountSheet } from './account-sheet.entity';
+import { ACCOUNT_KEY_SQL } from './fix-duplicate-accounts';
 import { accountSheetsRepository, banksRepository } from './accounts.repository';
 import {
   type AccountSheetListQuery,
@@ -40,6 +41,23 @@ async function bankIdFor(actor: Actor, branchId: string, name: string | null | u
   return (await banksRepository.create(branchId, actor.userId, { name: bankName }, em)).id;
 }
 
+async function assertNotDuplicate(
+  em: EntityManager,
+  sheet: { type: string; accountName: string; accountCode: string; bankId: string | null },
+  exceptId?: string,
+) {
+  const [match] = (await em.query(
+    `SELECT a.id FROM account_sheets a
+       LEFT JOIN banks bk ON bk.id = a.bank_id
+      WHERE a.deleted_at IS NULL AND ($5::uuid IS NULL OR a.id <> $5)
+        AND ${ACCOUNT_KEY_SQL} = $1::text || '|' || lower(trim($2)) || '|' || lower(regexp_replace($3, '\\s', '', 'g')) || '|' ||
+            COALESCE((SELECT lower(trim(name)) FROM banks WHERE id = $4::uuid), '')
+      LIMIT 1`,
+    [sheet.type, sheet.accountName, sheet.accountCode, sheet.bankId, exceptId ?? null],
+  )) as { id: string }[];
+  if (match) throw AppError.conflict('This account already exists. Accounts are shared by every branch.');
+}
+
 export const accountSheetsService = {
   async list(branchId: string, query: AccountSheetListQuery) {
     const { items, meta } = await accountSheetsRepository.list(branchId, query);
@@ -60,6 +78,7 @@ export const accountSheetsService = {
     assertAccountManager(actor);
     return withTransaction(async (em) => {
       const bankId = input.type === 'bank' ? await bankIdFor(actor, branchId, input.bankName, em) : null;
+      await assertNotDuplicate(em, { ...input, bankId });
       const created = await accountSheetsRepository.create(
         branchId,
         actor.userId,
@@ -100,6 +119,7 @@ export const accountSheetsService = {
         const bankId = await bankIdFor(actor, branchId, bankName ?? sheet.bank?.name, em);
         Object.assign(sheet, { bankId, bank: undefined });
       }
+      await assertNotDuplicate(em, sheet, id);
       await accountSheetsRepository.save(sheet, em);
       const saved = await getSheet(branchId, id, em);
       await auditService.record(
