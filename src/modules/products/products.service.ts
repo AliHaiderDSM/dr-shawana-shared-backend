@@ -229,13 +229,11 @@ export const productsService = {
   },
 
   async create(actor: Actor, branchId: string, input: CreateProductInput) {
-    const { initialPurchase, ...fields } = input;
-    await assertSkuAvailable(branchId, fields.sku);
-    await assertBarcodeAvailable(branchId, fields.barcode);
+    await assertSkuAvailable(branchId, input.sku);
+    await assertBarcodeAvailable(branchId, input.barcode);
     return withTransaction(async (em) => {
-      await assertCategory(branchId, fields.categoryId, em);
-      const created = await productsRepository.create(branchId, actor.userId, fields as Partial<Product>, em);
-      if (initialPurchase) await insertPurchase(em, actor, branchId, created, initialPurchase);
+      await assertCategory(branchId, input.categoryId, em);
+      const created = await productsRepository.create(branchId, actor.userId, input as Partial<Product>, em);
       const product = await getProduct(branchId, created.id, em);
       await auditService.record(
         {

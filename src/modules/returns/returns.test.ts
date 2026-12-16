@@ -45,13 +45,15 @@ describe('Sale returns and barcodes', () => {
     islamabadAdmin = await createStaff(fake, { role: 'branch_admin', branchId: islamabad.id });
 
     const categoryId = (await catalog('/branch/categories', { name: 'Skin' })).body.data.id;
-    const product = (name: string, barcode: string | null) =>
-      catalog('/branch/products', {
-        name,
-        categoryId,
-        barcode,
-        initialPurchase: { date: '2026-09-01', quantity: '10', unitPrice: '1000' },
+    const product = async (name: string, barcode: string | null) => {
+      const created = await catalog('/branch/products', { name, categoryId, barcode });
+      await catalog(`/branch/products/${created.body.data.id}/purchases`, {
+        date: '2026-09-01',
+        quantity: '10',
+        unitPrice: '1000',
       });
+      return created;
+    };
     serum = (await product('Serum', '8964000123456')).body.data.id;
     toner = (await product('Toner', null)).body.data.id;
     cashSheet = (

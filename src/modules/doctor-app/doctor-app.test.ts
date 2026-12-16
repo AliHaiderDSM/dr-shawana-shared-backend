@@ -371,12 +371,12 @@ describe('doctor app', () => {
     expect(added.status).toBe(201);
     const { bloodWork } = (await staff('get', `/doctor/patients/${patientId}`, doctorUser)).body.data;
     expect(bloodWork.dates).toEqual(['2026-08-01', '2026-09-01']);
-    expect(bloodWork.tests).toEqual([
+    expect(bloodWork.tests).toMatchObject([
       {
         test: 'fsh',
         unit: 'mIU/mL',
         points: [
-          { date: '2026-08-01', value: 20.5 },
+          { date: '2026-08-01', value: 20.5, us: '20.5', international: '20.5' },
           { date: '2026-09-01', value: 12 },
         ],
       },

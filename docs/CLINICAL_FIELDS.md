@@ -274,6 +274,8 @@ posSoft stored up to 9 tests in one row, each with its own date. The new backend
 | Ferritin             | `ferritin`           | ng/mL                                   | `…Ferritin`                             |
 | B12                  | `b12`                | pg/mL                                   | `…B12`                                  |
 
+- Also stored: `progesterone`, `lh`, `shbg`, `prolactin`, `amh`, `cortisol` (migration `HormonePanelUnits`).
+- `value` and `unit` stay as printed on the report; `qualifier` keeps a lab limit such as `<24`. The API also returns `us` and `international` for each result (`blood-test-units.ts`), null when the unit is unknown. Vit D3 labelled µg/dL is read as ng/mL.
 - The test list is a Postgres enum, so new tests can be added later with a migration.
 - The chart and pivot table ("one row per test, one column per date") become a read endpoint.
 - Edit and delete work on one result, not on the whole posSoft row.

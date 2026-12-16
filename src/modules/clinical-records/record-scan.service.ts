@@ -89,7 +89,13 @@ export const recordScanService = {
         patientId,
         {
           consultationId: null,
-          results: results.map((r) => ({ test: r.test, value: r.value, unit: r.unit, testDate })),
+          results: results.map((r) => ({
+            test: r.test,
+            value: r.value,
+            unit: r.unit,
+            qualifier: r.qualifier,
+            testDate,
+          })),
         },
         record.id,
       );
@@ -98,7 +104,7 @@ export const recordScanService = {
       scanned: true,
       reason: read.results.length
         ? null
-        : 'No FSH, estradiol, testosterone, DHEA-S, vitamin D, TSH, ferritin or B12 value was found.',
+        : 'No hormone, vitamin D, ferritin or B12 value was found on this report.',
       saved: read.results.length,
       dates: [...byDate.keys()].sort(),
       summaryId: summary?.id ?? null,

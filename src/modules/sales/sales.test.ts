@@ -67,12 +67,15 @@ describe('POS sales', () => {
     islamabadAdmin = await createStaff(fake, { role: 'branch_admin', branchId: islamabad.id });
 
     const categoryId = (await catalog('/branch/categories', { name: 'Skin' })).body.data.id;
-    const product = (name: string, quantity: string, unitPrice: string) =>
-      catalog('/branch/products', {
-        name,
-        categoryId,
-        initialPurchase: { date: '2026-09-01', quantity, unitPrice },
+    const product = async (name: string, quantity: string, unitPrice: string) => {
+      const created = await catalog('/branch/products', { name, categoryId });
+      await catalog(`/branch/products/${created.body.data.id}/purchases`, {
+        date: '2026-09-01',
+        quantity,
+        unitPrice,
       });
+      return created;
+    };
     serum = (await product('Serum', '10', '1000')).body.data.id;
     toner = (await product('Toner', '5', '500')).body.data.id;
     const bundleRepo = AppDataSource.getRepository(Bundle);
@@ -325,7 +328,11 @@ describe('POS sales', () => {
       paymentStatus: 'partial',
     });
     const listed = await api('get', `/branch/sales?search=${after.body.data.invoiceNo}`, frontDesk);
-    expect(listed.body.data[0]).toMatchObject({ total: '1000.00', remaining: '500.00', netAmount: '1000.00' });
+    expect(listed.body.data[0]).toMatchObject({
+      total: '1000.00',
+      remaining: '500.00',
+      netAmount: '1000.00',
+    });
     expect(listed.body.meta.totals).toMatchObject({ received: '500.00', net: '1000.00' });
     const proof = await api('get', `/branch/sales/${saleId}/payments/${payments[1].id}/proof-url`, frontDesk);
     expect(proof.status).toBe(200);

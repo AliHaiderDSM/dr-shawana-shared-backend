@@ -18,9 +18,9 @@ import { patientsService } from '../patients/patients.service';
 import { BhrtStatusLog, type BhrtLogStatus } from './bhrt-status-log.entity';
 import { applyMedicalFileNames } from './medical-file-namer';
 import { type SummaryFile } from './lab-report-summary.entity';
+import { BLOOD_TEST_UNIT_PAIRS, BLOOD_TEST_UNITS, bloodValueInBothUnits } from './blood-test-units';
 import { BLOOD_TESTS, BloodWorkResult } from './blood-work-result.entity';
 import {
-  BLOOD_TEST_UNITS,
   type AddBhrtInput,
   type AddBloodWorkInput,
   type CreateMedicalRecordInput,
@@ -42,7 +42,14 @@ const PATIENT_BHRT: Record<BhrtLogStatus, BhrtStatus> = {
 
 const toBloodDto = (r: BloodWorkResult) => {
   const { patient: _p, consultation: _c, branch: _b, sourceRecordId: _s, ...rest } = withoutInternals(r);
-  return rest;
+  const pair = BLOOD_TEST_UNIT_PAIRS[r.test];
+  return {
+    ...rest,
+    qualifier: r.qualifier ?? null,
+    ...bloodValueInBothUnits(r.test, r.value, r.unit),
+    usUnit: pair.us,
+    internationalUnit: pair.international,
+  };
 };
 const toBhrtDto = (r: BhrtStatusLog) => {
   const { patient: _p, appointment: _a, branch: _b, ...rest } = withoutInternals(r);
@@ -139,11 +146,26 @@ export const bloodWorkService = {
     const tests = BLOOD_TESTS.filter((test) => rows.some((r) => r.test === test)).map((test) => ({
       test,
       unit: rows.find((r) => r.test === test)?.unit ?? BLOOD_TEST_UNITS[test],
+      usUnit: BLOOD_TEST_UNIT_PAIRS[test].us,
+      internationalUnit: BLOOD_TEST_UNIT_PAIRS[test].international,
       points: [
         ...new Map(
           rows
             .filter((r) => r.test === test)
-            .map((r) => [r.testDate, { id: r.id, date: r.testDate, value: r.value }] as const),
+            .map(
+              (r) =>
+                [
+                  r.testDate,
+                  {
+                    id: r.id,
+                    date: r.testDate,
+                    value: r.value,
+                    unit: r.unit,
+                    qualifier: r.qualifier,
+                    ...bloodValueInBothUnits(test, r.value, r.unit),
+                  },
+                ] as const,
+            ),
         ).values(),
       ],
     }));
@@ -173,6 +195,7 @@ export const bloodWorkService = {
           Object.assign(existing, {
             value: result.value as never,
             unit: result.unit ?? existing.unit,
+            qualifier: result.qualifier ?? null,
             updatedBy: actor?.userId ?? null,
             ...(sourceRecordId ? { sourceRecordId } : {}),
           });
@@ -190,6 +213,7 @@ export const bloodWorkService = {
               test: result.test,
               value: result.value as never,
               unit: result.unit ?? BLOOD_TEST_UNITS[result.test],
+              qualifier: result.qualifier ?? null,
               testDate: result.testDate,
             },
             em,
@@ -216,7 +240,9 @@ export const bloodWorkService = {
     return withTransaction(async (em) => {
       const result = await getResult(branchId, patientId, id, em);
       const before = toBloodDto(result);
-      Object.assign(result, input, { updatedBy: actor.userId });
+      Object.assign(result, input.value === undefined ? {} : { qualifier: null }, input, {
+        updatedBy: actor.userId,
+      });
       const after = toBloodDto(await bloodResults.save(result, em));
       await auditService.record(
         { actor, branchId, action: 'update', entity: 'blood_work', entityId: id, before, after },

@@ -72,8 +72,11 @@ describe('labelled pieces: DSM serials from stock in to sale and return', () => 
     const product = async (name: string, extra: Record<string, unknown> = {}) =>
       (await catalog('/branch/products', { name, categoryId, salePrice: '1000', ...extra })).body.data.id;
     serum = await product('Vitamin C Serum');
-    cream = await product('Night Cream', {
-      initialPurchase: { date: '2026-08-01', quantity: '10', unitPrice: '700' },
+    cream = await product('Night Cream');
+    await catalog(`/branch/products/${cream}/purchases`, {
+      date: '2026-08-01',
+      quantity: '10',
+      unitPrice: '700',
     });
     toner = await product('Toner');
     patientId = (

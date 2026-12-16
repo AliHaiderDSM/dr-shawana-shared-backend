@@ -87,9 +87,14 @@ describe('accounts, expenses, reports and dashboard', () => {
       await catalog('/branch/products', {
         name: 'Serum',
         categoryId: productCategory,
-        initialPurchase: { supplierId, date: '2026-09-01', quantity: '10', unitPrice: '1000' },
       })
     ).body.data.id;
+    await catalog(`/branch/products/${serum}/purchases`, {
+      supplierId,
+      date: '2026-09-01',
+      quantity: '10',
+      unitPrice: '1000',
+    });
     patientId = (
       await api('post', '/branch/patients', frontDesk).send({
         name: 'Ayesha',

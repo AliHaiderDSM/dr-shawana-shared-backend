@@ -15,8 +15,17 @@ export const BLOOD_TESTS = [
   'tsh',
   'ferritin',
   'b12',
+  'progesterone',
+  'lh',
+  'shbg',
+  'prolactin',
+  'amh',
+  'cortisol',
 ] as const;
 export type BloodTest = (typeof BLOOD_TESTS)[number];
+
+export const VALUE_QUALIFIERS = ['<', '>'] as const;
+export type ValueQualifier = (typeof VALUE_QUALIFIERS)[number];
 
 @Entity('blood_work_results')
 @Index(['patientId', 'test', 'testDate'])
@@ -46,6 +55,9 @@ export class BloodWorkResult extends BranchScopedEntity {
 
   @Column(quantityColumn())
   value: Decimal;
+
+  @Column({ type: 'varchar', length: 1, nullable: true })
+  qualifier: ValueQualifier | null;
 
   @Column({ type: 'varchar', length: 20 })
   unit: string;

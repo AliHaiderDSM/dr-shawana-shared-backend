@@ -1005,10 +1005,10 @@ export const reportsService = {
         )
         .map((i) => i.dose ?? i.name)
         .join('; ');
-    const latest = (patientId: string, test: string, date: string) =>
-      blood
-        .find((b) => b.patientId === patientId && b.test === test && b.testDate <= date)
-        ?.value.toString() ?? '';
+    const latest = (patientId: string, test: string, date: string) => {
+      const found = blood.find((b) => b.patientId === patientId && b.test === test && b.testDate <= date);
+      return found ? `${found.qualifier ?? ''}${found.value.toString()}` : '';
+    };
 
     const numbers = patientIds.length
       ? ((await query(

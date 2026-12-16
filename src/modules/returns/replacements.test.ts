@@ -57,9 +57,13 @@ describe('Replacements with and without a return', () => {
         name: 'Toner',
         categoryId,
         salePrice: '500',
-        initialPurchase: { date: '2026-08-01', quantity: '10', unitPrice: '300' },
       })
     ).body.data.id;
+    await catalog(`/branch/products/${toner}/purchases`, {
+      date: '2026-08-01',
+      quantity: '10',
+      unitPrice: '300',
+    });
     const stockIn = await api('post', '/branch/stock-ins').send({
       date: '2026-09-01',
       items: [

@@ -213,13 +213,15 @@ export const consultationsService = {
         [[...new Set(items.map((c) => c.patientId))]],
       ) as Promise<{ id: string; age: number | null; city: string; country: string | null }[]>,
       AppDataSource.query(
-        `SELECT DISTINCT ON (consultation_id, test) consultation_id AS id, test, value::text AS value, unit
+        `SELECT DISTINCT ON (consultation_id, test) consultation_id AS id, test, value::text AS value, unit, qualifier
            FROM blood_work_results
           WHERE consultation_id = ANY($1::uuid[]) AND deleted_at IS NULL
             AND test IN ('fsh', 'estradiol', 'testosterone_total')
           ORDER BY consultation_id, test, test_date DESC`,
         [ids],
-      ) as Promise<{ id: string; test: string; value: string; unit: string | null }[]>,
+      ) as Promise<
+        { id: string; test: string; value: string; unit: string | null; qualifier: string | null }[]
+      >,
       AppDataSource.query(
         `SELECT p.consultation_id AS id, i.group_name AS "group", i.name, i.dose
            FROM prescriptions p
@@ -249,7 +251,7 @@ export const consultationsService = {
         const patient = patients.find((p) => p.id === c.patientId);
         const value = (test: string) => {
           const row = blood.find((b) => b.id === c.id && b.test === test);
-          return row ? `${Number(row.value)}${row.unit ? ` ${row.unit}` : ''}` : null;
+          return row ? `${row.qualifier ?? ''}${Number(row.value)}${row.unit ? ` ${row.unit}` : ''}` : null;
         };
         const items = treatments.filter((t) => t.id === c.id);
         const treatment = (kind: string) =>

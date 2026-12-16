@@ -1089,7 +1089,7 @@ Stock now flows **Factory → Main Warehouse → Branch → Sale**.
   - Labelled pieces keep their DSM serial and only change branch, product and batch. Their history shows Received (warehouse) → Sent out → Received (branch).
 - The branch cannot edit or delete a transferred Stock In. Cancelling the transfer (deleting the warehouse Stock Out) works only while the branch has not sold or moved any of it; the stock and pieces then return to the warehouse. A transfer cannot change product, quantity or branch afterwards.
 - Branches cannot transfer, and the warehouse cannot transfer to itself.
-- **Branches receive stock only from the Main Warehouse:** once a warehouse exists, a branch Stock In or a purchase entry that adds stock (also a new product's first purchase) is a 409. The dashboard hides those buttons outside the warehouse.
+- **Branches receive stock only from the Main Warehouse:** once a warehouse exists, a branch Stock In or a purchase entry that adds stock is a 409. The dashboard hides those buttons outside the warehouse.
 - **Stock on the Stock Out line:** `GET /branch/inventory/stock` takes `productId`; Stock Out shows, under the chosen product, the stock on hand and every batch with its quantity and expiry.
 - **The warehouse is not a branch:** `/admin/branches` lists only branches, and the dashboard branch breakdown leaves the warehouse out; it appears only in the branch switcher under its own heading. Branches cannot send stock out (409) and their menu has no Stock Out. The development seed no longer creates a Lahore branch: the Super Admin creates every branch.
 - **Super Admin wording and view-only branches:** the warehouse is shown as **Super Admin Stock** (migration `SuperAdminStockName` renames it; transferred stock says "From Super Admin"). In a branch, the Super Admin only views: the dashboard hides every create, edit and delete action except branches, company, staff and doctors (stock work happens in Super Admin Stock). "Open branch dashboard" on a branch page opens that branch.
@@ -1328,7 +1328,7 @@ The field list was confirmed in `docs/CLINICAL_FIELDS.md` (decisions D1–D13 ac
   - CRUD, options, image upload to the public `product-images` bucket, at `<branchId>/<productId>/<uuid>.<ext>`.
   - `sku` is unique per branch. `batchNo` is posSoft's "Gram" label; `sizeGrams` is its numeric value, used for production loss.
   - `unit`, `lowStockThreshold` (default 10, as posSoft) and `salePrice`.
-  - Creating a product can include the first purchase entry, as posSoft's add form does.
+  - Creating a product no longer takes a first purchase entry; stock is received afterwards (purchase entry or Stock In).
 - **Purchase entries** (`product_purchase_entries`, was `product_details`):
   - List, add ("Add Stock"), correct and remove. These are history: never delete-and-reinsert.
   - Each entry posts a `purchase_in` stock movement. A correction reverses it and re-posts; a removal reverses it.

@@ -208,7 +208,7 @@ export const patientLinksService = {
       })),
       bloodWork: records.bloodWork.map((b) => ({
         test: b.test,
-        value: String(b.value),
+        value: `${b.qualifier ?? ''}${String(b.value)}`,
         unit: b.unit,
         testDate: b.testDate,
       })),

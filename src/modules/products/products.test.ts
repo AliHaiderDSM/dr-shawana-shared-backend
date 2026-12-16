@@ -70,7 +70,14 @@ describe('products and purchase entries', () => {
       ? request(app).post('/api/v1/branch/products').set(bearer(who)).send(body)
       : request(app).post('/api/v1/branch/products').query({ branchId }).set(bearer(superAdmin)).send(body);
 
-  it('creates a product with its first purchase entry, stock and sale price', async () => {
+  const receive = (productId: string, body: Record<string, unknown>) =>
+    request(app)
+      .post(`/api/v1/branch/products/${productId}/purchases`)
+      .query({ branchId: lahoreId })
+      .set(bearer(superAdmin))
+      .send(body);
+
+  it('creates a product without stock and ignores a purchase sent with it', async () => {
     const res = await createProduct({
       name: 'Hair Oil',
       categoryId,
@@ -82,11 +89,14 @@ describe('products and purchase entries', () => {
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({
       name: 'Hair Oil',
-      salePrice: '1500.00',
+      salePrice: '0.00',
       sizeGrams: '100.000',
       sizeUnit: 'ml',
       category: { name: 'Oils' },
     });
+    expect(Number(await stockOf(res.body.data.id))).toBe(0);
+    const bought = { supplierId, date: '2026-09-01', quantity: '20', unitPrice: '1500' };
+    expect((await receive(res.body.data.id, bought)).status).toBe(201);
     expect(await stockOf(res.body.data.id)).toBe('20.000');
   });
 
@@ -156,9 +166,9 @@ describe('products and purchase entries', () => {
       await createProduct({
         name: 'Lip Balm',
         categoryId,
-        initialPurchase: { date: '2026-09-01', quantity: '3', unitPrice: '300' },
       })
     ).body.data;
+    await receive(product.id, { date: '2026-09-01', quantity: '3', unitPrice: '300' });
     await AppDataSource.query(
       `INSERT INTO stock_movements (branch_id, product_id, type, qty, reference_type, reference_id, date)
        VALUES ($1, $2, 'sale', -2, 'test', gen_random_uuid(), '2026-09-02')`,

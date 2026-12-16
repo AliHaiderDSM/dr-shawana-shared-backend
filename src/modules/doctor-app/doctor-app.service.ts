@@ -7,8 +7,12 @@ import { postPlanMessage } from '../chat/chat.service';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { today } from '../../lib/validation';
 import { authService } from '../auth/auth.service';
+import {
+  BLOOD_TEST_UNIT_PAIRS,
+  BLOOD_TEST_UNITS,
+  bloodValueInBothUnits,
+} from '../clinical-records/blood-test-units';
 import { BLOOD_TESTS } from '../clinical-records/blood-work-result.entity';
-import { BLOOD_TEST_UNITS } from '../clinical-records/clinical-records.schemas';
 import { medicalRecordsService } from '../clinical-records/clinical-records.service';
 import { consultationsService } from '../consultations/consultations.service';
 import { doctorsService } from '../doctors/doctors.service';
@@ -223,15 +227,39 @@ export interface DoctorProfileInput {
   lastName?: string;
 }
 
-function bloodWork(rows: { test: string; date: string; value: string; unit: string }[]) {
+interface BloodRow {
+  test: string;
+  date: string;
+  value: string;
+  unit: string;
+  qualifier: string | null;
+}
+
+function bloodWork(rows: BloodRow[]) {
   const dates = [...new Set(rows.map((r) => r.date))].sort();
   const tests = BLOOD_TESTS.filter((test) => rows.some((r) => r.test === test)).map((test) => {
     const mine = rows.filter((r) => r.test === test);
     return {
       test,
       unit: mine[mine.length - 1]?.unit ?? BLOOD_TEST_UNITS[test],
+      usUnit: BLOOD_TEST_UNIT_PAIRS[test].us,
+      internationalUnit: BLOOD_TEST_UNIT_PAIRS[test].international,
       points: [
-        ...new Map(mine.map((r) => [r.date, { date: r.date, value: Number(r.value) }] as const)).values(),
+        ...new Map(
+          mine.map(
+            (r) =>
+              [
+                r.date,
+                {
+                  date: r.date,
+                  value: Number(r.value),
+                  unit: r.unit,
+                  qualifier: r.qualifier,
+                  ...bloodValueInBothUnits(test, r.value, r.unit),
+                },
+              ] as const,
+          ),
+        ).values(),
       ],
     };
   });
@@ -543,11 +571,11 @@ export const doctorAppService = {
           doctor.id,
         ]) as Promise<{ id: string }[]>,
         AppDataSource.query(
-          `SELECT test, test_date::text AS date, value::text AS value, unit FROM blood_work_results
+          `SELECT test, test_date::text AS date, value::text AS value, unit, qualifier FROM blood_work_results
           WHERE patient_id = $1 AND deleted_at IS NULL
           ORDER BY test_date, created_at`,
           [patientId],
-        ) as Promise<{ test: string; date: string; value: string; unit: string }[]>,
+        ) as Promise<BloodRow[]>,
         AppDataSource.query(
           `SELECT t.id, t.date::text AS date, t.plan, t.items, t.created_at AS "createdAt",
                 d.display_name AS doctor, b.name AS branch, (t.doctor_id = $2) AS editable
@@ -568,7 +596,9 @@ export const doctorAppService = {
         ])) as { id: string; name: string }[]
       ).map((b) => [b.id, b.name]),
     );
-    const creatorIds = [...new Set(records.map((r) => r.createdBy).filter((id): id is string => Boolean(id)))];
+    const creatorIds = [
+      ...new Set(records.map((r) => r.createdBy).filter((id): id is string => Boolean(id))),
+    ];
     const creators = new Map(
       (creatorIds.length
         ? ((await AppDataSource.query(
@@ -913,12 +943,7 @@ export const doctorAppService = {
     await appointmentTagsService.unlink(doctor.branchId, tagId, patientId, staffId);
   },
 
-  async updateTag(
-    actor: Actor,
-    staffId: string,
-    tagId: string,
-    input: { name?: string; color?: string },
-  ) {
+  async updateTag(actor: Actor, staffId: string, tagId: string, input: { name?: string; color?: string }) {
     const doctor = await doctorOf(staffId);
     return appointmentTagsService.update(actor, doctor.branchId, tagId, input);
   },

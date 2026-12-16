@@ -42,9 +42,13 @@ describe('staff web push', () => {
       await api('post', `/branch/products?branchId=${lahoreId}`, owner).send({
         name: 'Serum',
         categoryId,
-        initialPurchase: { date: '2026-09-01', quantity: '10', unitPrice: '1000' },
       })
     ).body.data.id;
+    await api('post', `/branch/products/${serum}/purchases?branchId=${lahoreId}`, owner).send({
+      date: '2026-09-01',
+      quantity: '10',
+      unitPrice: '1000',
+    });
   });
 
   it('returns no public key when web push is not configured', async () => {

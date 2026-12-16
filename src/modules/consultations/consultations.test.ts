@@ -445,6 +445,24 @@ describe('consultations and clinical records', () => {
         expect.objectContaining({ date: '2026-09-25', value: '30.000' }),
       ]);
 
+      const limit = await api('post', `/branch/patients/${patientId}/blood-work`, frontDesk).send({
+        results: [{ test: 'estradiol', value: '24', qualifier: '<', testDate: '2026-09-25' }],
+      });
+      expect(limit.body.data[0]).toMatchObject({
+        value: '24.000',
+        qualifier: '<',
+        us: '24',
+        usUnit: 'pg/mL',
+        international: '88.1',
+        internationalUnit: 'pmol/L',
+      });
+      const corrected = await api(
+        'patch',
+        `/branch/patients/${patientId}/blood-work/${limit.body.data[0].id}`,
+        frontDesk,
+      ).send({ value: '30' });
+      expect(corrected.body.data).toMatchObject({ value: '30.000', qualifier: null });
+
       const id = add.body.data[2].id;
       const fixed = await api('patch', `/branch/patients/${patientId}/blood-work/${id}`, frontDesk).send({
         value: '31',
@@ -621,7 +639,7 @@ describe('consultations and clinical records', () => {
           .attach('files', Buffer.from('jpg'), { filename: 'photo.jpg', contentType: 'image/jpeg' });
         expect(read.status).toBe(200);
         expect(read.body.data.results).toEqual([
-          { test: 'fsh', value: '40', unit: 'mIU/mL', testDate: '2026-09-15' },
+          { test: 'fsh', value: '40', unit: 'mIU/mL', qualifier: null, testDate: '2026-09-15' },
         ]);
         expect(read.body.data.summary.fileName).toBe('fsh.pdf, photo.jpg');
         const summary = read.body.data.summary;

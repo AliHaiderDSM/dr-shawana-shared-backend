@@ -62,10 +62,7 @@ const productFields = z.object({
 export const createPurchaseSchema = registry.register('CreatePurchaseEntry', purchaseFields);
 export const updatePurchaseSchema = registry.register('UpdatePurchaseEntry', atLeastOneField(purchaseFields));
 
-export const createProductSchema = registry.register(
-  'CreateProduct',
-  productFields.extend({ initialPurchase: purchaseFields.optional() }),
-);
+export const createProductSchema = registry.register('CreateProduct', productFields);
 export const updateProductSchema = registry.register('UpdateProduct', atLeastOneField(productFields));
 
 export const productListQuerySchema = listQuerySchema(['name', 'createdAt', 'salePrice'], 'name').extend({

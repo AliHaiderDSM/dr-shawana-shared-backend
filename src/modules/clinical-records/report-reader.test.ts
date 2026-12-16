@@ -52,12 +52,21 @@ describe('reading a blood report with AI', () => {
           { test: 'fsh', value: '99', unit: 'mIU/mL' },
           { test: 'cholesterol', value: '180', unit: 'mg/dL' },
           { test: 'tsh', value: 'not done', unit: '' },
+          { test: 'testosterone_free', value: '0.4', unit: 'pg/mL' },
+          { test: 'b12', value: '>2000', unit: 'pg/mL' },
+          { test: 'prolactin', value: '9.8', unit: 'ng/mL' },
         ],
       }),
     );
     expect(await readBloodReport(file('application/pdf'))).toMatchObject({
       testDate: '2026-09-20',
-      results: [{ test: 'fsh', value: '45.5', unit: 'mIU/mL' }],
+      results: [
+        { test: 'fsh', value: '45.5', unit: 'mIU/mL', qualifier: null },
+        { test: 'estradiol', value: '5', unit: 'pg/mL', qualifier: '<' },
+        { test: 'testosterone_free', value: '0.4', unit: 'pg/mL', qualifier: null },
+        { test: 'b12', value: '2000', unit: 'pg/mL', qualifier: '>' },
+        { test: 'prolactin', value: '9.8', unit: 'ng/mL', qualifier: null },
+      ],
     });
     const [, init] = fetchMock.mock.calls[0]!;
     expect((init as RequestInit).headers).toMatchObject({ 'x-goog-api-key': 'test-key' });

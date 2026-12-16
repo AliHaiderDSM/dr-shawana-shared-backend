@@ -11,21 +11,19 @@ import {
 } from '../../lib/validation';
 import { MEDICAL_RECORD_TYPES } from '../medical-records/medical-record.entity';
 import { BHRT_LOG_STATUSES } from './bhrt-status-log.entity';
-import { BLOOD_TESTS, type BloodTest } from './blood-work-result.entity';
-
-export const BLOOD_TEST_UNITS: Record<BloodTest, string> = {
-  fsh: 'mIU/mL',
-  estradiol: 'pg/mL',
-  testosterone_free: 'pg/mL',
-  testosterone_total: 'ng/dL',
-  dhea_s: 'µg/dL',
-  vit_d3: 'µg/dL',
-  tsh: 'µIU/mL',
-  ferritin: 'ng/mL',
-  b12: 'pg/mL',
-};
+import { BLOOD_TESTS, VALUE_QUALIFIERS } from './blood-work-result.entity';
 
 const unitInput = z.string().trim().min(1).max(20);
+const qualifierField = z
+  .enum(VALUE_QUALIFIERS)
+  .nullable()
+  .openapi({ description: '"<" or ">" when the lab reports a limit instead of an exact value' });
+const usValue = quantityOutput
+  .nullable()
+  .openapi({ description: 'Value in the US unit; null when the recorded unit cannot be converted' });
+const internationalValue = quantityOutput
+  .nullable()
+  .openapi({ description: 'Value in the international unit; null when it cannot be converted' });
 
 export const addBloodWorkSchema = registry.register(
   'AddBloodWork',
@@ -38,6 +36,7 @@ export const addBloodWorkSchema = registry.register(
           value: quantityInput,
           testDate: dateInput,
           unit: unitInput.optional(),
+          qualifier: qualifierField.optional(),
         }),
       )
       .min(1)
@@ -47,7 +46,9 @@ export const addBloodWorkSchema = registry.register(
 
 export const updateBloodWorkSchema = registry.register(
   'UpdateBloodWork',
-  atLeastOneField(z.object({ value: quantityInput, testDate: dateInput, unit: unitInput })),
+  atLeastOneField(
+    z.object({ value: quantityInput, testDate: dateInput, unit: unitInput, qualifier: qualifierField }),
+  ),
 );
 
 export const addBhrtSchema = registry.register(
@@ -119,6 +120,11 @@ const bloodResultSchema = z.object({
   test: z.enum(BLOOD_TESTS),
   value: quantityOutput,
   unit: z.string(),
+  qualifier: qualifierField,
+  us: usValue,
+  usUnit: z.string(),
+  international: internationalValue,
+  internationalUnit: z.string(),
   testDate: z.iso.date(),
   createdBy: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
@@ -133,7 +139,19 @@ const bloodWorkSchema = registry.register(
       z.object({
         test: z.enum(BLOOD_TESTS),
         unit: z.string(),
-        points: z.array(z.object({ id: z.uuid(), date: z.iso.date(), value: quantityOutput })),
+        usUnit: z.string(),
+        internationalUnit: z.string(),
+        points: z.array(
+          z.object({
+            id: z.uuid(),
+            date: z.iso.date(),
+            value: quantityOutput,
+            unit: z.string(),
+            qualifier: qualifierField,
+            us: usValue,
+            international: internationalValue,
+          }),
+        ),
       }),
     ),
   }),
@@ -221,7 +239,7 @@ registry.registerPath({
   ...bloodDocs,
   method: 'post',
   path: '/branch/patients/{id}/blood-work',
-  summary: 'Add blood test results (one row per test; the unit defaults to the posSoft unit)',
+  summary: 'Add blood test results (one row per test; the unit defaults to the US unit)',
   request: { ...byPatient, body: jsonContent(addBloodWorkSchema) },
   responses: { 201: ok('Added', z.array(bloodResultSchema)), ...errorResponses },
 });
@@ -374,6 +392,7 @@ export const readReportSchema = registry.register(
         test: z.enum(BLOOD_TESTS),
         value: z.string(),
         unit: z.string(),
+        qualifier: qualifierField,
         testDate: z.iso
           .date()
           .nullable()

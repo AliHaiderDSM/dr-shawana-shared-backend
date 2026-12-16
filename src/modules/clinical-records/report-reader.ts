@@ -1,8 +1,8 @@
 import { env } from '../../config/env';
 import { AppError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
-import { BLOOD_TESTS, type BloodTest } from './blood-work-result.entity';
-import { BLOOD_TEST_UNITS } from './clinical-records.schemas';
+import { BLOOD_TEST_UNITS } from './blood-test-units';
+import { BLOOD_TESTS, type BloodTest, type ValueQualifier } from './blood-work-result.entity';
 import { type ReportSummary } from './lab-report-summary.entity';
 
 const READABLE_TYPES = [
@@ -24,6 +24,12 @@ const TEST_NAMES: Record<BloodTest, string> = {
   tsh: 'TSH (thyroid stimulating hormone)',
   ferritin: 'Ferritin',
   b12: 'Vitamin B12',
+  progesterone: 'Progesterone (P4)',
+  lh: 'LH (luteinizing hormone)',
+  shbg: 'SHBG (sex hormone binding globulin)',
+  prolactin: 'Prolactin (PRL)',
+  amh: 'AMH (anti-Mullerian hormone)',
+  cortisol: 'Cortisol (serum)',
 };
 
 const PROMPT = `You read laboratory reports for a menopause clinic.
@@ -31,8 +37,10 @@ Find only these tests and return their numeric result exactly as printed on the 
 ${BLOOD_TESTS.map((t) => `- ${t}: ${TEST_NAMES[t]}, usual unit ${BLOOD_TEST_UNITS[t]}`).join('\n')}
 Rules:
 - Use the code on the left as "test".
-- "value" is the number only (no "<", ">", units or ranges). Skip a test that is not on the report or has no number.
-- "unit" is the unit printed next to the result.
+- Return every one of these tests that has a result on the report, however small the number is. Check every page and every section before you answer.
+- "value" is the number as printed, without units or ranges. When the lab prints a limit such as "<24" or ">1500", keep the sign: "<24". Never skip a result because it has a sign. Skip a test only when it is not on the report or has no number.
+- "unit" is the unit printed next to the result, unchanged. Do not convert values.
+- Return the result of the patient, never a number from the reference ranges, the notes or the chart axis.
 - "testDate" is the sample collection or report date as YYYY-MM-DD, or null when the report shows none.
 - Never guess a value.
 
@@ -125,7 +133,13 @@ const RESPONSE_SCHEMA = {
 
 export interface ReadReport {
   testDate: string | null;
-  results: { test: BloodTest; value: string; unit: string; testDate: string | null }[];
+  results: {
+    test: BloodTest;
+    value: string;
+    unit: string;
+    qualifier: ValueQualifier | null;
+    testDate: string | null;
+  }[];
   summary: ReportSummary | null;
   model: string;
 }
@@ -459,7 +473,12 @@ export async function readBloodReport(
     .flatMap((r) => {
       const test = BLOOD_TESTS.find((t) => t === r.test);
       const raw = String(r.value ?? '');
-      const number = /[<>]/.test(raw) ? NaN : Number(raw.replace(/[^\d.]/g, ''));
+      const qualifier: ValueQualifier | null = /[<\u2264]/.test(raw)
+        ? '<'
+        : /[>\u2265]/.test(raw)
+          ? '>'
+          : null;
+      const number = Number(raw.replace(/[^\d.]/g, ''));
       const date = documents.find((d) => d.index === Number(r.document) - 1)?.date ?? testDate;
       const key = `${test}@${date}`;
       if (!test || seen.has(key) || !Number.isFinite(number) || number <= 0 || number >= 1e8) return [];
@@ -467,7 +486,7 @@ export async function readBloodReport(
       seen.add(key);
       const unit =
         typeof r.unit === 'string' && r.unit.trim() ? r.unit.trim().slice(0, 20) : BLOOD_TEST_UNITS[test];
-      return [{ test, value, unit, testDate: date }];
+      return [{ test, value, unit, qualifier, testDate: date }];
     });
   const summary = toSummary(parsed.summary);
   if (summary) {
