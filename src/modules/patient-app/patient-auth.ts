@@ -5,6 +5,7 @@ import { withTransaction } from '../../database/transaction';
 import { AppError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { hashPassword, needsRehash, spendPasswordCheck, verifyPassword } from '../../lib/password';
+import { sendWhatsappCode, whatsappEnabled } from '../../lib/whatsapp';
 import { perUserLimit } from '../../lib/rate-limit';
 import { createSignedToken, readSignedToken } from '../../lib/signed-token';
 import { bearerToken } from '../../middleware/auth';
@@ -13,13 +14,21 @@ import { last9Of } from '../patients/phone';
 const ACCESS_TTL_SECONDS = 15 * 60;
 const REFRESH_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 const CODE_TTL_MS = 24 * 60 * 60 * 1000;
+const OTP_TTL_SECONDS = 5 * 60;
+const OTP_RESEND_SECONDS = 60;
+const OTP_PER_HOUR = 5;
 const MAX_CODE_ATTEMPTS = 5;
 const MAX_PASSWORD_FAILURES = 10;
 const PASSWORD_LOCK_MS = 15 * 60 * 1000;
 const REUSE_GRACE_MS = 30_000;
 
-const INVALID_CODE = 'This phone number and code do not match. Ask the clinic for a new code.';
-const SESSION_ENDED = 'Your session has ended. Ask the clinic for a new code to log in.';
+const INVALID_CODE = 'This phone number and code do not match. Check the code or get a new one.';
+const SESSION_ENDED = 'Your session has ended. Please log in again.';
+const NOT_REGISTERED =
+  'This number is not registered with the clinic. Use the number you gave at the clinic, or contact the clinic.';
+const ACCESS_OFF = 'App access for this number is turned off. Please contact the clinic.';
+const OTP_NOT_SENT =
+  'The code could not be sent on WhatsApp right now. Try again in a minute, or use a code from the clinic.';
 const INVALID_PASSWORD =
   'This phone number and password do not match. Use Forgot password with a code from the clinic.';
 const LOCKED = 'Too many wrong passwords. Try again in 15 minutes or use Forgot password.';
@@ -72,19 +81,24 @@ async function openSession(patientId: string, device: string | null) {
 async function consumeCode(phone: string, given: string) {
   const patientId = await patientByPhone(phone);
   if (!patientId) throw AppError.unauthorized(INVALID_CODE);
-  const [code] = (await AppDataSource.query(
-    `SELECT id, code_hash AS "codeHash", attempts FROM patient_activation_codes
+  const codes = (await AppDataSource.query(
+    `SELECT DISTINCT ON (channel) id, code_hash AS "codeHash", attempts FROM patient_activation_codes
       WHERE patient_id = $1 AND used_at IS NULL AND expires_at > now()
-      ORDER BY created_at DESC LIMIT 1`,
+      ORDER BY channel, created_at DESC`,
     [patientId],
   )) as { id: string; codeHash: string; attempts: number }[];
-  if (!code || code.attempts >= MAX_CODE_ATTEMPTS) throw AppError.unauthorized(INVALID_CODE);
+  const live = codes.filter((c) => c.attempts < MAX_CODE_ATTEMPTS);
   const actual = Buffer.from(codeHash(patientId, given.trim()));
-  const expected = Buffer.from(code.codeHash);
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    await AppDataSource.query(`UPDATE patient_activation_codes SET attempts = attempts + 1 WHERE id = $1`, [
-      code.id,
-    ]);
+  const code = live.find((c) => {
+    const expected = Buffer.from(c.codeHash);
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  });
+  if (!code) {
+    if (live.length)
+      await AppDataSource.query(
+        `UPDATE patient_activation_codes SET attempts = attempts + 1 WHERE id = ANY($1)`,
+        [live.map((c) => c.id)],
+      );
     throw AppError.unauthorized(INVALID_CODE);
   }
   return { patientId, codeId: code.id };
@@ -130,7 +144,8 @@ export const patientAuth = {
     const account = await accountOf(patientId);
     const [code] = (await AppDataSource.query(
       `SELECT expires_at AS "expiresAt" FROM patient_activation_codes
-        WHERE patient_id = $1 AND used_at IS NULL AND expires_at > now() AND attempts < $2
+        WHERE patient_id = $1 AND channel = 'clinic' AND used_at IS NULL AND expires_at > now()
+          AND attempts < $2
         ORDER BY created_at DESC LIMIT 1`,
       [patientId, MAX_CODE_ATTEMPTS],
     )) as { expiresAt: Date }[];
@@ -148,6 +163,59 @@ export const patientAuth = {
       codeExpiresAt: code ? code.expiresAt.toISOString() : null,
       hasPassword: Boolean(account?.passwordHash),
       passwordSetAt: account?.passwordSetAt?.toISOString() ?? null,
+    };
+  },
+
+  async requestOtp(phone: string) {
+    const patientId = await patientByPhone(phone);
+    if (!patientId) throw new AppError(404, 'NOT_FOUND', NOT_REGISTERED);
+    if ((await accountOf(patientId))?.disabledAt) throw AppError.forbidden(ACCESS_OFF);
+    if (!whatsappEnabled()) throw AppError.unprocessable(OTP_NOT_SENT);
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const issued = await withTransaction(async (em) => {
+      const [patient] = (await em.query(
+        `SELECT phone_normalized AS phone FROM patients WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [patientId],
+      )) as { phone: string }[];
+      if (!patient) throw new AppError(404, 'NOT_FOUND', NOT_REGISTERED);
+      const [recent] = (await em.query(
+        `SELECT COUNT(*)::int AS sent, EXTRACT(EPOCH FROM now() - MAX(created_at))::int AS age
+           FROM patient_activation_codes
+          WHERE patient_id = $1 AND channel = 'whatsapp' AND created_at > now() - interval '1 hour'`,
+        [patientId],
+      )) as { sent: number; age: number | null }[];
+      if (recent && recent.age !== null && recent.age < OTP_RESEND_SECONDS)
+        throw new AppError(
+          429,
+          'RATE_LIMITED',
+          `A code was just sent. Wait ${OTP_RESEND_SECONDS - recent.age} seconds before asking for another.`,
+        );
+      if (recent && recent.sent >= OTP_PER_HOUR)
+        throw new AppError(
+          429,
+          'RATE_LIMITED',
+          'Too many codes were sent to this number. Try again in an hour, or use a code from the clinic.',
+        );
+      await em.query(
+        `UPDATE patient_activation_codes SET used_at = now()
+          WHERE patient_id = $1 AND channel = 'whatsapp' AND used_at IS NULL`,
+        [patientId],
+      );
+      const [row] = (await em.query(
+        `INSERT INTO patient_activation_codes (patient_id, code_hash, expires_at, channel)
+         VALUES ($1, $2, now() + make_interval(secs => $3), 'whatsapp') RETURNING id`,
+        [patientId, codeHash(patientId, code), OTP_TTL_SECONDS],
+      )) as { id: string }[];
+      return { id: row!.id, phone: patient.phone };
+    });
+    if (!(await sendWhatsappCode(issued.phone, code))) {
+      await AppDataSource.query(`DELETE FROM patient_activation_codes WHERE id = $1`, [issued.id]);
+      throw AppError.unprocessable(OTP_NOT_SENT);
+    }
+    return {
+      phoneEnding: issued.phone.slice(-4),
+      expiresInSeconds: OTP_TTL_SECONDS,
+      resendInSeconds: OTP_RESEND_SECONDS,
     };
   },
 

@@ -83,6 +83,18 @@ const envSchema = z
     KV_REST_API_URL: z.url().optional(),
     KV_REST_API_TOKEN: z.string().optional(),
 
+    WHATSAPP_PHONE_NUMBER_ID: z
+      .string()
+      .regex(/^\d+$/, 'must be the Phone number ID, digits only')
+      .optional(),
+    WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+    WHATSAPP_OTP_TEMPLATE: z.string().default('login_otp'),
+    WHATSAPP_OTP_LANGUAGE: z.string().default('en'),
+    WHATSAPP_API_VERSION: z
+      .string()
+      .regex(/^v\d+\.\d+$/, 'must look like v24.0')
+      .default('v24.0'),
+
     WEB_PUSH_PUBLIC_KEY: z.string().optional(),
     WEB_PUSH_PRIVATE_KEY: z.string().optional(),
     WEB_PUSH_SUBJECT: z.string().optional(),

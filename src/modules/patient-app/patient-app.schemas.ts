@@ -16,6 +16,8 @@ const phoneInput = z
   .refine((v) => normalizePhone(v) !== null, 'Enter a valid phone number, e.g. 03001234567');
 const device = z.string().trim().max(120).nullable().optional();
 
+export const patientOtpSchema = registry.register('PatientOtp', z.object({ phone: phoneInput }));
+
 export const patientLoginSchema = registry.register(
   'PatientLogin',
   z.object({
@@ -174,9 +176,25 @@ const jsonBody = (schema: z.ZodType) => ({ body: { content: { 'application/json'
 registry.registerPath({
   ...appDocs,
   method: 'post',
+  path: '/patient/auth/otp',
+  summary:
+    'Sends a 6-digit login code on WhatsApp to the phone number saved for the patient. It works once, for 5 minutes. 404 when the number is not registered. One code a minute and five an hour for a patient.',
+  request: jsonBody(patientOtpSchema),
+  responses: ok(
+    'Code sent',
+    z.object({
+      phoneEnding: z.string(),
+      expiresInSeconds: z.number().int(),
+      resendInSeconds: z.number().int(),
+    }),
+  ),
+});
+registry.registerPath({
+  ...appDocs,
+  method: 'post',
   path: '/patient/auth/login',
   summary:
-    'Patient login with the phone number and the 6-digit code from the clinic. A code works once, for 24 hours, and stops after 5 wrong tries. The session then stays open while the app is used (60 days from the last use).',
+    'Patient login with the phone number and the 6-digit code from WhatsApp (5 minutes) or from the clinic (24 hours). A code works once and stops after 5 wrong tries. The session then stays open while the app is used (60 days from the last use).',
   request: jsonBody(patientLoginSchema),
   responses: ok('Session', sessionSchema),
 });
@@ -194,7 +212,7 @@ registry.registerPath({
   method: 'post',
   path: '/patient/auth/reset-password',
   summary:
-    'Forgot password: the phone number, a new 6-digit code from the clinic and a new password. Signs the patient out on other phones and opens a session here.',
+    'Forgot password: the phone number, a new 6-digit code from WhatsApp or the clinic and a new password. Signs the patient out on other phones and opens a session here.',
   request: jsonBody(patientResetPasswordSchema),
   responses: ok('Session', sessionSchema),
 });

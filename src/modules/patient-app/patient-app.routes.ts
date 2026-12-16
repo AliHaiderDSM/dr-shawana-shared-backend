@@ -13,6 +13,7 @@ import {
   createPatientRequestSchema,
   patientFileParamsSchema,
   patientLoginSchema,
+  patientOtpSchema,
   patientPasswordLoginSchema,
   patientRefreshSchema,
   patientResetPasswordSchema,
@@ -33,6 +34,12 @@ import { limiter, loginGuard } from '../../lib/rate-limit';
 export const patientAppRouter = Router();
 
 const credentialLimiter = loginGuard('patient-login', (body) => body.phone);
+const otpLimiter = limiter('patient-otp', {
+  windowMs: 15 * 60_000,
+  limit: 30,
+  byIp: true,
+  message: 'Too many code requests from this network. Try again in a few minutes.',
+});
 const refreshLimiter = limiter('patient-refresh', {
   windowMs: 15 * 60_000,
   limit: 60,
@@ -52,6 +59,15 @@ const requestLimiter = limiter('patient-requests', {
 });
 const byId = validate({ params: idParamsSchema });
 const patientId = (req: Parameters<typeof patientOf>[0]) => patientOf(req).patientId;
+
+patientAppRouter.post(
+  '/patient/auth/otp',
+  otpLimiter,
+  validate({ body: patientOtpSchema }),
+  async (req, res) => {
+    sendOk(res, await patientAuth.requestOtp(validBody(req, patientOtpSchema).phone));
+  },
+);
 
 patientAppRouter.post(
   '/patient/auth/login',
