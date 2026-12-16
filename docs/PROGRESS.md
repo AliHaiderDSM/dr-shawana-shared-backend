@@ -1218,7 +1218,7 @@ Added on request; posSoft had only a "returned" status and no barcodes.
   - The reports: sale products, purchases, stock, appointments, appointment payments, doctor sales, patient history, finance, accounts balance and expenses.
   - The inventory report stays at `/branch/inventory/report` (B3).
   - Report details:
-    - Doctor sales keeps posSoft's rule: sales of patients who ever had an appointment with the doctor. The commission is `doctors.commission_percent` (default 3%) instead of posSoft's hard-coded 3%/4%.
+    - Doctor sales keeps posSoft's rule: sales, office and online, of patients who ever had an appointment with the doctor, whichever branch booked the sale. The commission is `doctors.commission_percent` (default 3%) instead of posSoft's hard-coded 3%/4%.
     - Accounts balance adds the opening balance and a brought-forward balance for a period. One account gives a dated ledger with a running balance.
     - Patient history gives one row per consultation: MRS items and scores, BMI, menopause stage, FSH/Estradiol/Total testosterone, treatments from the prescription, and still-on-treatment.
 - **Dashboard** (`/branch/dashboard`), shaped by the role's permissions:

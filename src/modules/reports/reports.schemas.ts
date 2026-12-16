@@ -72,6 +72,7 @@ export const doctorSalesQuerySchema = z.object({
   ...base,
   doctorId: z.uuid().optional(),
   productId: z.uuid().optional(),
+  saleType: z.enum(SALE_TYPES).optional(),
 });
 
 export const patientHistoryQuerySchema = z.object({

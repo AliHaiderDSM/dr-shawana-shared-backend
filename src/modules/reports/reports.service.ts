@@ -23,6 +23,7 @@ import {
 } from './reports.schemas';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { phoneLike } from '../patients/phone';
+import { productFamily } from '../products/product-family';
 import { saleReplacements, saleSummaries } from '../returns/sale-links';
 
 export interface ReportScope {
@@ -518,7 +519,7 @@ export const reportsService = {
       .when(
         q.productId,
         `EXISTS (SELECT 1 FROM sale_items x WHERE x.sale_id = s.id AND x.deleted_at IS NULL
-           AND x.product_id IN (SELECT id FROM products WHERE id = ? OR origin_product_id = ?))`,
+           AND x.product_id IN (${productFamily('?')}))`,
         q.productId,
         q.productId,
       )
@@ -886,27 +887,29 @@ export const reportsService = {
       .add('d.deleted_at IS NULL')
       .period('s.date', q)
       .when(scope.doctorId, 'd.id = ?', scope.doctorId)
-      .when(q.doctorId, 'd.id = ?', q.doctorId);
+      .when(q.doctorId, 'd.id = ?', q.doctorId)
+      .when(q.saleType, 's.sale_type = ?', q.saleType);
     const productParam = f.params.length + 1;
     const rows = await query(
       `SELECT b.code AS branch, d.display_name AS doctor, d.commission_percent::text AS "commissionPercent",
               s.invoice_no AS "invoiceNo", to_char(s.date, 'YYYY-MM-DD') AS date, p.name AS patient, p.phone,
+              s.sale_type::text AS "saleType",
               SUM(si.qty)::numeric(12,3)::text AS qty, s.discount_amount::text AS discount, s.total::text AS total,
               ROUND((s.total - s.delivery_charge) * d.commission_percent / 100, 2)::numeric(12,2)::text AS commission
          FROM sales s
-         JOIN doctors d ON d.branch_id = s.branch_id
-          AND EXISTS (SELECT 1 FROM appointments a
+         JOIN doctors d
+           ON EXISTS (SELECT 1 FROM appointments a
                        WHERE a.patient_id = s.patient_id AND a.doctor_id = d.id AND a.deleted_at IS NULL)
          JOIN patients p ON p.id = s.patient_id
          JOIN sale_items si ON si.sale_id = s.id AND si.deleted_at IS NULL
-          AND ($${productParam}::uuid IS NULL OR si.product_id IN (
-                SELECT id FROM products WHERE id = $${productParam} OR origin_product_id = $${productParam}))
+          AND ($${productParam}::uuid IS NULL OR si.product_id IN (${productFamily(`$${productParam}`)}))
          JOIN branches b ON b.id = s.branch_id
         ${f.where}
         GROUP BY b.code, d.id, s.id, p.id
         ORDER BY s.date DESC, s.invoice_seq DESC, d.display_name`,
       [...f.params, q.productId ?? null],
     );
+    for (const row of rows) row.saleType = SALE_TYPES[String(row.saleType)] ?? row.saleType;
     return build(
       scope,
       'Doctor Sale Report',
@@ -914,6 +917,7 @@ export const reportsService = {
         { key: 'doctor', label: 'Doctor' },
         { key: 'date', label: 'Date' },
         { key: 'invoiceNo', label: 'Invoice' },
+        { key: 'saleType', label: 'Sale Type' },
         { key: 'patient', label: 'Customer' },
         { key: 'phone', label: 'Phone' },
         { key: 'qty', label: 'Qty' },

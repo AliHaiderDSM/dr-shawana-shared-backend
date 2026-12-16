@@ -55,6 +55,7 @@ import {
   type UpdateSalePaymentInput,
 } from './sales.schemas';
 import { phoneLike } from '../patients/phone';
+import { productFamily } from '../products/product-family';
 
 const sales = branchScopedRepository(Sale, 'sale');
 const saleItems = branchScopedRepository(SaleItem, 'si');
@@ -685,7 +686,7 @@ function applyFilters(qb: SelectQueryBuilder<Sale>, query: SaleListQuery) {
   if (query.productId) {
     qb.andWhere(
       `EXISTS (SELECT 1 FROM sale_items x WHERE x.sale_id = sale.id AND x.deleted_at IS NULL
-          AND x.product_id IN (SELECT id FROM products WHERE id = :productId OR origin_product_id = :productId))`,
+          AND x.product_id IN (${productFamily(':productId')}))`,
       { productId: query.productId },
     );
   }

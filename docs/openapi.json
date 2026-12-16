@@ -70839,6 +70839,18 @@
             "required": false,
             "name": "productId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "office",
+                "online"
+              ]
+            },
+            "required": false,
+            "name": "saleType",
+            "in": "query"
           }
         ],
         "responses": {

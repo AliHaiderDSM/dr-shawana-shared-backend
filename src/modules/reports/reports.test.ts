@@ -480,6 +480,71 @@ describe('accounts, expenses, reports and dashboard', () => {
       });
     });
 
+    it('finds a product and a doctor sale in every branch, office and online', async () => {
+      const isb = (await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISB'`))[0].id as string;
+      const copy = async (table: string, id: string, changes: object) =>
+        (
+          await AppDataSource.query(
+            `INSERT INTO ${table} SELECT (jsonb_populate_record(t, $2::jsonb || jsonb_build_object('id', gen_random_uuid()))).*
+               FROM ${table} t WHERE t.id = $1 RETURNING id`,
+            [id, JSON.stringify(changes)],
+          )
+        )[0].id as string;
+      const [office] = await AppDataSource.query(`SELECT id, branch_id AS "branchId" FROM sales LIMIT 1`);
+      const [item] = await AppDataSource.query(`SELECT id FROM sale_items WHERE sale_id = $1 LIMIT 1`, [
+        office.id,
+      ]);
+      const chained = await copy('products', serum, { branch_id: isb, origin_product_id: serum });
+      const nested = await copy('products', serum, {
+        branch_id: isb,
+        origin_product_id: chained,
+        name: 'Serum old',
+      });
+      const unlinked = await copy('products', serum, {
+        branch_id: isb,
+        origin_product_id: null,
+        name: ' SERUM ',
+      });
+      const other = await copy('products', serum, {
+        branch_id: isb,
+        origin_product_id: null,
+        name: 'Cream',
+      });
+      const soldIds: string[] = [];
+      for (const [index, product] of [chained, nested, unlinked, other].entries()) {
+        const sale = await copy('sales', office.id, {
+          branch_id: isb,
+          invoice_seq: 900 + index,
+          invoice_no: `ISB-00090${index}`,
+          sale_type: 'online',
+          gdn_no: null,
+          delivery_status: 'delivered',
+        });
+        await copy('sale_items', item.id, { sale_id: sale, product_id: product, branch_id: isb });
+        soldIds.push(sale);
+      }
+      const numbers = (rows: { invoiceNo: string }[]) => rows.map((r) => r.invoiceNo).sort();
+      const found = ['ISB-000900', 'ISB-000901', 'ISB-000902', 'LHR-000001'];
+
+      const list = await api('get', `/branch/sales?productId=${serum}&pageSize=50`, superAdmin);
+      expect(numbers(list.body.data)).toEqual(found);
+      const products = await report('sale-products', superAdmin, `productId=${serum}`);
+      expect(numbers(products.body.data.rows)).toEqual(found);
+
+      const doctorSales = await report('doctor-sales', superAdmin, `doctorId=${doctorId}&productId=${serum}`);
+      expect(numbers(doctorSales.body.data.rows)).toEqual(found);
+      const types = doctorSales.body.data.rows.map((r: { saleType: string }) => r.saleType);
+      expect(new Set(types)).toEqual(new Set(['Office sale', 'Online sale']));
+      const online = await report('doctor-sales', superAdmin, 'saleType=online');
+      expect(numbers(online.body.data.rows)).toEqual([...found.slice(0, 3), 'ISB-000903']);
+
+      await AppDataSource.query('DELETE FROM sale_items WHERE sale_id = ANY($1)', [soldIds]);
+      await AppDataSource.query('DELETE FROM sales WHERE id = ANY($1)', [soldIds]);
+      await AppDataSource.query('DELETE FROM products WHERE id = ANY($1)', [
+        [nested, chained, unlinked, other],
+      ]);
+    });
+
     it('exports CSV', async () => {
       const csv = await report('sale-products', frontDesk, 'month=2026-09&format=csv');
       expect(csv.status).toBe(200);
