@@ -316,6 +316,36 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect(expenses.body.data.summary.byCategory).toEqual([{ category: 'Electricity', amount: '750.00' }]);
     });
 
+    it('gives Payments & Sales the values of every sale products filter', async () => {
+      const approver = await createStaff(fake, { role: 'payment_approver', branchId: lahoreId });
+      const warehouse = await createBranch({ code: 'WHS', city: 'Lahore' });
+      await AppDataSource.query(`UPDATE branches SET kind = 'warehouse' WHERE id = $1`, [warehouse.id]);
+      const category = await api('post', `/branch/categories?branchId=${warehouse.id}`, superAdmin).send({
+        name: 'Skin',
+      });
+      const stock = await api('post', `/branch/products?branchId=${warehouse.id}`, superAdmin).send({
+        name: 'Warehouse Serum',
+        categoryId: category.body.data.id,
+      });
+      expect(stock.status).toBe(201);
+      const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+
+      const all = await report('sale-products/filters', approver);
+      expect(all.status).toBe(200);
+      expect(all.body.data.products).toEqual([{ id: stock.body.data.id, name: 'Warehouse Serum' }]);
+      expect(ids(all.body.data.accounts)).toEqual(expect.arrayContaining([cashSheet, bankSheet]));
+      expect(ids(all.body.data.staff)).toEqual(expect.arrayContaining([frontDesk.id, islamabadAdmin.id]));
+
+      const lahore = await report('sale-products/filters', approver, `branchId=${lahoreId}`);
+      expect(ids(lahore.body.data.products)).toEqual([serum]);
+      expect(ids(lahore.body.data.staff)).toContain(frontDesk.id);
+      expect(ids(lahore.body.data.staff)).not.toContain(islamabadAdmin.id);
+
+      for (const filter of [`productId=${serum}`, `accountSheetId=${cashSheet}`, `createdBy=${frontDesk.id}`])
+        expect((await report('sale-products', approver, `month=2026-09&${filter}`)).status).toBe(200);
+      expect((await report('sale-products/filters', frontDesk)).status).toBe(403);
+    });
+
     it('builds the sale, purchase and stock reports', async () => {
       const sales = await report('sale-products', frontDesk, 'month=2026-09');
       expect(sales.body.data.rows).toHaveLength(1);

@@ -21,6 +21,7 @@ import {
   type StockReportQuery,
   type BranchStockQuery,
 } from './reports.schemas';
+import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { phoneLike } from '../patients/phone';
 import { saleReplacements, saleSummaries } from '../returns/sale-links';
 
@@ -464,6 +465,27 @@ const HISTORY_SYMPTOMS: [key: string, label: string][] = [
 ];
 
 export const reportsService = {
+  async saleProductFilters(branchId: string | null) {
+    const [products, accounts, staff] = await Promise.all([
+      query(
+        `SELECT p.id, p.name FROM products p JOIN branches b ON b.id = p.branch_id
+          WHERE p.deleted_at IS NULL AND p.status::text = 'active'
+            AND CASE WHEN $1::uuid IS NULL THEN b.kind::text = 'warehouse' AND b.deleted_at IS NULL
+                     ELSE p.branch_id = $1::uuid END
+          ORDER BY p.name`,
+        [branchId],
+      ),
+      accountSheetsRepository.options(branchId ?? ''),
+      query(
+        `SELECT s.id, trim(concat_ws(' ', s.first_name, s.last_name)) AS name FROM staff_profiles s
+          WHERE s.deleted_at IS NULL AND s.branch_id IS NOT NULL AND ($1::uuid IS NULL OR s.branch_id = $1::uuid)
+          ORDER BY 2`,
+        [branchId],
+      ),
+    ]);
+    return { products, accounts: accounts.map((a) => ({ id: a.id, name: a.accountName })), staff };
+  },
+
   async saleProducts(scope: ReportScope, q: SaleProductsQuery) {
     const f = scoped(scope, 's.branch_id')
       .add('s.deleted_at IS NULL')

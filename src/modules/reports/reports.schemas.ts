@@ -256,6 +256,35 @@ for (const [path, summary, query] of reports) {
   });
 }
 
+const filterOptionSchema = z.object({ id: z.uuid(), name: z.string() });
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/reports/sale-products/filters',
+  summary:
+    'Products, accounts and staff to filter the sale products report by (Payments & Sales and Super Admin). Without branchId: Super Admin stock products and the staff of every branch.',
+  request: { query: z.object({ branchId: z.uuid().optional() }) },
+  responses: {
+    200: {
+      description: 'Filter values',
+      ...jsonContent(
+        dataEnvelope(
+          registry.register(
+            'SaleProductFilters',
+            z.object({
+              products: z.array(filterOptionSchema),
+              accounts: z.array(filterOptionSchema),
+              staff: z.array(filterOptionSchema),
+            }),
+          ),
+        ),
+      ),
+    },
+    ...errorResponses,
+  },
+});
+
 registry.registerPath({
   ...docs,
   method: 'get',

@@ -90,6 +90,14 @@ mount(
   reportsService.saleProducts,
   scopedAllBranchSales,
 );
+reportsRouter.get(
+  '/branch/reports/sale-products/filters',
+  ...scopedAllBranchSales,
+  requireRole('payment_approver'),
+  async (req, res) => {
+    sendOk(res, await reportsService.saleProductFilters(req.branchId ?? null));
+  },
+);
 mount('purchases', stockReportReaders, purchasesQuerySchema, reportsService.purchases);
 mount('stock', stockReportReaders, stockReportQuerySchema, reportsService.stock);
 mount('branch-stock', adminOrAccountant, branchStockQuerySchema, reportsService.branchStock);
