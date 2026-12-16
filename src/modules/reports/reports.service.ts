@@ -486,6 +486,21 @@ export const reportsService = {
     return { products, accounts: accounts.map((a) => ({ id: a.id, name: a.accountName })), staff };
   },
 
+  async appointmentPaymentFilters(branchId: string | null) {
+    const [doctors, accounts] = await Promise.all([
+      query(
+        `SELECT d.id, CASE WHEN $1::uuid IS NULL THEN d.display_name || ' · ' || b.code ELSE d.display_name END AS name
+           FROM doctors d JOIN branches b ON b.id = d.branch_id
+          WHERE d.deleted_at IS NULL AND d.status::text = 'active' AND b.deleted_at IS NULL
+            AND ($1::uuid IS NULL OR d.branch_id = $1::uuid)
+          ORDER BY d.display_name, b.code`,
+        [branchId],
+      ),
+      accountSheetsRepository.options(branchId ?? ''),
+    ]);
+    return { doctors, accounts: accounts.map((a) => ({ id: a.id, name: a.accountName })) };
+  },
+
   async saleProducts(scope: ReportScope, q: SaleProductsQuery) {
     const f = scoped(scope, 's.branch_id')
       .add('s.deleted_at IS NULL')

@@ -346,6 +346,37 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect((await report('sale-products/filters', frontDesk)).status).toBe(403);
     });
 
+    it('gives Payments & Sales the values of every appointment payments filter', async () => {
+      const approver = await createStaff(fake, { role: 'payment_approver', branchId: lahoreId });
+      const isb = (await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISB'`))[0].id as string;
+      const isbDoctorUser = await createStaff(fake, { role: 'doctor', branchId: isb });
+      const isbDoctor = await api('post', '/branch/doctors', islamabadAdmin).send({
+        staffId: isbDoctorUser.id,
+        displayName: 'Dr. Islamabad',
+      });
+      expect(isbDoctor.status).toBe(201);
+
+      const all = await report('appointment-payments/filters', approver);
+      expect(all.status).toBe(200);
+      expect(all.body.data.doctors).toEqual([
+        { id: isbDoctor.body.data.id, name: 'Dr. Islamabad · ISB' },
+        { id: doctorId, name: 'Dr. Shawana · LHR' },
+      ]);
+      expect(all.body.data.accounts.map((a: { id: string }) => a.id)).toEqual(
+        expect.arrayContaining([cashSheet, bankSheet]),
+      );
+
+      const lahore = await report('appointment-payments/filters', approver, `branchId=${lahoreId}`);
+      expect(lahore.body.data.doctors).toEqual([{ id: doctorId, name: 'Dr. Shawana' }]);
+
+      const rowsFor = async (filter: string) =>
+        (await report('appointment-payments', approver, `month=2026-09&${filter}`)).body.data.rows;
+      expect(await rowsFor(`doctorId=${doctorId}`)).toHaveLength(1);
+      expect(await rowsFor(`doctorId=${isbDoctor.body.data.id}`)).toHaveLength(0);
+      expect(await rowsFor(`accountSheetId=${cashSheet}`)).toHaveLength(1);
+      expect((await report('appointment-payments/filters', frontDesk)).status).toBe(403);
+    });
+
     it('builds the sale, purchase and stock reports', async () => {
       const sales = await report('sale-products', frontDesk, 'month=2026-09');
       expect(sales.body.data.rows).toHaveLength(1);

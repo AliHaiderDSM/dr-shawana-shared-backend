@@ -288,6 +288,29 @@ registry.registerPath({
 registry.registerPath({
   ...docs,
   method: 'get',
+  path: '/branch/reports/appointment-payments/filters',
+  summary:
+    'Doctors and accounts to filter the appointment payments report by (Payments & Sales and Super Admin). Without branchId: the doctors of every branch, with the branch code after the name.',
+  request: { query: z.object({ branchId: z.uuid().optional() }) },
+  responses: {
+    200: {
+      description: 'Filter values',
+      ...jsonContent(
+        dataEnvelope(
+          registry.register(
+            'AppointmentPaymentFilters',
+            z.object({ doctors: z.array(filterOptionSchema), accounts: z.array(filterOptionSchema) }),
+          ),
+        ),
+      ),
+    },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
   path: '/admin/reports/appointment-payments',
   summary:
     'Super Admin ledger of appointment money between two days: one entry per booking without payment, advance (paid before the visit day), balance (on or after it) and refund, each with the appointment total paid and remaining after it',
