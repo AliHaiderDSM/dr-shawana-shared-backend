@@ -58,6 +58,25 @@ const hasDeliveryCharge = (row: Row) => Number(row.deliveryCharge ?? 0) > 0;
 const deliveryColumns = (rows: Row[]) =>
   rows.some(hasDeliveryCharge) ? [{ key: 'deliveryCharge', label: 'Delivery Charge' }] : [];
 
+async function addProductFigures(rows: Row[], productId: string): Promise<string | null> {
+  const [product] = await query('SELECT trim(name) AS name FROM products WHERE id = $1', [productId]);
+  if (!product) return null;
+  const figures = await query(
+    `SELECT si.sale_id AS "saleId", SUM(si.qty)::text AS qty, SUM(si.line_total)::text AS amount
+       FROM sale_items si
+      WHERE si.sale_id = ANY($1::uuid[]) AND si.deleted_at IS NULL
+        AND si.product_id IN (${productFamily('$2')})
+      GROUP BY si.sale_id`,
+    [rows.map((r) => r.id), productId],
+  );
+  const bySale = new Map(figures.map((f) => [f.saleId, f]));
+  for (const row of rows) {
+    row.productQty = bySale.get(row.id)?.qty ?? null;
+    row.productAmount = bySale.get(row.id)?.amount ?? null;
+  }
+  return String(product.name);
+}
+
 async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<Report> {
   const lines = rows.length
     ? await query(
@@ -566,6 +585,7 @@ export const reportsService = {
     });
     if (q.layout === 'products') return saleProductsByProduct(scope, rows);
     if (q.layout === 'lines') return saleProductsByLine(scope, rows);
+    const chosen = q.productId ? await addProductFigures(rows, q.productId) : null;
     const report = build(
       scope,
       'Sale Products Report',
@@ -580,6 +600,12 @@ export const reportsService = {
         { key: 'saleType', label: 'Sale Type' },
         { key: 'city', label: 'Sale City' },
         { key: 'products', label: 'Products' },
+        ...(chosen
+          ? [
+              { key: 'productQty', label: `${chosen} Qty` },
+              { key: 'productAmount', label: `${chosen} Amount` },
+            ]
+          : []),
         { key: 'totalQty', label: 'Total Qty' },
         { key: 'subAmount', label: 'Total Amount' },
         { key: 'discount', label: 'Discount' },
@@ -614,7 +640,11 @@ export const reportsService = {
           payment: replacementState(r.status),
         })),
       ]),
-      totals: { ...report.totals, ...sumBy(rows, ['totalQty'], 3) },
+      totals: {
+        ...report.totals,
+        ...sumBy(rows, ['totalQty'], 3),
+        ...(chosen ? { ...sumBy(rows, ['productQty'], 3), ...sumBy(rows, ['productAmount']) } : {}),
+      },
     };
   },
 

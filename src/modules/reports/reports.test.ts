@@ -531,6 +531,34 @@ describe('accounts, expenses, reports and dashboard', () => {
       const products = await report('sale-products', superAdmin, `productId=${serum}`);
       expect(numbers(products.body.data.rows)).toEqual(found);
 
+      const extra = await copy('sale_items', item.id, {
+        sale_id: soldIds[0],
+        product_id: other,
+        branch_id: isb,
+        qty: '3',
+      });
+      await AppDataSource.query('UPDATE sales SET total_qty = 5 WHERE id = $1', [soldIds[0]]);
+      const mixed = (await report('sale-products', superAdmin, `productId=${serum}`)).body.data;
+      expect(mixed.columns).toEqual(
+        expect.arrayContaining([
+          { key: 'productQty', label: 'Serum Qty' },
+          { key: 'productAmount', label: 'Serum Amount' },
+        ]),
+      );
+      expect(mixed.rows.find((r: { id: string }) => r.id === soldIds[0])).toMatchObject({
+        productQty: '2.000',
+        productAmount: '2000.00',
+        totalQty: '5.000',
+      });
+      expect(mixed.totals).toMatchObject({
+        productQty: '8.000',
+        productAmount: '8000.00',
+        totalQty: '11.000',
+      });
+      const plain = (await report('sale-products', superAdmin)).body.data;
+      expect(plain.columns.map((c: { key: string }) => c.key)).not.toContain('productQty');
+      await AppDataSource.query('DELETE FROM sale_items WHERE id = $1', [extra]);
+
       const doctorSales = await report('doctor-sales', superAdmin, `doctorId=${doctorId}&productId=${serum}`);
       expect(numbers(doctorSales.body.data.rows)).toEqual(found);
       const types = doctorSales.body.data.rows.map((r: { saleType: string }) => r.saleType);
