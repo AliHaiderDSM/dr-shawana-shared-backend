@@ -266,6 +266,73 @@ describe('booking appointments for other branches', () => {
     expect(await total('Ayesha Malik')).toBe(2);
   });
 
+  it('uses a fee discount approved for the own branch on a booking for another branch', async () => {
+    const admin = await createStaff(fake, { role: 'branch_admin', branchId: lahoreId });
+    const lahoreAdmin = await createStaff(fake, { role: 'branch_admin', branchId: lahoreId });
+    const granted = await api('patch', `/branch/staff/${admin.id}?branchId=${lahoreId}`, owner).send({
+      canBookAllBranches: true,
+    });
+    expect(granted.status).toBe(200);
+    const ask = async (who: { id: string }, extra: object = {}) => {
+      const asked = await api('post', '/branch/discount-requests', who).send({
+        purpose: 'appointment',
+        saleAmount: '7000',
+        discountPercent: '28.58',
+        ...extra,
+      });
+      expect(asked.status).toBe(201);
+      await api('post', `/admin/discount-requests/${asked.body.data.id}/approve`, owner).send({});
+      return asked.body.data.id as string;
+    };
+    const book = (who: { id: string }, discountRequestId: string, overrides: object = {}) =>
+      api('post', `/branch/appointments?branchId=${islamabadId}`, who).send(
+        booking({
+          patient: { name: 'Asiya', phone: '03005550101', city: 'Karachi' },
+          date: '2026-12-03',
+          fee: '7000',
+          discountAmount: '2000',
+          discountRequestId,
+          ...overrides,
+        }),
+      );
+
+    const approved = await ask(admin);
+    expect((await book(admin, approved, { discountAmount: '2500' })).status).toBe(422);
+    const booked = await book(admin, approved);
+    expect(booked.status).toBe(201);
+    expect(booked.body.data).toMatchObject({ branchId: islamabadId, discountAmount: '2000.00' });
+    const id = booked.body.data.id;
+    const [used] = await AppDataSource.query(
+      'SELECT status, appointment_id AS "appointmentId" FROM discount_requests WHERE id = $1',
+      [approved],
+    );
+    expect(used).toEqual({ status: 'used', appointmentId: id });
+
+    const again = {
+      timeFrom: '15:00',
+      timeTo: '15:30',
+      patient: undefined,
+      patientId: booked.body.data.patientId,
+    };
+    expect((await book(admin, approved, again)).status).toBe(422);
+    expect((await book(islamabadDesk, await ask(lahoreAdmin), again)).status).toBe(422);
+
+    const more = await ask(admin, { appointmentId: id, discountPercent: '50' });
+    const raised = await api('patch', `/branch/appointments/${id}?branchId=${islamabadId}`, admin).send({
+      discountAmount: '3500',
+      discountRequestId: more,
+    });
+    expect(raised.status).toBe(200);
+    expect(raised.body.data.discountAmount).toBe('3500.00');
+    const refused = await api('post', '/branch/discount-requests', lahoreAdmin).send({
+      purpose: 'appointment',
+      saleAmount: '7000',
+      discountPercent: '50',
+      appointmentId: id,
+    });
+    expect(refused.status).toBe(400);
+  });
+
   it('keeps every non-clinical module locked to the own branch', async () => {
     expect((await api('get', `/branch/patients?branchId=${islamabadId}`, lahoreDesk)).status).toBe(403);
     expect((await api('get', `/branch/sales?branchId=${islamabadId}`, booker)).status).toBe(403);

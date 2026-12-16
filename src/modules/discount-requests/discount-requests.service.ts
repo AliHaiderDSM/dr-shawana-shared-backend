@@ -268,8 +268,8 @@ export const discountRequestsService = {
         if (purpose !== 'appointment')
           throw AppError.badRequest('Only an appointment discount takes an appointment');
         const [appointment] = (await em.query(
-          'SELECT id FROM appointments WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL',
-          [input.appointmentId, branchId],
+          'SELECT id FROM appointments WHERE id = $1 AND (branch_id = $2 OR $3::boolean) AND deleted_at IS NULL',
+          [input.appointmentId, branchId, actor.canBookAllBranches],
         )) as { id: string }[];
         if (!appointment) throw AppError.badRequest('The appointment was not found in this branch');
       }
@@ -504,8 +504,9 @@ export const discountRequestsService = {
       }
       const request = await lockRequest(manager, requestId);
       const reusable = request.status === 'used' && request.appointmentId === appointmentId;
+      const askedHere = request.branchId === branchId || request.branchId === actor.branchId;
       if (
-        request.branchId !== branchId ||
+        (!askedHere && !reusable) ||
         request.purpose !== 'appointment' ||
         (request.appointmentId !== null && request.appointmentId !== appointmentId)
       ) {
