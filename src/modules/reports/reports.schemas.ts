@@ -27,7 +27,7 @@ export const saleProductsQuerySchema = z.object({
   createdBy: z.uuid().optional(),
   layout: z.enum(['list', 'products', 'lines']).default('list').openapi({
     description:
-      'list: one Products cell per sale; products: posSoft layout with a name, Qty and Price column for every product; lines: one row per product (price, discount, labels) with each replacement below its sale',
+      'list: one Products cell per sale; products: posSoft layout with a name, Qty and Price column for every product; lines: one full row per product (the sale discount, received and remaining are shared over the products), a total row after each sale, and each replacement below its sale',
   }),
 });
 

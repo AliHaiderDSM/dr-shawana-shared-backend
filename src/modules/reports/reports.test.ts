@@ -542,7 +542,67 @@ describe('accounts, expenses, reports and dashboard', () => {
         branch_id: isb,
         qty: '3',
       });
-      await AppDataSource.query('UPDATE sales SET total_qty = 5 WHERE id = $1', [soldIds[0]]);
+      const itemBefore = await AppDataSource.query(
+        'SELECT qty, unit_price, discount_amount, line_total FROM sale_items WHERE id = $1',
+        [extra],
+      );
+      await AppDataSource.query(
+        'UPDATE sale_items SET unit_price = 350, discount_amount = 50, line_total = 1000 WHERE id = $1',
+        [extra],
+      );
+      await AppDataSource.query(
+        `UPDATE sales SET total_qty = 5, subtotal = 3000, discount_amount = 100, delivery_charge = 200,
+                total = 3100, received = 1000, remaining = 2100, payment_status = 'partial' WHERE id = $1`,
+        [soldIds[0]],
+      );
+      const split = (await report('sale-products', superAdmin, 'layout=lines&saleType=online')).body.data;
+      const start = split.rows.findIndex((r: { invoice?: string }) => r.invoice === 'ISB-000900');
+      const [first, second, delivery, total, gap] = split.rows.slice(start, start + 5);
+      const head = {
+        branch: first.branch,
+        entry: 'Sale',
+        no: 'ISB-000900',
+        date: first.date,
+        customer: first.customer,
+        phone: first.phone,
+        saleType: 'Online sale',
+        payment: first.payment,
+        account: first.account,
+        status: 'Partly paid',
+      };
+      for (const row of [first, second, delivery]) expect(row).toMatchObject(head);
+      const byPrice = [first, second].sort((a, b) => Number(b.net) - Number(a.net));
+      expect(byPrice[0]).toMatchObject({ gross: '2000.00', discount: '66.67', net: '1933.33' });
+      expect(byPrice[1]).toMatchObject({ gross: '1050.00', discount: '83.33', net: '966.67' });
+      expect(delivery).toMatchObject({ product: 'Delivery charge', gross: '200.00', net: '200.00' });
+      expect(total).toEqual({
+        product: 'Sale total',
+        qty: '5',
+        gross: '3250.00',
+        discount: '150.00',
+        net: '3100.00',
+        received: '1000.00',
+        remaining: '2100.00',
+      });
+      const sum = (key: string) =>
+        [first, second, delivery].reduce((n, r) => n + Number(r[key]), 0).toFixed(2);
+      for (const key of ['gross', 'discount', 'net', 'received', 'remaining'])
+        expect(sum(key)).toBe(total[key]);
+      expect(gap).toEqual({});
+      const labels = split.columns.map((c: { label: string }) => c.label);
+      expect(labels.slice(labels.indexOf('Gross amount'), labels.indexOf('Gross amount') + 3)).toEqual([
+        'Gross amount',
+        'Discount',
+        'Net amount',
+      ]);
+      expect(labels).not.toContain('Actual amount');
+      const sheet = await report('sale-products', superAdmin, 'layout=lines&saleType=online&format=csv');
+      expect(sheet.text.trimEnd().split('\r\n').at(-1)).toMatch(/^Total,/);
+      const [old] = itemBefore as Record<string, string>[];
+      await AppDataSource.query(
+        'UPDATE sale_items SET unit_price = $2, discount_amount = $3, line_total = $4 WHERE id = $1',
+        [extra, old!.unit_price, old!.discount_amount, old!.line_total],
+      );
       const mixed = (await report('sale-products', superAdmin, `productId=${serum}`)).body.data;
       expect(mixed.columns).toEqual(
         expect.arrayContaining([

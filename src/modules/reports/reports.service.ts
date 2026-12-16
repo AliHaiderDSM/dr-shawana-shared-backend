@@ -271,10 +271,29 @@ const REASONS: Record<string, string> = {
 
 const SALE_TYPES: Record<string, string> = { office: 'Office sale', online: 'Online sale' };
 
+function splitAmount(total: string, weights: Decimal[]): string[] {
+  const whole = weights.reduce((sum, w) => sum.plus(w), new Decimal(0));
+  let weighed = new Decimal(0);
+  let given = new Decimal(0);
+  return weights.map((weight, i) => {
+    weighed = weighed.plus(weight);
+    const upTo =
+      i === weights.length - 1
+        ? new Decimal(total)
+        : whole.isZero()
+          ? new Decimal(0)
+          : new Decimal(total).times(weighed).div(whole).toDecimalPlaces(2);
+    const share = upTo.minus(given);
+    given = upTo;
+    return share.toFixed(2);
+  });
+}
+
 async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Report> {
   const saleIds = rows.map((r) => String(r.id));
   const [summaries, replacements] = await Promise.all([saleSummaries(saleIds), saleReplacements(saleIds)]);
   const out: Row[] = [];
+  const saleTotals: Row[] = [];
   for (const row of rows) {
     const summary = summaries.get(String(row.id));
     const head: Row = {
@@ -288,31 +307,57 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
       city: row.customerCity,
       saleType: SALE_TYPES[String(row.saleType)] ?? row.saleType,
     };
-    const amounts: Row = {
-      received: row.received,
-      remaining: row.remaining,
+    const shared: Row = {
+      ...head,
       payment: row.payment,
       account: row.account,
       status: summary ? (PAYMENT_STATES[summary.paymentStatus] ?? summary.paymentStatus) : null,
     };
-    const lines: Row[] = (summary?.lines ?? []).map((l) => ({
+    const products = summary?.lines ?? [];
+    const discounts = splitAmount(
+      summary?.saleDiscount ?? '0',
+      products.map((l) => new Decimal(l.lineTotal)),
+    );
+    const lines: Row[] = products.map((l, i) => ({
       product: l.name,
       labels: l.labels.join(', ') || null,
       qty: trimNumber(l.qty),
       unitPrice: l.unitPrice,
-      discount: l.discount,
-      actual: l.lineTotal,
+      gross: l.grossAmount,
+      discount: new Decimal(l.discount).plus(discounts[i]!).toFixed(2),
+      net: new Decimal(l.lineTotal).minus(discounts[i]!).toFixed(2),
     }));
-    if (summary && Number(summary.saleDiscount) > 0) {
+    if (lines.length === 0) {
+      const discount = String(row.discount ?? 0);
       lines.push({
-        product: 'Sale discount',
-        discount: summary.saleDiscount,
-        actual: new Decimal(summary.saleDiscount).negated().toFixed(2),
+        gross: row.subAmount,
+        discount,
+        net: new Decimal(String(row.subAmount ?? 0)).minus(discount).toFixed(2),
       });
     }
-    if (hasDeliveryCharge(row)) lines.push({ product: 'Delivery charge', actual: row.deliveryCharge });
+    if (hasDeliveryCharge(row)) {
+      lines.push({
+        product: 'Delivery charge',
+        gross: row.deliveryCharge,
+        discount: '0.00',
+        net: row.deliveryCharge,
+      });
+    }
+    const nets = lines.map((l) => new Decimal(String(l.net)));
+    const received = splitAmount(String(row.received ?? 0), nets);
+    const remaining = splitAmount(String(row.remaining ?? 0), nets);
+    const saleTotal: Row = {
+      product: 'Sale total',
+      qty: trimNumber(row.totalQty),
+      ...sumBy(lines, ['gross', 'discount']),
+      net: row.total,
+      received: row.received,
+      remaining: row.remaining,
+    };
+    saleTotals.push(saleTotal);
     out.push(
-      ...(lines.length ? lines : [{}]).map((line, i) => (i === 0 ? { ...head, ...line, ...amounts } : line)),
+      ...lines.map((line, i) => ({ ...shared, ...line, received: received[i], remaining: remaining[i] })),
+      saleTotal,
     );
     const unitOf = (productId: string, name: string) => {
       const line =
@@ -335,13 +380,20 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
           labels: l.labels.join(', ') || null,
           qty: trimNumber(l.qty),
           unitPrice: unit ? unit.toFixed(2) : null,
-          actual: unit ? unit.times(l.qty).toFixed(2) : null,
+          gross: unit ? unit.times(l.qty).toFixed(2) : null,
+          net: unit ? unit.times(l.qty).toFixed(2) : null,
         };
       });
       out.push(
-        ...(replacementLines.length ? replacementLines : [{}]).map((line, i) =>
-          i === 0 ? { ...replacementHead, ...line } : line,
-        ),
+        ...(replacementLines.length ? replacementLines : [{}]).map((line) => ({
+          ...replacementHead,
+          ...line,
+        })),
+        {
+          product: 'Replacement total',
+          qty: replacement.totalQty,
+          ...sumBy(replacementLines, ['gross', 'net']),
+        },
       );
     }
     out.push({});
@@ -363,8 +415,9 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
       ...(region.clinic ? [{ key: 'labels', label: 'Labels' }] : []),
       { key: 'qty', label: 'Qty' },
       { key: 'unitPrice', label: 'Unit price' },
+      { key: 'gross', label: 'Gross amount' },
       { key: 'discount', label: 'Discount' },
-      { key: 'actual', label: 'Actual amount' },
+      { key: 'net', label: 'Net amount' },
       { key: 'received', label: 'Received' },
       { key: 'remaining', label: 'Remaining' },
       { key: 'payment', label: 'Payment' },
@@ -373,7 +426,13 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
     ],
     out,
   );
-  return report;
+  return {
+    ...report,
+    totals: {
+      qty: trimNumber(sumBy(saleTotals, ['qty'], 3).qty),
+      ...sumBy(saleTotals, ['gross', 'discount', 'net', 'received', 'remaining']),
+    },
+  };
 }
 
 const trimNumber = (value: unknown) => (value === null || value === undefined ? null : String(Number(value)));
