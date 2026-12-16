@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { region } from '../src/config/region';
 import { AppDataSource } from '../src/database/data-source';
 import { databaseName, resetDatabase } from '../src/modules/possoft-import/reset-database';
 
@@ -19,7 +20,9 @@ async function main() {
       return;
     }
     const { tables } = await resetDatabase(AppDataSource);
-    console.log(`Database "${name}" is empty: ${tables} tables cleared, main warehouse created again.`);
+    console.log(
+      `Database "${name}" is empty: ${tables} tables cleared, ${region.code === 'us' ? 'DSM USA branch' : 'main warehouse'} created again.`,
+    );
     console.log('Next: npm run seed:super-admin, then the posSoft import, then npm run seed.');
   } finally {
     await AppDataSource.destroy();

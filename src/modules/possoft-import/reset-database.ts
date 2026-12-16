@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { region } from '../../config/region';
 
 const KEEP_TABLES = new Set(['typeorm_migrations']);
 
@@ -18,7 +19,9 @@ export async function resetDatabase(source: DataSource): Promise<{ tables: numbe
     }
     await em.query('ALTER SEQUENCE IF EXISTS inventory_item_serial_seq RESTART');
     await em.query(
-      `INSERT INTO branches (name, code, city, kind, status) VALUES ('Super Admin Stock', 'MAINWH', 'Lahore', 'warehouse', 'active')`,
+      region.code === 'us'
+        ? `INSERT INTO branches (name, code, city, kind, status, online_sales) VALUES ('DSM USA', 'USA', 'New York', 'branch', 'active', true)`
+        : `INSERT INTO branches (name, code, city, kind, status) VALUES ('Super Admin Stock', 'MAINWH', 'Lahore', 'warehouse', 'active')`,
     );
   });
   return { tables: tables.length };

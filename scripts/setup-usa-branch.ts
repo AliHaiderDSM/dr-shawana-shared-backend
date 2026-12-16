@@ -42,7 +42,9 @@ async function setup(em: EntityManager) {
   if (branch && warehouse) {
     const spare = warehouse.catalog + warehouse.staff === 0 ? warehouse : branch;
     if (spare.catalog + spare.staff > 0)
-      throw new Error('Both branches are in use, so neither can be removed automatically. Nothing was changed.');
+      throw new Error(
+        'Both branches are in use, so neither can be removed automatically. Nothing was changed.',
+      );
     await em.query('UPDATE branches SET deleted_at = now() WHERE id = $1', [spare.id]);
     console.log(`Removed the unused ${spare.name}`);
   }
@@ -56,6 +58,13 @@ async function setup(em: EntityManager) {
       WHERE id = $1`,
     [kept.id, named.name, named.code, named.city],
   );
+  const [, fixedUnits] = (await em.query(
+    `UPDATE products SET unit = 'pcs', updated_at = now()
+      WHERE branch_id = $1 AND deleted_at IS NULL
+        AND lower(trim(unit)) IN ('g', 'gm', 'gms', 'gram', 'grams', 'mg', 'kg', 'ml', 'l')`,
+    [kept.id],
+  )) as [unknown, number];
+  console.log(`${fixedUnits} products changed to pcs`);
   console.log(`Ready: ${named.name} (${named.code}) takes stock in, stock out, office and online sales`);
 }
 
