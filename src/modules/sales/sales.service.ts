@@ -355,6 +355,8 @@ async function dropProofs(manager: EntityManager, actor: Actor, branchId: string
 const uploadProofs = async (branchId: string, files: Express.Multer.File[]) =>
   uploadMany(BUCKETS.paymentProofs, `${await branchFolder(branchId)}/sales`, files);
 
+const approvesItself = (saleType: Sale['saleType']) => saleType === 'office' || region.directOnlineSales;
+
 async function insertPayment(
   manager: EntityManager,
   actor: Actor,
@@ -362,7 +364,7 @@ async function insertPayment(
   input: Omit<SalePaymentInput, 'proofIndex' | 'proofIndexes'>,
   proofs: UploadedFile[],
 ) {
-  const approval = sale.saleType === 'office' ? { approvedAt: new Date(), approvedBy: actor.userId } : {};
+  const approval = approvesItself(sale.saleType) ? { approvedAt: new Date(), approvedBy: actor.userId } : {};
   await assertAccountSheet(sale.branchId, input.accountSheetId, manager, input.method);
   const details =
     input.method === 'cash'
@@ -951,7 +953,8 @@ export const salesService = {
   async create(actor: Actor, branchId: string, input: CreateSaleInput, proofs: Express.Multer.File[] = []) {
     assertProofIndexes(input.payments, proofs.length);
     const online = input.saleType === 'online';
-    if (online && input.serials?.length) {
+    const booked = online && !region.directOnlineSales;
+    if (booked && input.serials?.length) {
       throw AppError.badRequest(
         'Online orders are scanned when they are dispatched, not when they are booked',
       );
@@ -975,7 +978,7 @@ export const salesService = {
             `${branch.name} does not take online orders. Only branches allowed by the Super Admin book online sales.`,
           );
         }
-        const fulfiller = online ? await dispatchDepartment(em) : null;
+        const fulfiller = booked ? await dispatchDepartment(em) : null;
         const patient = input.patient
           ? await patientsService.createRecord(actor, branchId, input.patient, em)
           : await patientsService.require(input.patientId as string, em);
@@ -985,7 +988,7 @@ export const salesService = {
           lines,
           received,
           input,
-          online && input.payments.length > 0,
+          booked && input.payments.length > 0,
           online ? region.onlineDeliveryCharge : 0,
         );
         const seq = await nextSequence(em, branchId, 'sale');
@@ -996,7 +999,7 @@ export const salesService = {
             .sort()[0] ??
           input.date ??
           today();
-        const gdnNo = online
+        const gdnNo = booked
           ? null
           : `${branch.code}-GDN-${String(await nextGlobalSequence(em, 'gdn')).padStart(6, '0')}`;
 
@@ -1012,10 +1015,12 @@ export const salesService = {
             city: input.city ?? branch.city,
             date,
             note: input.note ?? null,
-            deliveryStatus: input.saleType === 'online' ? 'pending' : null,
+            deliveryStatus: online ? (booked ? 'pending' : 'delivered') : null,
+            dispatchedOn: online && !booked ? date : null,
+            deliveredOn: online && !booked ? date : null,
             fulfillmentBranchId: fulfiller?.id ?? null,
             gdnNo,
-            dispatchedBy: online ? null : actor.userId,
+            dispatchedBy: booked ? null : actor.userId,
             ...totals,
           },
           em,
@@ -1032,9 +1037,9 @@ export const salesService = {
           await insertPayment(em, actor, sale, payment, proofs);
         }
         const wanted = soldByProduct(lines);
-        if (online && sale.fulfillmentBranchId) {
+        if (booked && sale.fulfillmentBranchId) {
           await assertDispatchAvailable(em, sale, wanted);
-        } else if (online) {
+        } else if (booked) {
           await assertAvailable(em, branchId, wanted, { excludeSaleId: sale.id });
         } else {
           await assertAvailable(em, branchId, wanted, { onlyWhenReserved: true });
@@ -1147,8 +1152,11 @@ export const salesService = {
         percent: new Decimal(sale.discountPercent),
         amount: new Decimal(sale.discountAmount),
       };
-      const movedDate = input.date && sale.saleType === 'office' ? input.date : null;
+      const soldDirectly =
+        region.directOnlineSales && sale.deliveryStatus === 'delivered' && sale.dispatchedOn === sale.date;
+      const movedDate = input.date && (sale.saleType === 'office' || soldDirectly) ? input.date : null;
       Object.assign(sale, fields, { updatedBy: actor.userId });
+      if (movedDate && soldDirectly) Object.assign(sale, { dispatchedOn: movedDate, deliveredOn: movedDate });
       delete sale.items;
       delete sale.payments;
       delete sale.patient;
@@ -1545,7 +1553,7 @@ export const salesService = {
       if (money)
         Object.assign(
           payment,
-          sale.saleType === 'office'
+          approvesItself(sale.saleType)
             ? { approvedAt: new Date(), approvedBy: actor.userId }
             : { approvedAt: null, approvedBy: null },
         );

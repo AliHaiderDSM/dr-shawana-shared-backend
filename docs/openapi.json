@@ -647,6 +647,10 @@
                 "type": "string",
                 "example": "12.00",
                 "description": "Added to every new online sale"
+              },
+              "directOnlineSales": {
+                "type": "boolean",
+                "description": "true: an online sale is complete when saved, with no payment approval or dispatch"
               }
             },
             "required": [
@@ -657,7 +661,8 @@
               "timeZone",
               "phoneExample",
               "clinic",
-              "onlineDeliveryCharge"
+              "onlineDeliveryCharge",
+              "directOnlineSales"
             ],
             "description": "Where this installation runs: currency, time zone and phone format"
           },

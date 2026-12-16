@@ -81,6 +81,9 @@ export const meSchema = registry.register(
         onlineDeliveryCharge: z
           .string()
           .openapi({ example: '12.00', description: 'Added to every new online sale' }),
+        directOnlineSales: z.boolean().openapi({
+          description: 'true: an online sale is complete when saved, with no payment approval or dispatch',
+        }),
       })
       .openapi({ description: 'Where this installation runs: currency, time zone and phone format' }),
     dispatchDepartmentId: z

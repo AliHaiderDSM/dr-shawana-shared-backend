@@ -57,6 +57,7 @@ async function toMe(profile: StaffProfile) {
       phoneExample: region.phoneExample,
       clinic: region.clinic,
       onlineDeliveryCharge: region.onlineDeliveryCharge,
+      directOnlineSales: region.directOnlineSales,
     },
     dispatchDepartmentId: dispatch?.id ?? null,
   };

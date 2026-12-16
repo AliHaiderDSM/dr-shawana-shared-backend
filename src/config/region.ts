@@ -13,6 +13,7 @@ export interface RegionSettings {
   clinic: boolean;
   onlineDeliveryCharge: string;
   discountApproval: boolean;
+  directOnlineSales: boolean;
 }
 
 const REGIONS: Record<RegionCode, RegionSettings> = {
@@ -27,6 +28,7 @@ const REGIONS: Record<RegionCode, RegionSettings> = {
     clinic: true,
     onlineDeliveryCharge: '0.00',
     discountApproval: true,
+    directOnlineSales: false,
   },
   us: {
     code: 'us',
@@ -39,6 +41,7 @@ const REGIONS: Record<RegionCode, RegionSettings> = {
     clinic: false,
     onlineDeliveryCharge: '12.00',
     discountApproval: false,
+    directOnlineSales: true,
   },
 };
 
