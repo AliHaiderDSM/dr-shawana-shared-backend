@@ -141,7 +141,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/discount-requests',
   summary:
-    'Special discount requests. Branch staff see their branch; the Super Admin sees every branch without ?branchId=.',
+    'Special discount requests. Branch staff see their branch; Front Desk and Doctor see only their own requests; the Super Admin sees every branch without ?branchId=.',
   request: { query: discountRequestListQuerySchema },
   responses: {
     200: { description: 'Requests', ...jsonContent(pageEnvelope(discountRequestSchema)) },
@@ -166,7 +166,7 @@ registry.registerPath({
   method: 'post',
   path: '/branch/discount-requests',
   summary:
-    'Ask the Super Admin to allow a discount on one product or bundle of a sale, or an overall discount on the whole sale (saleAmount, no productId or bundleId)',
+    'Ask the Super Admin to allow a discount on one product or bundle of a sale, or an overall discount on the whole sale (saleAmount, no productId or bundleId). Front Desk and Doctor can ask for an appointment fee discount only',
   request: {
     query: branchQuerySchema,
     body: { content: { 'application/json': { schema: createDiscountRequestSchema } } },

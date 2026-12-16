@@ -333,6 +333,36 @@ describe('booking appointments for other branches', () => {
     expect(refused.status).toBe(400);
   });
 
+  it('lets the front desk and a doctor ask for a fee discount, not for a sale discount', async () => {
+    const doctor = await createStaff(fake, { role: 'doctor', branchId: lahoreId });
+    const dispatcher = await createStaff(fake, { role: 'dispatcher', branchId: lahoreId });
+    const ask = (who: { id: string }, purpose: string) =>
+      api('post', '/branch/discount-requests', who).send({
+        purpose,
+        saleAmount: '7000',
+        discountPercent: '20',
+      });
+    const mine: Record<string, string> = {};
+    for (const who of [lahoreDesk, doctor]) {
+      const asked = await ask(who, 'appointment');
+      expect(asked.status).toBe(201);
+      mine[who.id] = asked.body.data.id;
+      expect((await ask(who, 'sale')).status).toBe(403);
+    }
+    for (const who of [lahoreDesk, doctor]) {
+      const seen = await api('get', '/branch/discount-requests', who);
+      expect(seen.status).toBe(200);
+      expect(seen.body.data.map((r: { id: string }) => r.id)).toEqual([mine[who.id]]);
+      expect((await api('get', '/branch/discount-requests/requesters', who)).status).toBe(403);
+    }
+    expect((await ask(dispatcher, 'appointment')).status).toBe(403);
+
+    const requestId = mine[lahoreDesk.id];
+    await api('post', `/admin/discount-requests/${requestId}/approve`, owner).send({});
+    const followed = await api('get', `/branch/discount-requests?ids=${requestId}`, lahoreDesk);
+    expect(followed.body.data).toEqual([expect.objectContaining({ id: requestId, status: 'approved' })]);
+  });
+
   it('keeps every non-clinical module locked to the own branch', async () => {
     expect((await api('get', `/branch/patients?branchId=${islamabadId}`, lahoreDesk)).status).toBe(403);
     expect((await api('get', `/branch/sales?branchId=${islamabadId}`, booker)).status).toBe(403);

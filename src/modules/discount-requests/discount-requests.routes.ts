@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { actorFrom } from '../../lib/actor';
+import { AppError } from '../../lib/errors';
 import { idParamsSchema, sendCreated, sendOk } from '../../lib/http';
+import { hasPermission } from '../../lib/permissions';
 import { branchIdOf, idOf } from '../../lib/request';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
@@ -23,12 +25,14 @@ discountRequestsRouter.get(
   path,
   authenticate,
   branchScope({ allowAllForSuperAdmin: true }),
-  requirePermission('discountRequests.view'),
+  requirePermission('discountRequests.view', 'appointments.create'),
   validate({ query: discountRequestListQuerySchema }),
   async (req, res) => {
+    const actor = actorFrom(req);
+    const query = validQuery(req, discountRequestListQuerySchema);
     const result = await discountRequestsService.list(
       req.branchId ?? null,
-      validQuery(req, discountRequestListQuerySchema),
+      hasPermission(actor.role, 'discountRequests.view') ? query : { ...query, requestedBy: actor.userId },
     );
     sendOk(res, result.data, result.meta);
   },
@@ -48,17 +52,16 @@ discountRequestsRouter.post(
   path,
   authenticate,
   branchScope(),
-  requirePermission('sales.create'),
+  requirePermission('sales.create', 'appointments.create'),
   validate({ body: createDiscountRequestSchema }),
   async (req, res) => {
-    sendCreated(
-      res,
-      await discountRequestsService.create(
-        actorFrom(req),
-        branchIdOf(req),
-        validBody(req, createDiscountRequestSchema),
-      ),
-    );
+    const actor = actorFrom(req);
+    const input = validBody(req, createDiscountRequestSchema);
+    const needed = input.purpose === 'appointment' ? 'appointments.create' : 'sales.create';
+    if (!hasPermission(actor.role, needed) && !hasPermission(actor.role, 'sales.create')) {
+      throw AppError.forbidden();
+    }
+    sendCreated(res, await discountRequestsService.create(actor, branchIdOf(req), input));
   },
 );
 

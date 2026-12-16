@@ -62192,7 +62192,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Special discount requests. Branch staff see their branch; the Super Admin sees every branch without ?branchId=.",
+        "summary": "Special discount requests. Branch staff see their branch; Front Desk and Doctor see only their own requests; the Super Admin sees every branch without ?branchId=.",
         "parameters": [
           {
             "schema": {
@@ -62362,7 +62362,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Ask the Super Admin to allow a discount on one product or bundle of a sale, or an overall discount on the whole sale (saleAmount, no productId or bundleId)",
+        "summary": "Ask the Super Admin to allow a discount on one product or bundle of a sale, or an overall discount on the whole sale (saleAmount, no productId or bundleId). Front Desk and Doctor can ask for an appointment fee discount only",
         "parameters": [
           {
             "schema": {
