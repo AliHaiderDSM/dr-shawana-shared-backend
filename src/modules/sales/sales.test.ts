@@ -1101,4 +1101,27 @@ describe('POS sales', () => {
     const past = await list('enteredTo=2000-01-01');
     expect(past.body.meta.total).toBe(0);
   });
+
+  it('lets the warehouse keeper view the sales of every branch but change none', async () => {
+    const warehouse = await createBranch({ code: 'MAINWH', name: 'Main Warehouse', kind: 'warehouse' });
+    const keeper = await createStaff(fake, { role: 'warehouse_keeper', branchId: warehouse.id });
+    const every = await api('get', '/branch/sales', owner);
+    const seen = await api('get', '/branch/sales', keeper);
+    expect(seen.status).toBe(200);
+    expect(seen.body.meta.total).toBe(every.body.meta.total);
+    expect(seen.body.meta.byBranch.length).toBeGreaterThan(0);
+
+    const oneBranch = await api('get', `/branch/sales?branchId=${ownerBranch}`, keeper);
+    expect(oneBranch.body.meta.total).toBeGreaterThan(0);
+    const { id } = oneBranch.body.data[0];
+    const inBranch = `branchId=${ownerBranch}`;
+    expect((await api('get', `/branch/sales/${id}?${inBranch}`, keeper)).status).toBe(200);
+    expect((await api('get', `/branch/sales/${id}/bill?${inBranch}`, keeper)).status).toBe(200);
+    expect((await api('get', '/branch/sales/cities', keeper)).status).toBe(200);
+    expect((await api('get', '/admin/branches/options', keeper)).status).toBe(200);
+    expect((await api('get', '/branch/sales?deleted=true', keeper)).status).toBe(403);
+    expect((await api('delete', `/branch/sales/${id}?${inBranch}`, keeper)).status).toBe(403);
+    expect((await api('get', '/admin/branches', keeper)).status).toBe(403);
+    expect((await api('get', '/admin/branches/options', frontDesk)).status).toBe(403);
+  });
 });

@@ -7,7 +7,7 @@ import {
   toRefundDto,
 } from './appointment-refunds.service';
 import { AppDataSource } from '../../database/data-source';
-import { type EntityManager } from 'typeorm';
+import { type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import { branchScopedRepository } from '../../database/branch-scoped.repository';
 import { withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
@@ -397,6 +397,32 @@ async function saveAttachments(
   }
 }
 
+function applyOverviewFilters(qb: SelectQueryBuilder<Appointment>, query: AppointmentListQuery) {
+  if (query.enteredBy) qb.andWhere(`${ENTRY_KEY_SQL} = :enteredBy`, { enteredBy: entryKey(query.enteredBy) });
+  if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
+  if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
+  if (query.patientId) qb.andWhere('a.patientId = :patientId', { patientId: query.patientId });
+  if (query.status) qb.andWhere('a.status = :status', { status: query.status });
+  if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
+  if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
+  if (query.patientNo) qb.andWhere('patient.patientNo = :patientNo', { patientNo: query.patientNo });
+  if (query.bhrtStatus) qb.andWhere('patient.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
+  if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
+  if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
+  if (query.createdOn)
+    qb.andWhere(`(a.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date = :createdOn`, {
+      createdOn: query.createdOn,
+    });
+  if (query.repeat === 'true') qb.andWhere('a.repeatNo IS NOT NULL');
+  if (query.repeat === 'false') qb.andWhere('a.repeatNo IS NULL');
+  if (query.search) {
+    qb.andWhere(
+      `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
+      { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
+    );
+  }
+}
+
 export const appointmentsService = {
   async list(viewer: Viewer, query: AppointmentListQuery) {
     const qb = appointmentsWithParties(viewer);
@@ -478,21 +504,7 @@ export const appointmentsService = {
       .leftJoinAndMapOne('a.branch', Branch, 'branch', 'branch.id = a.branch_id');
     if (query.deleted === 'true') qb.withDeleted().where('a.deletedAt IS NOT NULL');
     else qb.where('a.deleted_at IS NULL');
-    if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
-    if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
-    if (query.patientId) qb.andWhere('a.patientId = :patientId', { patientId: query.patientId });
-    if (query.patientNo) qb.andWhere('patient.patientNo = :patientNo', { patientNo: query.patientNo });
-    if (query.status) qb.andWhere('a.status = :status', { status: query.status });
-    if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
-    if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
-    if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
-    if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
-    if (query.search) {
-      qb.andWhere(
-        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
-        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
-      );
-    }
+    applyOverviewFilters(qb, query);
     applyListQuery(
       qb,
       { ...query, search: undefined },
@@ -566,29 +578,7 @@ export const appointmentsService = {
       .andWhere("branch.kind::text = 'branch'")
       .andWhere('a.branch_id <> :ownBranchId', { ownBranchId: booker.branchId });
     if (booker.onlyMine) qb.andWhere('a.createdBy = :bookedBy', { bookedBy: booker.userId });
-    if (query.enteredBy)
-      qb.andWhere(`${ENTRY_KEY_SQL} = :enteredBy`, { enteredBy: entryKey(query.enteredBy) });
-    if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
-    if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
-    if (query.status) qb.andWhere('a.status = :status', { status: query.status });
-    if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
-    if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
-    if (query.patientNo) qb.andWhere('patient.patientNo = :patientNo', { patientNo: query.patientNo });
-    if (query.bhrtStatus) qb.andWhere('patient.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
-    if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
-    if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
-    if (query.createdOn)
-      qb.andWhere(`(a.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date = :createdOn`, {
-        createdOn: query.createdOn,
-      });
-    if (query.repeat === 'true') qb.andWhere('a.repeatNo IS NOT NULL');
-    if (query.repeat === 'false') qb.andWhere('a.repeatNo IS NULL');
-    if (query.search) {
-      qb.andWhere(
-        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
-        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
-      );
-    }
+    applyOverviewFilters(qb, query);
     applyListQuery(
       qb,
       { ...query, search: undefined },
@@ -634,14 +624,18 @@ export const appointmentsService = {
     )) as { id: string; code: string; name: string }[];
   },
 
-  async entryNames(branchId: string, otherBranches: boolean) {
+  async entryNames(branchId: string | null, otherBranches: boolean) {
+    const scope = !branchId
+      ? ''
+      : otherBranches
+        ? "AND a.branch_id <> $1 AND b.kind::text = 'branch'"
+        : 'AND a.branch_id = $1';
     const rows = (await AppDataSource.query(
       `SELECT ${ENTRY_NAME_SQL} AS name, (a.created_by IS NOT NULL) AS staff, COUNT(*)::int AS count
          FROM appointments a JOIN branches b ON b.id = a.branch_id
-        WHERE a.deleted_at IS NULL
-          AND ${otherBranches ? "a.branch_id <> $1 AND b.kind::text = 'branch'" : 'a.branch_id = $1'}
+        WHERE a.deleted_at IS NULL ${scope}
         GROUP BY 1, 2`,
-      [branchId],
+      branchId ? [branchId] : [],
     )) as { name: string | null; staff: boolean; count: number }[];
     const best = new Map<string, EntryName>();
     for (const row of rows) {
@@ -675,19 +669,7 @@ export const appointmentsService = {
       .addSelect('COUNT(*)::int', 'count')
       .where('a.deleted_at IS NULL')
       .groupBy('a.status');
-    if (query.branchId) qb.andWhere('a.branch_id = :branchId', { branchId: query.branchId });
-    if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
-    if (query.status) qb.andWhere('a.status = :status', { status: query.status });
-    if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
-    if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
-    if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
-    if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
-    if (query.search) {
-      qb.andWhere(
-        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
-        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
-      );
-    }
+    applyOverviewFilters(qb, query);
     const rows = (await qb.getRawMany()) as { status: string; count: number }[];
     const byStatus = new Map(rows.map((r) => [r.status, r.count]));
     return {

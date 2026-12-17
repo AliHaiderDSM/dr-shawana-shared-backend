@@ -13,8 +13,12 @@ export function hasAllBranchAppointmentAccess(auth: Express.AuthContext | undefi
   return Boolean(auth.isSuperAdmin || auth.canBookAllBranches || REPORT_ROLES.has(auth.role));
 }
 
-export const requireAllBranchAppointmentAccess: RequestHandler = (req, _res, next) => {
+export function seesEveryBranchSale(auth: Express.AuthContext): boolean {
+  return auth.role === 'warehouse_keeper';
+}
+
+export const requireBranchOptionsAccess: RequestHandler = (req, _res, next) => {
   if (!req.auth) return next(AppError.unauthorized());
-  if (hasAllBranchAppointmentAccess(req.auth)) return next();
-  return next(AppError.forbidden('You cannot view appointment payments across branches'));
+  if (hasAllBranchAppointmentAccess(req.auth) || seesEveryBranchSale(req.auth)) return next();
+  return next(AppError.forbidden('You cannot view the list of branches'));
 };

@@ -297,6 +297,7 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
   for (const row of rows) {
     const summary = summaries.get(String(row.id));
     const head: Row = {
+      sr: row.sr,
       branch: row.branch,
       entry: 'Sale',
       no: row.invoiceNo,
@@ -402,6 +403,7 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
     scope,
     'Sale Products Report',
     [
+      { key: 'sr', label: 'Sr No.' },
       { key: 'entry', label: 'Entry' },
       { key: 'no', label: 'No.' },
       { key: 'date', label: 'Date' },
@@ -428,6 +430,7 @@ async function saleProductsByLine(scope: ReportScope, rows: Row[]): Promise<Repo
   );
   return {
     ...report,
+    columns: srFirst(report.columns),
     totals: {
       qty: trimNumber(sumBy(saleTotals, ['qty'], 3).qty),
       ...sumBy(saleTotals, ['gross', 'discount', 'net', 'received', 'remaining']),

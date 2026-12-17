@@ -117,6 +117,15 @@ appointmentsRouter.get(
   },
 );
 
+appointmentsRouter.get(
+  '/admin/appointments/entry-names',
+  authenticate,
+  requireRole('super_admin'),
+  async (_req, res) => {
+    sendOk(res, await appointmentsService.entryNames(null, false));
+  },
+);
+
 const otherBranchBooker = (req: Request) => {
   const actor = actorFrom(req);
   if (!actor.canBookAllBranches || !actor.branchId)

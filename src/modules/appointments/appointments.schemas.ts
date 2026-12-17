@@ -705,6 +705,17 @@ registry.registerPath({
 registry.registerPath({
   ...appointmentDocs,
   method: 'get',
+  path: '/admin/appointments/entry-names',
+  summary: 'Super Admin: names for the Entry By filter across every branch',
+  responses: {
+    200: { description: 'Names', ...jsonContent(dataEnvelope(z.array(z.string()))) },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...appointmentDocs,
+  method: 'get',
   path: '/branch/appointments/summary',
   summary: 'Counts for a period: main appointments, repeat visits and new patients (cancelled left out)',
   request: { query: appointmentSummaryQuerySchema },

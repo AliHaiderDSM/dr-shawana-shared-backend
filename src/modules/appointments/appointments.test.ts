@@ -2,6 +2,7 @@ import request from 'supertest';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
 import { createApp } from '../../app';
+import { today } from '../../lib/validation';
 import { AppDataSource } from '../../database/data-source';
 import { AuditLog } from '../audit/audit-log.entity';
 
@@ -324,6 +325,34 @@ describe('appointments and payments', () => {
       owner,
     );
     expect(empty.body.data).toHaveLength(0);
+
+    const names = await api('get', '/admin/appointments/entry-names', owner);
+    expect(names.body.data.length).toBeGreaterThan(0);
+    expect((await api('get', '/admin/appointments/entry-names', admin)).status).toBe(403);
+
+    const [sample] = all.body.data;
+    const filters: [string, boolean][] = [
+      [`patientNo=${sample.patient.patientNo}`, true],
+      ['patientNo=99999999', false],
+      [`enteredBy=${encodeURIComponent(sample.createdByName)}`, true],
+      ['enteredBy=Nobody', false],
+      [`createdOn=${today()}`, true],
+      ['createdOn=2000-01-01', false],
+      ['repeat=false', true],
+      ['repeat=true', false],
+    ];
+    for (const [filter, found] of filters) {
+      const list = await api('get', `/admin/appointments?${filter}`, owner);
+      const summary = await api('get', `/admin/appointments/summary?${filter}`, owner);
+      expect([filter, list.body.meta.total > 0]).toEqual([filter, found]);
+      expect([filter, summary.body.data.total]).toEqual([filter, list.body.meta.total]);
+    }
+    const bhrt = await Promise.all(
+      ['on', 'off', 'recommended', 'none'].map((status) =>
+        api('get', `/admin/appointments?bhrtStatus=${status}`, owner),
+      ),
+    );
+    expect(bhrt.reduce((sum, res) => sum + res.body.meta.total, 0)).toBe(all.body.meta.total);
 
     const blocked = await api('get', '/admin/appointments', admin);
     expect(blocked.status).toBe(403);

@@ -559,6 +559,7 @@ describe('accounts, expenses, reports and dashboard', () => {
       const start = split.rows.findIndex((r: { invoice?: string }) => r.invoice === 'ISB-000900');
       const [first, second, delivery, total, gap] = split.rows.slice(start, start + 5);
       const head = {
+        sr: first.sr,
         branch: first.branch,
         entry: 'Sale',
         no: 'ISB-000900',
@@ -595,6 +596,10 @@ describe('accounts, expenses, reports and dashboard', () => {
         'Discount',
         'Net amount',
       ]);
+      expect(labels[0]).toBe('Sr No.');
+      const invoices = split.rows.filter((r: { entry?: string }) => r.entry === 'Sale');
+      expect(invoices[0].sr).toBe(new Set(invoices.map((r: { no: string }) => r.no)).size);
+      expect(invoices.at(-1).sr).toBe(1);
       expect(labels).not.toContain('Actual amount');
       const sheet = await report('sale-products', superAdmin, 'layout=lines&saleType=online&format=csv');
       expect(sheet.text.trimEnd().split('\r\n').at(-1)).toMatch(/^Total,/);
