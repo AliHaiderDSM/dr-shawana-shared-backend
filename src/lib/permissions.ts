@@ -236,7 +236,6 @@ const ONE_BRANCH_EMPLOYEE: Grants = {
   patients: VIEW_CREATE_UPDATE,
   sales: FULL,
   discountRequests: VIEW,
-  returns: VIEW_CREATE_UPDATE,
   categories: VIEW,
   products: VIEW,
   suppliers: VIEW,
@@ -260,7 +259,7 @@ const CLINICAL_MODULES: readonly Module[] = [
 
 export const MODULES_OFF_IN_REGION: readonly Module[] = region.clinic
   ? []
-  : [...CLINICAL_MODULES, ...MANUFACTURING_MODULES];
+  : [...CLINICAL_MODULES, ...MANUFACTURING_MODULES, 'returns'];
 
 function expand(grants: Grants): ReadonlySet<Permission> {
   const permissions = new Set<Permission>();

@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js';
+import { region } from '../../config/region';
 import { AppDataSource } from '../../database/data-source';
 import { toQuantity } from '../../database/transformers';
 import { AppError } from '../../lib/errors';
@@ -34,6 +35,8 @@ const REPORT_COLUMNS = [
   'manufactured',
   'stockOut',
   'sold',
+  'officeSold',
+  'onlineSold',
   'returned',
   'adjusted',
   'replaced',
@@ -227,6 +230,8 @@ export const inventoryService = {
     }
     const inRange = (types: StockMovementType[], extra = '') =>
       `m.date BETWEEN $2 AND $3 AND m.type IN (${types.map((t) => `'${t}'`).join(', ')})${extra}`;
+    const soldBy = (saleType: 'office' | 'online') =>
+      `COALESCE(-SUM(m.qty) FILTER (WHERE ${inRange(['sale', 'sale_edit_adjust'], ` AND s.sale_type = '${saleType}'`)}), 0)::text`;
     const param = (value: unknown) => {
       params.push(value);
       return `$${params.length}`;
@@ -285,14 +290,17 @@ export const inventoryService = {
                 (${branchWrittenOff})::text AS "branchWrittenOff",
                 (${booked})::text AS booked,
                 '0' AS total,
-                COALESCE(-SUM(m.qty) FILTER (WHERE ${inRange(['sale'])}), 0)::text AS sold,
+                COALESCE(-SUM(m.qty) FILTER (WHERE ${inRange(region.clinic ? ['sale'] : ['sale', 'sale_edit_adjust'])}), 0)::text AS sold,
+                ${soldBy('office')} AS "officeSold",
+                ${soldBy('online')} AS "onlineSold",
                 COALESCE(SUM(m.qty) FILTER (WHERE ${inRange(['sale_return'])}), 0)::text AS returned,
-                COALESCE(SUM(m.qty) FILTER (WHERE ${inRange(['sale_edit_adjust', 'adjustment'])}), 0)::text AS adjusted,
+                COALESCE(SUM(m.qty) FILTER (WHERE ${inRange(region.clinic ? ['sale_edit_adjust', 'adjustment'] : ['adjustment'])}), 0)::text AS adjusted,
                 COALESCE(-SUM(m.qty) FILTER (WHERE ${inRange(['replacement'])}), 0)::text AS replaced,
                 COALESCE(SUM(m.qty) FILTER (WHERE m.date <= $3), 0)::text AS closing
            FROM products p
            LEFT JOIN categories c ON c.id = p.category_id
            LEFT JOIN stock_movements m ON m.product_id = p.id AND m.branch_id = p.branch_id
+           LEFT JOIN sales s ON m.reference_type = 'sale' AND s.id = m.reference_id
           WHERE p.branch_id = $1 AND p.deleted_at IS NULL
             AND (p.status = 'active' OR EXISTS (SELECT 1 FROM stock_movements x WHERE x.product_id = p.id))
             ${filters.map((f) => `AND ${f}`).join(' ')}

@@ -3,6 +3,7 @@ import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtur
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
 import { createApp } from '../../app';
 import { region } from '../../config/region';
+import { hasPermission } from '../../lib/permissions';
 
 const fake = installFakeSupabase();
 const app = createApp();
@@ -91,6 +92,37 @@ describe('Online sales without approval or dispatch', () => {
       amount: '112',
     });
     expect(changed.body.data).toMatchObject({ remaining: '0.00', paymentStatus: 'paid' });
+  });
+
+  it('splits the sold stock into office and online, and takes no returns', async () => {
+    const clinic = region.clinic;
+    expect(hasPermission('super_admin', 'returns.view')).toBe(clinic);
+    expect(hasPermission('sales', 'returns.create')).toBe(clinic);
+    const office = await api('post', '/branch/sales').send({
+      patient: { name: 'Desk', phone: '923331112224', city: 'Lahore' },
+      saleType: 'office',
+      items: [{ productId: product, qty: '3' }],
+      payments: [{ method: 'cash', amount: '300', accountSheetId: cash }],
+    });
+    expect(office.status).toBe(201);
+    Object.assign(region, { clinic: false });
+    try {
+      const report = await api('get', '/branch/inventory/report');
+      expect(report.status).toBe(200);
+      expect(report.body.data.totals).toMatchObject({
+        officeSold: '3.000',
+        onlineSold: '1.000',
+        sold: '4.000',
+        adjusted: '0.000',
+        closing: '6.000',
+      });
+      expect(
+        (await api('post', `/branch/sales/${saleId}/delivery`).send({ status: 'returned' })).status,
+      ).toBe(403);
+    } finally {
+      Object.assign(region, { clinic });
+    }
+    expect((await api('delete', `/branch/sales/${office.body.data.id}`)).status).toBeLessThan(300);
   });
 
   it('refuses a sale above the stock and gives the stock back on delete', async () => {

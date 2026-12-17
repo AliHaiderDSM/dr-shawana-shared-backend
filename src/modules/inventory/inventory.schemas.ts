@@ -89,6 +89,8 @@ const reportRow = z.object({
   manufactured: quantityOutput,
   stockOut: quantityOutput,
   sold: quantityOutput,
+  officeSold: quantityOutput.openapi({ description: 'Sold in office sales, after sale edits' }),
+  onlineSold: quantityOutput.openapi({ description: 'Sold in online sales, after sale edits' }),
   returned: quantityOutput,
   adjusted: quantityOutput.openapi({ description: 'Write-offs and sale edits (negative when stock left)' }),
   replaced: quantityOutput.openapi({ description: 'Sent out as free replacements' }),

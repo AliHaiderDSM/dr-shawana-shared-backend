@@ -3624,6 +3624,16 @@
                   "type": "string",
                   "example": "10.000"
                 },
+                "officeSold": {
+                  "type": "string",
+                  "example": "10.000",
+                  "description": "Sold in office sales, after sale edits"
+                },
+                "onlineSold": {
+                  "type": "string",
+                  "example": "10.000",
+                  "description": "Sold in online sales, after sale edits"
+                },
                 "returned": {
                   "type": "string",
                   "example": "10.000"
@@ -3732,6 +3742,8 @@
                 "manufactured",
                 "stockOut",
                 "sold",
+                "officeSold",
+                "onlineSold",
                 "returned",
                 "adjusted",
                 "replaced",
@@ -3772,6 +3784,16 @@
               "sold": {
                 "type": "string",
                 "example": "10.000"
+              },
+              "officeSold": {
+                "type": "string",
+                "example": "10.000",
+                "description": "Sold in office sales, after sale edits"
+              },
+              "onlineSold": {
+                "type": "string",
+                "example": "10.000",
+                "description": "Sold in online sales, after sale edits"
               },
               "returned": {
                 "type": "string",
@@ -3829,6 +3851,8 @@
               "manufactured",
               "stockOut",
               "sold",
+              "officeSold",
+              "onlineSold",
               "returned",
               "adjusted",
               "replaced",

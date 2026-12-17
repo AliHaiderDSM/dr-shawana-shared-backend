@@ -1183,6 +1183,7 @@ export const salesService = {
   },
 
   async setDelivery(actor: Actor, branchId: string, id: string, status: 'delivered' | 'returned') {
+    if (status === 'returned' && !region.clinic) throw AppError.forbidden('Returns are not used here');
     return withTransaction(async (em) => {
       const sale = await getOrder(branchId, id, em);
       if (sale.saleType !== 'online')
