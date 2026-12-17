@@ -107,6 +107,12 @@ describe('Online sales without approval or dispatch', () => {
     expect(office.status).toBe(201);
     Object.assign(region, { clinic: false });
     try {
+      const stockReport = await api('get', '/branch/reports/stock');
+      expect(stockReport.status).toBe(200);
+      const keys = stockReport.body.data.columns.map((c: { key: string }) => c.key);
+      expect(keys).toContain('sold');
+      expect(keys).not.toContain('returned');
+      expect(stockReport.body.data.totals).not.toHaveProperty('returned');
       const report = await api('get', '/branch/inventory/report');
       expect(report.status).toBe(200);
       expect(report.body.data.totals).toMatchObject({

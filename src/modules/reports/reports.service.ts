@@ -792,10 +792,10 @@ export const reportsService = {
         { key: 'stockIn', label: 'Stock In' },
         { key: 'stockOut', label: 'Stock Out' },
         { key: 'sold', label: 'Sale Qty' },
-        { key: 'returned', label: 'Returned' },
+        ...(region.clinic ? [{ key: 'returned', label: 'Returned' }] : []),
       ],
       rows,
-      ['bought', 'stockIn', 'stockOut', 'sold', 'returned'],
+      ['bought', 'stockIn', 'stockOut', 'sold', ...(region.clinic ? ['returned'] : [])],
       3,
     );
   },
