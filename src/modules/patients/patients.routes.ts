@@ -4,6 +4,7 @@ import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/ht
 import { branchIdOf, idOf } from '../../lib/request';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
+import { hasPermission } from '../../lib/permissions';
 import { requirePermission } from '../../middleware/requirePermission';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
 import { doctorsService } from '../doctors/doctors.service';
@@ -96,7 +97,8 @@ patientsRouter.get(
   async (req, res) => {
     const { id, fileId } = validParams(req, medicalFileParamsSchema);
     const viewer = await doctorsService.viewer(actorFrom(req), branchIdOf(req));
-    sendOk(res, await patientsService.medicalFileUrl(viewer, id, fileId));
+    const everyBranch = hasPermission(req.auth!.role, 'consultations.view');
+    sendOk(res, await patientsService.medicalFileUrl(viewer, id, fileId, everyBranch));
   },
 );
 

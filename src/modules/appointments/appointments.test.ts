@@ -459,6 +459,11 @@ describe('appointments and payments', () => {
     expect(
       (await api('get', `/branch/patients/${patientId}/medical-records/files/${fileId}/url`, islamabadAdmin))
         .status,
+    ).toBe(200);
+    const [{ id: islamabadId }] = await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISB'`);
+    const seller = await createStaff(fake, { role: 'sales', branchId: islamabadId });
+    expect(
+      (await api('get', `/branch/patients/${patientId}/medical-records/files/${fileId}/url`, seller)).status,
     ).toBe(404);
   });
 

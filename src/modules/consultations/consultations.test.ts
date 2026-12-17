@@ -479,7 +479,25 @@ describe('consultations and clinical records', () => {
         204,
       );
       const other = await api('get', `/branch/patients/${patientId}/blood-work`, islamabadAdmin);
-      expect(other.body.data.results).toEqual([]);
+      const fshPoint = async (who: { id: string }) =>
+        (await api('get', `/branch/patients/${patientId}/blood-work`, who)).body.data.tests.find(
+          (t: { test: string }) => t.test === 'fsh',
+        ).points[0];
+      expect(other.body.data.results.length).toBeGreaterThan(0);
+      const foreign = await fshPoint(islamabadAdmin);
+      expect(foreign).toMatchObject({ value: '50.000', ownBranch: false, branch: { code: 'LHR' } });
+      expect(await fshPoint(frontDesk)).toMatchObject({ value: '50.000', ownBranch: true });
+      expect(
+        (await api('delete', `/branch/patients/${patientId}/blood-work/${foreign.id}`, islamabadAdmin))
+          .status,
+      ).toBe(404);
+
+      const own = await api('post', `/branch/patients/${patientId}/blood-work`, islamabadAdmin).send({
+        results: [{ test: 'fsh', value: '60', testDate: '2026-08-20' }],
+      });
+      expect(await fshPoint(islamabadAdmin)).toMatchObject({ value: '60.000', ownBranch: true });
+      expect(await fshPoint(frontDesk)).toMatchObject({ value: '50.000', ownBranch: true });
+      await api('delete', `/branch/patients/${patientId}/blood-work/${own.body.data[0].id}`, islamabadAdmin);
     });
 
     it('builds the posSoft patient history report row by row', async () => {
@@ -565,6 +583,18 @@ describe('consultations and clinical records', () => {
       );
       expect(imaging.body.data).toHaveLength(1);
       expect(imaging.body.data[0].files).toHaveLength(1);
+      expect(imaging.body.data[0]).toMatchObject({ ownBranch: true, branch: { code: 'LHR' } });
+
+      const elsewhere = await api('get', `/branch/patients/${patientId}/medical-records`, islamabadAdmin);
+      const seen = elsewhere.body.data.find((r: { id: string }) => r.id === recordId);
+      expect(seen).toMatchObject({ ownBranch: false, branch: { code: 'LHR' } });
+      const url = `/branch/patients/${patientId}/medical-records`;
+      const seenFile = seen.files[0].id;
+      expect((await api('get', `${url}/files/${seenFile}/url`, islamabadAdmin)).status).toBe(200);
+      expect((await api('patch', `${url}/${recordId}`, islamabadAdmin).send({ note: 'x' })).status).toBe(404);
+      expect((await api('delete', `${url}/${recordId}`, islamabadAdmin)).status).toBe(404);
+      expect((await api('delete', `${url}/${recordId}/files/${seenFile}`, islamabadAdmin)).status).toBe(404);
+
       const updated = await api(
         'patch',
         `/branch/patients/${patientId}/medical-records/${recordId}`,

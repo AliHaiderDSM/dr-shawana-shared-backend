@@ -14071,6 +14071,30 @@
                         ],
                         "example": "10.000",
                         "description": "Value in the international unit; null when it cannot be converted"
+                      },
+                      "branch": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "name"
+                        ]
+                      },
+                      "ownBranch": {
+                        "type": "boolean",
+                        "description": "false: it belongs to another branch, so it can be viewed but not changed"
                       }
                     },
                     "required": [
@@ -14080,7 +14104,9 @@
                       "unit",
                       "qualifier",
                       "us",
-                      "international"
+                      "international",
+                      "branch",
+                      "ownBranch"
                     ]
                   }
                 }
@@ -14254,6 +14280,46 @@
           "files",
           "createdBy",
           "createdAt"
+        ]
+      },
+      "PatientMedicalRecord": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MedicalRecord"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "branch": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "code",
+                  "name"
+                ]
+              },
+              "ownBranch": {
+                "type": "boolean",
+                "description": "false: it belongs to another branch, so it can be viewed but not changed"
+              }
+            },
+            "required": [
+              "branch",
+              "ownBranch"
+            ]
+          }
         ]
       },
       "TreatmentPlan": {
@@ -53812,7 +53878,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Blood work of the patient in this branch, as rows and as chart series",
+        "summary": "Blood work of the patient in every branch, as rows and as chart series",
         "parameters": [
           {
             "schema": {
@@ -54678,7 +54744,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Medical records and imaging files of the patient in this branch",
+        "summary": "Medical records and imaging files of the patient in every branch",
         "parameters": [
           {
             "schema": {
@@ -54722,7 +54788,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/MedicalRecord"
+                        "$ref": "#/components/schemas/PatientMedicalRecord"
                       }
                     }
                   },

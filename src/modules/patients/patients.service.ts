@@ -260,16 +260,16 @@ export const patientsService = {
     };
   },
 
-  async medicalFileUrl(viewer: Viewer, patientId: string, fileId: string) {
-    const file = await repo(MedicalRecordFile)
+  async medicalFileUrl(viewer: Viewer, patientId: string, fileId: string, everyBranch: boolean) {
+    const qb = repo(MedicalRecordFile)
       .createQueryBuilder('f')
       .innerJoinAndSelect('f.medicalRecord', 'mr')
       .where('f.id = :fileId', { fileId })
-      .andWhere('f.branchId = :branchId', { branchId: viewer.branchId })
-      .andWhere('mr.patientId = :patientId', { patientId })
-      .getOne();
+      .andWhere('mr.patientId = :patientId', { patientId });
+    if (!everyBranch) qb.andWhere('f.branchId = :branchId', { branchId: viewer.branchId });
+    const file = await qb.getOne();
     if (!file) throw AppError.notFound('Medical record file');
-    if (viewer.doctorId && file.medicalRecord?.appointmentId) {
+    if (viewer.doctorId && file.branchId === viewer.branchId && file.medicalRecord?.appointmentId) {
       const own = await repo(Appointment).count({
         where: { id: file.medicalRecord.appointmentId, doctorId: viewer.doctorId },
       });

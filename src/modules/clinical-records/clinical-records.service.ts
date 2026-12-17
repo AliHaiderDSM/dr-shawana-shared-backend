@@ -75,6 +75,11 @@ const toRecordDto = (r: MedicalRecord) => ({
   createdAt: r.createdAt,
 });
 
+const heldBy = (row: MedicalRecord | BloodWorkResult, branchId: string) => ({
+  branch: { id: row.branchId, code: row.branch?.code ?? '', name: row.branch?.name ?? '' },
+  ownBranch: row.branchId === branchId,
+});
+
 async function assertConsultation(branchId: string, patientId: string, id: string, manager: EntityManager) {
   const found = await repo(Consultation, manager).count({ where: { id, branchId, patientId } });
   if (found === 0)
@@ -136,12 +141,17 @@ export const uploadMedicalFiles = async (branchId: string, files: Express.Multer
 export const bloodWorkService = {
   async list(branchId: string, patientId: string) {
     await patientsService.require(patientId);
-    const rows = await bloodResults
-      .query(branchId)
-      .andWhere('bw.patientId = :patientId', { patientId })
+    const found = await repo(BloodWorkResult)
+      .createQueryBuilder('bw')
+      .leftJoinAndSelect('bw.branch', 'branch')
+      .where('bw.patientId = :patientId', { patientId })
       .orderBy('bw.testDate', 'ASC')
       .addOrderBy('bw.createdAt', 'ASC')
       .getMany();
+    const rows = [
+      ...found.filter((r) => r.branchId !== branchId),
+      ...found.filter((r) => r.branchId === branchId),
+    ];
     const dates = [...new Set(rows.map((r) => r.testDate))].sort();
     const tests = BLOOD_TESTS.filter((test) => rows.some((r) => r.test === test)).map((test) => ({
       test,
@@ -163,13 +173,14 @@ export const bloodWorkService = {
                     unit: r.unit,
                     qualifier: r.qualifier,
                     ...bloodValueInBothUnits(test, r.value, r.unit),
+                    ...heldBy(r, branchId),
                   },
                 ] as const,
             ),
         ).values(),
-      ],
+      ].sort((a, b) => a.date.localeCompare(b.date)),
     }));
-    return { results: rows.map(toBloodDto), dates, tests };
+    return { results: found.map(toBloodDto), dates, tests };
   },
 
   async add(
@@ -313,10 +324,14 @@ export const bhrtService = {
 export const medicalRecordsService = {
   async list(branchId: string, patientId: string, type?: MedicalRecordType) {
     await patientsService.require(patientId);
-    const qb = recordQuery(branchId).andWhere('mr.patientId = :patientId', { patientId });
+    const qb = repo(MedicalRecord)
+      .createQueryBuilder('mr')
+      .leftJoinAndSelect('mr.files', 'file')
+      .leftJoinAndSelect('mr.branch', 'branch')
+      .where('mr.patientId = :patientId', { patientId });
     if (type) qb.andWhere('mr.type = :type', { type });
     const rows = await qb.orderBy('mr.date', 'DESC').addOrderBy('mr.createdAt', 'DESC').getMany();
-    return rows.map(toRecordDto);
+    return rows.map((r) => ({ ...toRecordDto(r), ...heldBy(r, branchId) }));
   },
 
   async insert(

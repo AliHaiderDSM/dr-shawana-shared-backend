@@ -130,6 +130,13 @@ const bloodResultSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 
+const heldByFields = {
+  branch: z.object({ id: z.uuid(), code: z.string(), name: z.string() }),
+  ownBranch: z
+    .boolean()
+    .openapi({ description: 'false: it belongs to another branch, so it can be viewed but not changed' }),
+};
+
 const bloodWorkSchema = registry.register(
   'BloodWork',
   z.object({
@@ -150,6 +157,7 @@ const bloodWorkSchema = registry.register(
             qualifier: qualifierField,
             us: usValue,
             international: internationalValue,
+            ...heldByFields,
           }),
         ),
       }),
@@ -195,6 +203,11 @@ const medicalRecordSchema = registry.register(
   }),
 );
 
+const patientMedicalRecordSchema = registry.register(
+  'PatientMedicalRecord',
+  medicalRecordSchema.extend(heldByFields),
+);
+
 const bloodDocs = securedDocs('Blood work');
 const planDocs = securedDocs('Plans of treatment');
 const bhrtDocs = securedDocs('BHRT');
@@ -231,7 +244,7 @@ registry.registerPath({
   ...bloodDocs,
   method: 'get',
   path: '/branch/patients/{id}/blood-work',
-  summary: 'Blood work of the patient in this branch, as rows and as chart series',
+  summary: 'Blood work of the patient in every branch, as rows and as chart series',
   request: byPatient,
   responses: { 200: ok('Blood work', bloodWorkSchema), ...errorResponses },
 });
@@ -281,9 +294,9 @@ registry.registerPath({
   ...recordDocs,
   method: 'get',
   path: '/branch/patients/{id}/medical-records',
-  summary: 'Medical records and imaging files of the patient in this branch',
+  summary: 'Medical records and imaging files of the patient in every branch',
   request: { params: idParamsSchema, query: medicalRecordListQuerySchema },
-  responses: { 200: ok('Records', z.array(medicalRecordSchema)), ...errorResponses },
+  responses: { 200: ok('Records', z.array(patientMedicalRecordSchema)), ...errorResponses },
 });
 registry.registerPath({
   ...recordDocs,
