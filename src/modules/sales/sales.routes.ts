@@ -39,6 +39,7 @@ import { salesService } from './sales.service';
 export const salesRouter = Router();
 
 const path = '/branch/sales';
+const ALL_BRANCH_PATHS = new Set(['/', '/cities', '/batches']);
 const byId = validate({ params: idParamsSchema });
 const byPayment = validate({ params: salePaymentParamsSchema });
 const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermission(`sales.${action}`);
@@ -47,9 +48,9 @@ const paymentOf = (req: Request) => validParams(req, salePaymentParamsSchema);
 salesRouter.use(path, authenticate, (req, res, next) =>
   branchScope({
     allowAllForSuperAdmin:
-      req.method === 'GET' && (req.path === '/' || req.path === '/delivery-slips' || req.path === '/cities'),
+      req.method === 'GET' && (ALL_BRANCH_PATHS.has(req.path) || req.path === '/delivery-slips'),
     allowAllFor: (auth) =>
-      req.method === 'GET' && (req.path === '/' || req.path === '/cities') && seesEveryBranchSale(auth),
+      req.method === 'GET' && ALL_BRANCH_PATHS.has(req.path) && seesEveryBranchSale(auth),
     readOtherBranchFor: (auth) => isCrossBranchReportRole(auth) || seesEveryBranchSale(auth),
   })(req, res, next),
 );
@@ -67,6 +68,10 @@ salesRouter.get(path, can('view'), validate({ query: saleListQuerySchema }), asy
 
 salesRouter.get(`${path}/cities`, can('view'), async (req, res) => {
   sendOk(res, await salesService.cities(req.branchId ?? null));
+});
+
+salesRouter.get(`${path}/batches`, can('view'), async (req, res) => {
+  sendOk(res, await salesService.batches(req.branchId ?? null));
 });
 
 salesRouter.get(

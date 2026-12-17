@@ -165,6 +165,27 @@ describe('product batches: stock in, FEFO sales, expiry and returns', () => {
     expect(await batches(serum)).toEqual({ 'BATCH-001': '120.000', 'BATCH-002': '47.000' });
   });
 
+  it('filters sales by the batch their stock came from', async () => {
+    const ids = async (query: string, who = admin) => {
+      const res = await api('get', `/branch/sales?${query}`, who);
+      expect(res.status).toBe(200);
+      expect(res.body.meta.total).toBe(res.body.data.length);
+      return (res.body.data as { id: string }[]).map((s) => s.id);
+    };
+    expect(await ids('batchNo=BATCH-002')).toEqual([saleId]);
+    expect(await ids('batchNo=BATCH-001')).toEqual([]);
+    expect(await ids('batchNo=BATCH-001&deleted=true')).toHaveLength(1);
+    expect(await ids(`batchNo=BATCH-002&productId=${serum}`)).toEqual([saleId]);
+    expect(await ids(`batchNo=BATCH-002&productId=${cream}`)).toEqual([]);
+    expect(await ids('batchNo=BATCH-002', owner)).toEqual([saleId]);
+    expect(await ids('batchNo=BATCH-002', islamabadAdmin)).toEqual([]);
+
+    const options = [{ batchNo: 'BATCH-002', products: ['Vitamin C Serum'] }];
+    expect((await api('get', '/branch/sales/batches')).body.data).toEqual(options);
+    expect((await api('get', '/branch/sales/batches', owner)).body.data).toEqual(options);
+    expect((await api('get', '/branch/sales/batches', islamabadAdmin)).body.data).toEqual([]);
+  });
+
   it('puts stock back into the same batch when a sale is edited down', async () => {
     const edited = await api('patch', `/branch/sales/${saleId}`, frontDesk).send({
       items: [{ productId: serum, qty: '1' }],

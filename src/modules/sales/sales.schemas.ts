@@ -201,6 +201,10 @@ export const saleListQuerySchema = listQuerySchema(['date', 'createdAt', 'invoic
   {
     patientId: z.uuid().optional(),
     productId: z.uuid().optional(),
+    batchNo: z.string().trim().min(1).max(100).optional().openapi({
+      description:
+        'Only sales whose stock was taken from this batch number. With productId, that product must be the one taken from the batch. Sales without a recorded batch never match.',
+    }),
     createdBy: z.uuid().optional(),
     saleType: z.enum(SALE_TYPES).optional(),
     city: z.string().trim().max(100).optional(),
@@ -273,6 +277,11 @@ export type SalePaymentInput = z.output<typeof salePaymentInputSchema>;
 export type CreateSaleInput = z.output<typeof createSaleSchema>;
 export type UpdateSaleInput = z.output<typeof updateSaleSchema>;
 export type UpdateSalePaymentInput = z.output<typeof updateSalePaymentSchema>;
+export const saleBatchOptionSchema = registry.register(
+  'SaleBatchOption',
+  z.object({ batchNo: z.string(), products: z.array(z.string()) }),
+);
+
 export type SaleListQuery = z.output<typeof saleListQuerySchema>;
 export type DeliverySlipsQuery = z.output<typeof deliverySlipsQuerySchema>;
 

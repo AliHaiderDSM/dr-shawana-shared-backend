@@ -23,6 +23,7 @@ import {
   deliverySlipsQuerySchema,
   dispatchSchema,
   deliveryStatusSchema,
+  saleBatchOptionSchema,
   saleListQuerySchema,
   salePaymentParamsSchema,
   salePaymentProofParamsSchema,
@@ -153,6 +154,18 @@ registry.registerPath({
   request: { query: branchQuerySchema },
   responses: {
     200: { description: 'Cities', ...jsonContent(dataEnvelope(z.array(z.string()))) },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/sales/batches',
+  summary: 'Batch numbers that sales were taken from, with their products, for the batch filter',
+  request: { query: branchQuerySchema },
+  responses: {
+    200: { description: 'Batches', ...jsonContent(dataEnvelope(z.array(saleBatchOptionSchema))) },
     ...errorResponses,
   },
 });

@@ -692,6 +692,17 @@ function applyFilters(qb: SelectQueryBuilder<Sale>, query: SaleListQuery) {
       { productId: query.productId },
     );
   }
+  if (query.batchNo) {
+    qb.andWhere(
+      `sale.id IN (SELECT m.reference_id FROM stock_movements m
+          JOIN product_batches b ON b.id = m.batch_id
+         WHERE m.reference_type = :batchReference AND b.batch_no = :batchNo${
+           query.productId ? ` AND m.product_id IN (${productFamily(':productId')})` : ''
+         }
+         GROUP BY m.reference_id, m.batch_id${query.deleted === 'true' ? '' : ' HAVING SUM(m.qty) < 0'})`,
+      { batchReference: REFERENCE, batchNo: query.batchNo, productId: query.productId },
+    );
+  }
   if (query.method || query.accountSheetId) {
     qb.andWhere(
       `EXISTS (SELECT 1 FROM sale_payments y WHERE y.sale_id = sale.id AND y.deleted_at IS NULL${query.method ? ' AND y.method = :method' : ''}${query.accountSheetId ? ' AND y.account_sheet_id = :sheet' : ''})`,
@@ -745,6 +756,25 @@ export const salesService = {
       .orderBy('city', 'ASC')
       .getRawMany<{ city: string }>();
     return rows.map((r) => r.city);
+  },
+
+  async batches(branchId: string | null): Promise<{ batchNo: string; products: string[] }[]> {
+    return AppDataSource.query(
+      `SELECT taken.batch_no AS "batchNo", array_agg(DISTINCT p.name ORDER BY p.name) AS products
+         FROM (SELECT b.batch_no, b.product_id
+                 FROM stock_movements m
+                 JOIN product_batches b ON b.id = m.batch_id
+                 JOIN sales s ON s.id = m.reference_id AND s.deleted_at IS NULL
+                 JOIN branches br ON br.id = s.branch_id
+                WHERE m.reference_type = $1
+                  AND CASE WHEN $2::uuid IS NULL THEN br.kind::text = 'branch' ELSE s.branch_id = $2::uuid END
+                GROUP BY m.reference_id, b.id
+               HAVING SUM(m.qty) < 0) taken
+         JOIN products p ON p.id = taken.product_id
+        GROUP BY taken.batch_no
+        ORDER BY taken.batch_no`,
+      [REFERENCE, branchId],
+    );
   },
 
   async list(branchId: string | null, query: SaleListQuery) {
