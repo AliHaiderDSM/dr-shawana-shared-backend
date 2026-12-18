@@ -1,0 +1,96 @@
+import { AppDataSource } from '../../database/data-source';
+import { Decimal, toMoney } from '../../database/transformers';
+import { CONSULTATION_CATEGORIES, type ConsultationCategory } from '../consultations/consultation.entity';
+import { patientsService } from '../patients/patients.service';
+
+interface AppointmentRow {
+  id: string;
+  appointmentNo: number;
+  repeatNo: number | null;
+  date: string;
+  timeFrom: string;
+  status: string;
+  visitType: string;
+  mode: string;
+  branchName: string;
+  branchCode: string;
+  doctor: string | null;
+  consultationId: string | null;
+  category: ConsultationCategory | null;
+}
+
+interface SaleRow {
+  id: string;
+  invoiceNo: string;
+  saleType: string;
+  date: string;
+  total: string;
+  paymentStatus: string;
+  received: string;
+  remaining: string;
+  branchName: string;
+  branchCode: string;
+}
+
+export const patientActivityService = {
+  search(term?: string) {
+    return patientsService.options('', term);
+  },
+
+  async activity(patientId: string, category?: ConsultationCategory) {
+    const patient = await patientsService.get(patientId);
+    const [appointments, sales, counts] = await Promise.all([
+      AppDataSource.query(
+        `SELECT a.id, a.appointment_no AS "appointmentNo", a.repeat_no AS "repeatNo",
+                to_char(a.date, 'YYYY-MM-DD') AS date, a.time_from::text AS "timeFrom",
+                a.status::text AS status, a.visit_type::text AS "visitType", a.mode::text AS mode,
+                b.name AS "branchName", b.code AS "branchCode", d.display_name AS doctor,
+                c.id AS "consultationId", c.category
+           FROM appointments a
+           JOIN branches b ON b.id = a.branch_id
+           LEFT JOIN doctors d ON d.id = a.doctor_id
+           LEFT JOIN consultations c ON c.appointment_id = a.id AND c.deleted_at IS NULL
+          WHERE a.patient_id = $1 AND a.deleted_at IS NULL
+            AND ($2::text IS NULL OR c.category = $2)
+          ORDER BY a.date DESC, a.time_from DESC`,
+        [patientId, category ?? null],
+      ) as Promise<AppointmentRow[]>,
+      AppDataSource.query(
+        `SELECT s.id, s.invoice_no AS "invoiceNo", s.sale_type::text AS "saleType",
+                to_char(s.date, 'YYYY-MM-DD') AS date, s.total::text AS total,
+                s.payment_status::text AS "paymentStatus", s.received::text AS received,
+                s.remaining::text AS remaining, b.name AS "branchName", b.code AS "branchCode"
+           FROM sales s JOIN branches b ON b.id = s.branch_id
+          WHERE s.patient_id = $1 AND s.deleted_at IS NULL
+          ORDER BY s.date DESC, s.created_at DESC`,
+        [patientId],
+      ) as Promise<SaleRow[]>,
+      AppDataSource.query(
+        `SELECT c.category, COUNT(*)::int AS count
+           FROM appointments a
+           JOIN consultations c ON c.appointment_id = a.id AND c.deleted_at IS NULL
+          WHERE a.patient_id = $1 AND a.deleted_at IS NULL AND c.category IS NOT NULL
+          GROUP BY c.category`,
+        [patientId],
+      ) as Promise<{ category: string; count: number }[]>,
+    ]);
+
+    const categoryCounts = Object.fromEntries(CONSULTATION_CATEGORIES.map((k) => [k, 0]));
+    for (const row of counts) {
+      if (row.category in categoryCounts) categoryCounts[row.category] = row.count;
+    }
+    const salesTotal = sales.reduce((sum, s) => sum.plus(s.total), new Decimal(0));
+
+    return {
+      patient,
+      appointments,
+      sales,
+      summary: {
+        appointments: appointments.length,
+        sales: sales.length,
+        salesTotal: toMoney(salesTotal).toFixed(2),
+        categoryCounts,
+      },
+    };
+  },
+};

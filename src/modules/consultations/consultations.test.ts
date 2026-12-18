@@ -427,6 +427,40 @@ describe('consultations and clinical records', () => {
       expect(reopened.body.data.appointment.status).toBe('booked');
       expect((await setStatus('completed')).body.data.appointment.status).toBe('completed');
     });
+
+    it('sets a visit category and shows it in the super admin patient activity', async () => {
+      const set = await api('post', `/branch/consultations/${consultationId}/category`, doctorUser).send({
+        category: 'serious',
+      });
+      expect(set.status).toBe(200);
+      expect(set.body.data.category).toBe('serious');
+
+      const search = await api('get', '/admin/patient-activity?search=Ayesha', superAdmin);
+      expect(search.status).toBe(200);
+      expect(search.body.data.some((p: { id: string }) => p.id === patientId)).toBe(true);
+
+      const activity = await api('get', `/admin/patient-activity/${patientId}`, superAdmin);
+      expect(activity.status).toBe(200);
+      expect(
+        activity.body.data.appointments.some(
+          (a: { id: string; category: string | null }) =>
+            a.id === newAppointmentId && a.category === 'serious',
+        ),
+      ).toBe(true);
+      expect(activity.body.data.summary.categoryCounts.serious).toBeGreaterThanOrEqual(1);
+
+      const filtered = await api('get', `/admin/patient-activity/${patientId}?category=mild`, superAdmin);
+      expect(
+        filtered.body.data.appointments.every((a: { category: string | null }) => a.category === 'mild'),
+      ).toBe(true);
+
+      expect((await api('get', `/admin/patient-activity/${patientId}`, admin)).status).toBe(403);
+
+      const cleared = await api('post', `/branch/consultations/${consultationId}/category`, doctorUser).send({
+        category: null,
+      });
+      expect(cleared.body.data.category).toBeNull();
+    });
   });
 
   describe('blood work, BHRT and medical records', () => {

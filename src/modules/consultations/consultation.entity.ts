@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BranchScopedEntity } from '../../database/branch-scoped.entity';
 import { Appointment } from '../appointments/appointment.entity';
 import { Doctor } from '../doctors/doctor.entity';
@@ -8,8 +8,15 @@ import { ConsultationSection } from './consultation-section.entity';
 export const CONSULTATION_STATUSES = ['open', 'completed'] as const;
 export type ConsultationStatus = (typeof CONSULTATION_STATUSES)[number];
 
+export const CONSULTATION_CATEGORIES = ['serious', 'moderate', 'mild', 'follow_up'] as const;
+export type ConsultationCategory = (typeof CONSULTATION_CATEGORIES)[number];
+
 @Entity('consultations')
 @Index('UQ_consultations_appointment', ['appointmentId'], { unique: true, where: `"deleted_at" IS NULL` })
+@Check(
+  'CHK_consultations_category',
+  `"category" IS NULL OR "category" IN ('serious', 'moderate', 'mild', 'follow_up')`,
+)
 export class Consultation extends BranchScopedEntity {
   @Index()
   @Column({ name: 'patient_id', type: 'uuid' })
@@ -37,6 +44,10 @@ export class Consultation extends BranchScopedEntity {
   @Index()
   @Column({ type: 'enum', enum: CONSULTATION_STATUSES, enumName: 'consultation_status', default: 'open' })
   status: ConsultationStatus;
+
+  @Index('IDX_consultations_category')
+  @Column({ name: 'category', type: 'varchar', length: 20, nullable: true })
+  category: string | null;
 
   @Column({ name: 'discuss_topics', type: 'text', nullable: true })
   discussTopics: string | null;

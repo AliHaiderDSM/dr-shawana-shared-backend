@@ -8,6 +8,7 @@ import { requirePermission } from '../../middleware/requirePermission';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
 import { doctorsService } from '../doctors/doctors.service';
 import {
+  consultationCategorySchema,
   consultationListQuerySchema,
   consultationStatusSchema,
   sectionParamsSchema,
@@ -118,6 +119,19 @@ consultationsRouter.post(
   async (req, res) => {
     const { status } = validBody(req, consultationStatusSchema);
     sendOk(res, await consultationsService.setStatus(actorFrom(req), await viewerOf(req), idOf(req), status));
+  },
+);
+
+consultationsRouter.post(
+  `${path}/:id/category`,
+  can('update'),
+  validate({ params: idParamsSchema, body: consultationCategorySchema }),
+  async (req, res) => {
+    const { category } = validBody(req, consultationCategorySchema);
+    sendOk(
+      res,
+      await consultationsService.setCategory(actorFrom(req), await viewerOf(req), idOf(req), category),
+    );
   },
 );
 

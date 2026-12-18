@@ -10007,6 +10007,27 @@
           "status"
         ]
       },
+      "ConsultationCategoryChange": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "serious",
+              "moderate",
+              "mild",
+              "follow_up",
+              null
+            ]
+          }
+        },
+        "required": [
+          "category"
+        ]
+      },
       "Consultation": {
         "type": "object",
         "properties": {
@@ -10023,6 +10044,19 @@
             "enum": [
               "open",
               "completed"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "serious",
+              "moderate",
+              "mild",
+              "follow_up",
+              null
             ]
           },
           "appointmentId": {
@@ -10776,6 +10810,7 @@
           "id",
           "branchId",
           "status",
+          "category",
           "appointmentId",
           "appointment",
           "patientId",
@@ -13294,6 +13329,19 @@
               "completed"
             ]
           },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "serious",
+              "moderate",
+              "mild",
+              "follow_up",
+              null
+            ]
+          },
           "appointmentId": {
             "type": "string",
             "format": "uuid"
@@ -13610,6 +13658,7 @@
           "id",
           "branchId",
           "status",
+          "category",
           "appointmentId",
           "appointment",
           "patientId",
@@ -13781,6 +13830,193 @@
           "visits",
           "prescriptions",
           "previousSymptoms"
+        ]
+      },
+      "PatientActivity": {
+        "type": "object",
+        "properties": {
+          "patient": {
+            "$ref": "#/components/schemas/Patient"
+          },
+          "appointments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "appointmentNo": {
+                  "type": "integer"
+                },
+                "repeatNo": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "timeFrom": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "visitType": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "branchName": {
+                  "type": "string"
+                },
+                "branchCode": {
+                  "type": "string"
+                },
+                "doctor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "consultationId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "serious",
+                    "moderate",
+                    "mild",
+                    "follow_up",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "appointmentNo",
+                "repeatNo",
+                "date",
+                "timeFrom",
+                "status",
+                "visitType",
+                "mode",
+                "branchName",
+                "branchCode",
+                "doctor",
+                "consultationId",
+                "category"
+              ]
+            }
+          },
+          "sales": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "invoiceNo": {
+                  "type": "string"
+                },
+                "saleType": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "paymentStatus": {
+                  "type": "string"
+                },
+                "received": {
+                  "type": "string"
+                },
+                "remaining": {
+                  "type": "string"
+                },
+                "branchName": {
+                  "type": "string"
+                },
+                "branchCode": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "invoiceNo",
+                "saleType",
+                "date",
+                "total",
+                "paymentStatus",
+                "received",
+                "remaining",
+                "branchName",
+                "branchCode"
+              ]
+            }
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "appointments": {
+                "type": "integer"
+              },
+              "sales": {
+                "type": "integer"
+              },
+              "salesTotal": {
+                "type": "string"
+              },
+              "categoryCounts": {
+                "type": "object",
+                "properties": {
+                  "serious": {
+                    "type": "integer"
+                  },
+                  "moderate": {
+                    "type": "integer"
+                  },
+                  "mild": {
+                    "type": "integer"
+                  },
+                  "follow_up": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "required": [
+              "appointments",
+              "sales",
+              "salesTotal",
+              "categoryCounts"
+            ]
+          }
+        },
+        "required": [
+          "patient",
+          "appointments",
+          "sales",
+          "summary"
         ]
       },
       "AddBloodWork": {
@@ -52557,6 +52793,19 @@
                               "completed"
                             ]
                           },
+                          "category": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "serious",
+                              "moderate",
+                              "mild",
+                              "follow_up",
+                              null
+                            ]
+                          },
                           "appointmentId": {
                             "type": "string",
                             "format": "uuid"
@@ -52690,6 +52939,7 @@
                           "id",
                           "branchId",
                           "status",
+                          "category",
                           "appointmentId",
                           "appointment",
                           "patientId",
@@ -53236,6 +53486,118 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ConsultationStatusChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/consultations/{id}/category": {
+      "post": {
+        "tags": [
+          "Consultations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Set the consultation category (serious, moderate, mild, follow_up) or clear it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultationCategoryChange"
               }
             }
           }
@@ -54168,6 +54530,237 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/ConsultationHistory"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/patient-activity": {
+      "get": {
+        "tags": [
+          "Patient activity"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Super admin: search patients across every branch for the activity view",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Patients",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "patientNo": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "city": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "patientNo",
+                          "name",
+                          "phone",
+                          "city"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/patient-activity/{patientId}": {
+      "get": {
+        "tags": [
+          "Patient activity"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Super admin: a patient appointments and sales across every branch, with the visit category",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "patientId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "serious",
+                "moderate",
+                "mild",
+                "follow_up"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PatientActivity"
                     }
                   },
                   "required": [

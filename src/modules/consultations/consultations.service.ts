@@ -13,7 +13,11 @@ import { patientsService } from '../patients/patients.service';
 import { type Patient } from '../patients/patient.entity';
 import { phoneLike } from '../patients/phone';
 import { ConsultationSection, SECTION_KEYS, type SectionKey } from './consultation-section.entity';
-import { Consultation, type ConsultationStatus } from './consultation.entity';
+import {
+  Consultation,
+  type ConsultationCategory,
+  type ConsultationStatus,
+} from './consultation.entity';
 import { type ConsultationListQuery } from './consultations.schemas';
 import {
   bmiOf,
@@ -117,6 +121,7 @@ function toSummary(c: Consultation) {
     id: c.id,
     branchId: c.branchId,
     status: c.status,
+    category: c.category,
     appointmentId: c.appointmentId,
     appointment: c.appointment
       ? {
@@ -532,6 +537,32 @@ export const consultationsService = {
           entityId: id,
           before: { status: before },
           after: { status },
+        },
+        em,
+      );
+      return toDetail(viewer, id, em);
+    });
+  },
+
+  async setCategory(actor: Actor, viewer: Viewer, id: string, category: ConsultationCategory | null) {
+    return withTransaction(async (em) => {
+      const consultation = await getConsultation(viewer, id, em);
+      const before = consultation.category;
+      consultation.category = category;
+      consultation.updatedBy = actor.userId;
+      delete consultation.patient;
+      delete consultation.doctor;
+      delete consultation.appointment;
+      await consultations.save(consultation, em);
+      await auditService.record(
+        {
+          actor,
+          branchId: viewer.branchId,
+          action: 'category',
+          entity: 'consultation',
+          entityId: id,
+          before: { category: before },
+          after: { category },
         },
         em,
       );
