@@ -33,8 +33,23 @@ interface SaleRow {
 }
 
 export const patientActivityService = {
-  search(term?: string) {
-    return patientsService.options('', term);
+  async search(term?: string) {
+    const trimmed = term?.trim();
+    if (!trimmed) return patientsService.options('', term);
+    const like = `%${trimmed.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    const digits = trimmed.replace(/\D/g, '');
+    const patientNo = /^[A-Za-z]*-?(\d+)$/.exec(trimmed)?.[1];
+    return AppDataSource.query(
+      `SELECT p.id, p.patient_no AS "patientNo", p.name, p.phone, p.city
+         FROM patients p
+        WHERE p.deleted_at IS NULL
+          AND (p.name ILIKE $1 OR p.phone ILIKE $1 OR p.city ILIKE $1
+               OR ($2 <> '' AND p.phone_normalized LIKE $3)
+               OR ($4::int IS NOT NULL AND p.patient_no = $4::int))
+        ORDER BY p.name ASC
+        LIMIT 50`,
+      [like, digits, `%${digits}%`, patientNo ?? null],
+    ) as Promise<{ id: string; patientNo: number; name: string; phone: string; city: string }[]>;
   },
 
   async activity(patientId: string, category?: ConsultationCategory) {
