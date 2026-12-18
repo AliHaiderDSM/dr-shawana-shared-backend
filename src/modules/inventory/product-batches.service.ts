@@ -33,6 +33,8 @@ const batches = branchScopedRepository(ProductBatch, 'b');
 
 interface BatchRow {
   id: string;
+  branchId: string;
+  branchName: string;
   productId: string;
   productName: string;
   unit: string;
@@ -117,7 +119,7 @@ async function syncBatchCost(manager: EntityManager, batch: ProductBatch) {
 }
 
 const BATCH_SELECT = `
-  SELECT b.id, b.product_id AS "productId", p.name AS "productName", p.unit, b.batch_no AS "batchNo",
+  SELECT b.id, b.branch_id AS "branchId", br.name AS "branchName", b.product_id AS "productId", p.name AS "productName", p.unit, b.batch_no AS "batchNo",
          to_char(b.manufacturing_date, 'YYYY-MM-DD') AS "manufacturingDate",
          to_char(b.expiry_date, 'YYYY-MM-DD') AS "expiryDate",
          b.supplier_id AS "supplierId", s.name AS "supplierName", b.unit_cost::text AS "unitCost",
@@ -125,10 +127,11 @@ const BATCH_SELECT = `
          COALESCE(SUM(m.qty), 0)::text AS quantity, b.created_at AS "createdAt"
     FROM product_batches b
     JOIN products p ON p.id = b.product_id
+    JOIN branches br ON br.id = b.branch_id
     LEFT JOIN suppliers s ON s.id = b.supplier_id
     LEFT JOIN stock_movements m ON m.batch_id = b.id`;
 
-const BATCH_GROUP = 'GROUP BY b.id, p.name, p.unit, s.name';
+const BATCH_GROUP = 'GROUP BY b.id, br.name, p.name, p.unit, s.name';
 
 export const productBatchesService = {
   async resolve(
@@ -188,17 +191,19 @@ export const productBatchesService = {
     return saved;
   },
 
-  async list(branchId: string, query: BatchListQuery) {
+  async list(branchId: string | null, query: BatchListQuery) {
     const on = today();
-    const params: unknown[] = [branchId];
-    const where = ['b.branch_id = $1', 'b.deleted_at IS NULL'];
+    const params: unknown[] = branchId ? [branchId] : [];
+    const where = branchId ? ['b.branch_id = $1', 'b.deleted_at IS NULL'] : ['b.deleted_at IS NULL'];
     if (query.productId) {
       params.push(query.productId);
       where.push(`b.product_id = $${params.length}`);
     }
     if (query.search) {
       params.push(`%${escapeLike(query.search)}%`);
-      where.push(`(b.batch_no ILIKE $${params.length} OR p.name ILIKE $${params.length})`);
+      where.push(
+        `(b.batch_no ILIKE $${params.length} OR p.name ILIKE $${params.length} OR br.name ILIKE $${params.length})`,
+      );
     }
     if (query.status) params.push(on);
     const onParam = `$${params.length}`;
@@ -222,9 +227,9 @@ export const productBatchesService = {
     return { items: rows.map((r) => toBatchDto(r, on)), meta: pageMeta(query, total) };
   },
 
-  async get(branchId: string, id: string, manager?: EntityManager) {
+  async get(branchId: string | null, id: string, manager?: EntityManager) {
     const [row] = (await (manager ?? AppDataSource).query(
-      `${BATCH_SELECT} WHERE b.branch_id = $1 AND b.id = $2 ${BATCH_GROUP}`,
+      `${BATCH_SELECT} WHERE ($1::uuid IS NULL OR b.branch_id = $1) AND b.id = $2 ${BATCH_GROUP}`,
       [branchId, id],
     )) as BatchRow[];
     if (!row) throw AppError.notFound('Batch');
@@ -247,7 +252,7 @@ export const productBatchesService = {
          LEFT JOIN sale_returns r ON m.reference_type = 'sale_return' AND r.id = m.reference_id
         WHERE m.branch_id = $1 AND m.batch_id = $2
         ORDER BY m.date ASC, m.created_at ASC`,
-      [branchId, id],
+      [row.branchId, id],
     );
     return {
       ...toBatchDto(row),

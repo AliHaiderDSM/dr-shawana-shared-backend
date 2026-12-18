@@ -3717,6 +3717,37 @@
                       "booked": {
                         "type": "string",
                         "example": "10.000"
+                      },
+                      "batches": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "batchNo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "expiryDate": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date"
+                            },
+                            "qty": {
+                              "type": "string",
+                              "example": "10.000"
+                            }
+                          },
+                          "required": [
+                            "batchNo",
+                            "expiryDate",
+                            "qty"
+                          ]
+                        },
+                        "description": "Batches the branch holds at the end of the period, earliest expiry first"
                       }
                     },
                     "required": [
@@ -3727,7 +3758,8 @@
                       "returned",
                       "writtenOff",
                       "inBranch",
-                      "booked"
+                      "booked",
+                      "batches"
                     ]
                   }
                 }
@@ -12983,8 +13015,8 @@
               "enum": [
                 "improved",
                 "not_improved",
-                "no_change_improved",
-                "no_change_not_improved",
+                "unchanged_improved",
+                "unchanged_not_improved",
                 "stable",
                 "worsened",
                 "no_change"
@@ -16169,6 +16201,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
           "productId": {
             "type": "string",
             "format": "uuid"
@@ -16240,6 +16279,8 @@
         },
         "required": [
           "id",
+          "branchId",
+          "branchName",
           "productId",
           "productName",
           "unit",
@@ -16261,6 +16302,13 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
           },
           "productId": {
             "type": "string",
@@ -16390,6 +16438,8 @@
         },
         "required": [
           "id",
+          "branchId",
+          "branchName",
           "productId",
           "productName",
           "unit",

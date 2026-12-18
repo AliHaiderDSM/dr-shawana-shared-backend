@@ -47,6 +47,8 @@ inventoryRouter.use(path, authenticate, (req, res, next) =>
   branchScope({
     allowAllForSuperAdmin:
       req.path === '/expiry-alerts' || req.path === '/write-offs' || req.path.startsWith('/items/serial/'),
+    allowAllFor: (auth) =>
+      auth.role === 'warehouse_keeper' && req.method === 'GET' && /^\/batches(\/[^/]+)?$/.test(req.path),
   })(req, res, next),
 );
 
@@ -105,7 +107,7 @@ inventoryRouter.get(
   validate({ query: batchListQuerySchema }),
   async (req: Request, res: Response) => {
     const { items, meta } = await productBatchesService.list(
-      branchIdOf(req),
+      req.branchId ?? null,
       validQuery(req, batchListQuerySchema),
     );
     sendOk(res, items, meta);
@@ -118,7 +120,7 @@ inventoryRouter.get(
   validate({ params: batchParamsSchema }),
   async (req: Request, res: Response) => {
     const { batchId } = validParams(req, batchParamsSchema);
-    sendOk(res, await productBatchesService.get(branchIdOf(req), batchId));
+    sendOk(res, await productBatchesService.get(req.branchId ?? null, batchId));
   },
 );
 

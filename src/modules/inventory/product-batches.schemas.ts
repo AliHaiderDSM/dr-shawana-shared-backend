@@ -112,6 +112,8 @@ export type WriteOffListQuery = z.output<typeof writeOffListQuerySchema>;
 
 const batchSchema = z.object({
   id: z.uuid(),
+  branchId: z.uuid(),
+  branchName: z.string(),
   productId: z.uuid(),
   productName: z.string(),
   unit: z.string(),

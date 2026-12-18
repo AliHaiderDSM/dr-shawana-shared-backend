@@ -449,6 +449,21 @@ describe('Main Warehouse transfers to branches', () => {
     expect(branch.body.data.map((r: { branchName: string }) => r.branchName)).toEqual(['Lahore']);
     const longer = await asBranch('get', '/branch/inventory/expiry-alerts?days=365');
     expect(longer.body.data.map((r: { batchNo: string }) => r.batchNo)).toEqual(['SOON-1', 'T-01']);
+
+    const keeperBatches = await asKeeper('get', '/branch/inventory/batches?search=SOON-1&inStockOnly=true');
+    expect(keeperBatches.status).toBe(200);
+    expect(
+      keeperBatches.body.data.map(
+        (b: { branchName: string; batchNo: string; quantity: string; status: string }) =>
+          `${b.branchName}:${b.batchNo}:${b.quantity}:${b.status}`,
+      ),
+    ).toEqual(['Lahore:SOON-1:10.000:expiring']);
+    const lahoreBatch = keeperBatches.body.data[0] as { id: string };
+    const detail = await asKeeper('get', `/branch/inventory/batches/${lahoreBatch.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.movements.length).toBeGreaterThan(0);
+    const own = await asBranch('get', '/branch/inventory/batches');
+    expect(new Set(own.body.data.map((b: { branchName: string }) => b.branchName))).toEqual(new Set(['Lahore']));
   });
 
   it('reports per branch what was received, sold and is left, like the posSoft inventory report', async () => {
@@ -493,6 +508,7 @@ describe('Main Warehouse transfers to branches', () => {
       branches: [
         {
           branchName: 'Lahore',
+          batches: [expect.objectContaining({ qty: '3.000' })],
           sent: '4.000',
           sold: '1.000',
           returned: '0.000',

@@ -160,6 +160,38 @@ async function branchBreakdown(params: unknown[], filters: string[]) {
   return byProduct;
 }
 
+async function branchBatches(productIds: string[], to: string) {
+  if (productIds.length === 0)
+    return new Map<string, { batchNo: string | null; expiryDate: string | null; qty: string }[]>();
+  const rows: {
+    productId: string;
+    branchId: string;
+    batchNo: string | null;
+    expiryDate: string | null;
+    qty: string;
+  }[] = await AppDataSource.query(
+    `SELECT bp.origin_product_id AS "productId", bp.branch_id AS "branchId", b.batch_no AS "batchNo",
+              to_char(b.expiry_date, 'YYYY-MM-DD') AS "expiryDate", SUM(m.qty)::text AS qty
+         FROM stock_movements m
+         JOIN products bp ON bp.id = m.product_id
+         LEFT JOIN product_batches b ON b.id = m.batch_id
+        WHERE bp.origin_product_id = ANY($1) AND m.date <= $2
+        GROUP BY bp.origin_product_id, bp.branch_id, b.batch_no, b.expiry_date
+       HAVING SUM(m.qty) > 0
+        ORDER BY b.expiry_date ASC NULLS LAST, b.batch_no`,
+    [productIds, to],
+  );
+  const byBranch = new Map<string, { batchNo: string | null; expiryDate: string | null; qty: string }[]>();
+  for (const r of rows) {
+    const key = `${r.productId}|${r.branchId}`;
+    byBranch.set(key, [
+      ...(byBranch.get(key) ?? []),
+      { batchNo: r.batchNo, expiryDate: r.expiryDate, qty: r.qty },
+    ]);
+  }
+  return byBranch;
+}
+
 export const inventoryService = {
   async expiryAlerts(branchId: string | null, query: ExpiryAlertsQuery) {
     const params: unknown[] = [query.days];
@@ -323,6 +355,7 @@ export const inventoryService = {
       }
     }
     for (const row of rows) row.total = new Decimal(row.inBranch).plus(row.closing).toString();
+    const batches = perBranch ? await branchBatches([...perBranch.keys()], to) : null;
 
     const totals = Object.fromEntries(
       REPORT_COLUMNS.map((col) => [
@@ -347,6 +380,10 @@ export const inventoryService = {
           writtenOff: toQuantity(b.writtenOff),
           inBranch: toQuantity(b.inBranch),
           booked: toQuantity(b.booked),
+          batches: (batches?.get(`${r.productId}|${b.branchId}`) ?? []).map((x) => ({
+            ...x,
+            qty: toQuantity(x.qty),
+          })),
         })),
       })),
       totals,

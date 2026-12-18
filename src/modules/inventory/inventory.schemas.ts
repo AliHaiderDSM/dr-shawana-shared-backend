@@ -123,6 +123,15 @@ const branchShare = z.object({
   writtenOff: quantityOutput,
   inBranch: quantityOutput,
   booked: quantityOutput,
+  batches: z
+    .array(
+      z.object({
+        batchNo: z.string().nullable(),
+        expiryDate: z.iso.date().nullable(),
+        qty: quantityOutput,
+      }),
+    )
+    .openapi({ description: 'Batches the branch holds at the end of the period, earliest expiry first' }),
 });
 
 export const inventoryReportSchema = registry.register(
