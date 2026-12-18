@@ -207,11 +207,12 @@ export const dashboardService = {
     let onlineTotal: Promise<Row> | null = null;
     if (!b && can('sales.view')) {
       onlineTotal = one(
-        `SELECT (SELECT name FROM branches WHERE kind::text = 'dispatch' AND deleted_at IS NULL LIMIT 1) AS name,
+        `SELECT d.name, d.code,
                 ((SELECT COALESCE(SUM(y.amount), 0) FROM sale_payments y JOIN sales s ON s.id = y.sale_id
                     WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND y.date BETWEEN $1 AND $2 AND s.sale_type = 'online')
                  - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id
-                    WHERE r.deleted_at IS NULL AND r.refund_date BETWEEN $1 AND $2 AND s.sale_type = 'online'))::numeric(12,2)::text AS amount`,
+                    WHERE r.deleted_at IS NULL AND r.refund_date BETWEEN $1 AND $2 AND s.sale_type = 'online'))::numeric(12,2)::text AS amount
+           FROM (SELECT name, code FROM branches WHERE kind::text = 'dispatch' AND deleted_at IS NULL LIMIT 1) d`,
         [from, to],
       );
       const salesOf = (type: string | null) =>
@@ -318,7 +319,8 @@ export const dashboardService = {
     if (appointmentSeries) charts.appointmentAmount = series(appointmentSeries, 'amount');
     result.charts = { months, ...charts };
     if (branches) result.byBranch = branches;
-    if (online && online.name) result.onlineSales = { name: online.name, amount: online.amount ?? '0' };
+    if (online && online.name)
+      result.onlineSales = { name: online.name, code: online.code ?? 'ALC', amount: online.amount ?? '0' };
     if (doctors) {
       const active = doctors.filter(
         (d) => Number(d.revenue) !== 0 || Number(d.commission) !== 0 || Number(d.appointments) > 0,
