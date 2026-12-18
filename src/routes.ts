@@ -4,6 +4,7 @@ import { notifyStaffOnChange } from './middleware/staffNotify';
 import { accountsRouter } from './modules/accounts/accounts.routes';
 import { appointmentsRouter } from './modules/appointments/appointments.routes';
 import { appointmentTagsRouter } from './modules/appointment-tags/appointment-tags.routes';
+import { occupationsRouter } from './modules/occupations/occupations.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { branchesRouter } from './modules/branches/branches.routes';
 import { categoriesRouter } from './modules/categories/categories.routes';
@@ -84,6 +85,7 @@ if (region.clinic) {
 }
 apiRouter.use(appointmentsRouter);
 apiRouter.use(appointmentTagsRouter);
+apiRouter.use(occupationsRouter);
 apiRouter.use(consultationsRouter);
 apiRouter.use(clinicalRecordsRouter);
 apiRouter.use(prescriptionsRouter);

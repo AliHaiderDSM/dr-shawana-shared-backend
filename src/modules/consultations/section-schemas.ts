@@ -45,6 +45,7 @@ export const basicInfoSchema = z
     kidsDetails: text(255),
     education: text(500),
     occupation: text(500),
+    husbandOccupation: text(150),
   })
   .superRefine((v, ctx) => {
     const partnered = v.maritalStatus !== 'single';
@@ -53,7 +54,9 @@ export const basicInfoSchema = z
     requireWhen(ctx, v.hasKids === 'yes', v.kidsDetails, 'kidsDetails', 'Required when there are kids');
   })
   .transform((v) =>
-    v.maritalStatus === 'single' ? { ...v, marriedYears: null, hasKids: null, kidsDetails: null } : v,
+    v.maritalStatus === 'single'
+      ? { ...v, marriedYears: null, hasKids: null, kidsDetails: null, husbandOccupation: null }
+      : v,
   );
 
 export const followUpSchema = z
@@ -501,7 +504,16 @@ export const clinicalAssessmentSchema = z.object({
     'acne',
     'other',
   ]),
-  clinicalStatus: flags(['improved', 'stable', 'worsened', 'no_change']),
+  clinicalStatus: flags([
+    'improved',
+    'not_improved',
+    'unchanged_improved',
+    'unchanged_not_improved',
+    'stable',
+    'worsened',
+    'no_change',
+  ]),
+  bloodLevels: flags(['increased', 'not_increased', 'same_no_effect', 'same_increased_results']),
   treatmentPlan: flags(TREATMENT_PLAN),
   plan: text(50000),
 });

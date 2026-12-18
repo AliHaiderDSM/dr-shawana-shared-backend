@@ -123,11 +123,19 @@ describe('consultations and clinical records', () => {
       const patient = await api('get', `/branch/patients/${patientId}`, frontDesk);
       expect(patient.body.data).toMatchObject({ name: 'Ayesha Khan', age: 48, country: 'Pakistan' });
 
-      const single = await section('basic_info', { ...basicInfo, maritalStatus: 'single' });
+      const withHusband = await section('basic_info', { ...basicInfo, husbandOccupation: 'Banker' });
+      expect(withHusband.body.data.section.data.husbandOccupation).toBe('Banker');
+
+      const single = await section('basic_info', {
+        ...basicInfo,
+        maritalStatus: 'single',
+        husbandOccupation: 'Banker',
+      });
       expect(single.body.data.section.data).toMatchObject({
         marriedYears: null,
         hasKids: null,
         kidsDetails: null,
+        husbandOccupation: null,
       });
 
       const audit = await AppDataSource.getRepository(AuditLog).findOneBy({
@@ -293,9 +301,16 @@ describe('consultations and clinical records', () => {
         menopauseStage: ['perimenopause'],
         complaints: ['vasomotor', 'musculoskeletal_disorder'],
         treatmentPlan: ['start_bhrt', 'referred_to_specialist'],
+        clinicalStatus: ['unchanged_improved', 'stable'],
+        bloodLevels: ['same_increased_results'],
         plan: 'Start estradiol',
       });
       expect(assessment.status).toBe(200);
+      expect(assessment.body.data.section.data).toMatchObject({
+        clinicalStatus: ['unchanged_improved', 'stable'],
+        bloodLevels: ['same_increased_results'],
+      });
+      expect((await section('clinical_assessment', { bloodLevels: ['higher'] })).status).toBe(400);
       expect(assessment.body.data.section.data.complaints).toEqual(['vasomotor', 'musculoskeletal_disorder']);
       expect(assessment.body.data.section.data.plan).toBe('Start estradiol');
       expect(assessment.body.data.availableSections).toContain('referral');

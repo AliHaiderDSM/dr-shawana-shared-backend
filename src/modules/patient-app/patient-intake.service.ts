@@ -25,6 +25,7 @@ const PATIENT_FIELDS: Record<PublicSectionKey, readonly string[]> = {
     'kidsDetails',
     'education',
     'occupation',
+    'husbandOccupation',
   ],
   medical_history: [
     'majorComplaint',
