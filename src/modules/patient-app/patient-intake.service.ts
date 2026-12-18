@@ -57,7 +57,7 @@ const PATIENT_FIELDS: Record<PublicSectionKey, readonly string[]> = {
     'relationship',
     'relationshipSituation',
   ],
-  additional_symptoms: ['symptoms'],
+  additional_symptoms: ['symptoms', 'severity'],
 };
 
 interface VisitRow {
