@@ -1,3 +1,4 @@
+import { renameCopies } from './copy-names';
 import { branchFolder } from '../../lib/branch-folder';
 import Decimal from 'decimal.js';
 import { type EntityManager } from 'typeorm';
@@ -260,6 +261,7 @@ export const productsService = {
       Object.assign(product, input, { updatedBy: actor.userId });
       if (input.categoryId) delete product.category;
       await productsRepository.save(product, em);
+      if (input.name !== undefined && input.name !== before.name) await renameCopies(em, id);
       const saved = await getProduct(branchId, id, em);
       await auditService.record(
         {

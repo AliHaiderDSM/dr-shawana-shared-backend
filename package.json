@@ -51,6 +51,7 @@
     "fix:duplicate-doctors": "ts-node scripts/fix-duplicate-doctors.ts",
     "setup:usa-branch": "ts-node scripts/setup-usa-branch.ts",
     "fix:duplicate-accounts": "ts-node scripts/fix-duplicate-accounts.ts",
+    "fix:product-names": "ts-node scripts/fix-product-names.ts",
     "fix:clinical-remarks": "ts-node scripts/fix-clinical-remarks.ts",
     "backfill:possoft-entered-by": "ts-node scripts/backfill-possoft-entered-by.ts"
   },

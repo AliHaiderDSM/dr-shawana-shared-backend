@@ -1,3 +1,4 @@
+import { region } from '../../config/region';
 import { AppDataSource } from '../../database/data-source';
 import { type Actor } from '../../lib/actor';
 import { hasPermission } from '../../lib/permissions';
@@ -204,15 +205,45 @@ export const dashboardService = {
 
     let byBranch: Promise<Row[]> | null = null;
     if (!b && can('sales.view')) {
+      const salesOf = (type: string | null) =>
+        `((SELECT COALESCE(SUM(y.amount), 0) FROM sale_payments y JOIN sales s ON s.id = y.sale_id
+            WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND y.branch_id = br.id AND y.date BETWEEN $1 AND $2${type ? ` AND s.sale_type = '${type}'` : ''})
+          - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r${type ? ' JOIN sales s ON s.id = r.sale_id' : ''}
+            WHERE r.deleted_at IS NULL AND r.branch_id = br.id AND r.refund_date BETWEEN $1 AND $2${type ? ` AND s.sale_type = '${type}'` : ''}))::numeric(12,2)::text`;
       byBranch = many(
         `SELECT br.code AS branch, br.name,
-                ((SELECT COALESCE(SUM(y.amount), 0) FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-                  WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND y.branch_id = br.id AND y.date BETWEEN $1 AND $2)
-                 - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r
-                  WHERE r.deleted_at IS NULL AND r.branch_id = br.id AND r.refund_date BETWEEN $1 AND $2))::numeric(12,2)::text AS "salesMonth",
+                ${salesOf(null)} AS "salesMonth",
+                ${salesOf('office')} AS "officeSalesMonth",
+                ${salesOf('online')} AS "onlineSalesMonth",
                 (SELECT COALESCE(SUM(y.amount), 0) FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
                   WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND y.branch_id = br.id AND y.date BETWEEN $1 AND $2)::numeric(12,2)::text AS "appointmentsMonth"
            FROM branches br WHERE br.deleted_at IS NULL AND br.kind = 'branch' ORDER BY br.code`,
+        [from, to],
+      );
+    }
+
+    let doctorRows: Promise<Row[]> | null = null;
+    if (!b && actor.role === 'super_admin' && region.clinic) {
+      doctorRows = many(
+        `SELECT br.code AS branch, br.name AS "branchName", d.id AS "doctorId", d.display_name AS doctor,
+                d.commission_percent::text AS "commissionPercent",
+                (SELECT COALESCE(SUM(y.amount), 0) FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
+                  WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND a.doctor_id = d.id AND y.branch_id = br.id
+                    AND y.date BETWEEN $1 AND $2)::numeric(12,2)::text AS revenue,
+                (SELECT COUNT(*) FROM appointments a
+                  WHERE a.deleted_at IS NULL AND a.doctor_id = d.id AND a.branch_id = br.id
+                    AND a.date BETWEEN $1 AND $2)::int AS appointments,
+                (SELECT COALESCE(SUM(s.total - s.delivery_charge), 0) FROM sales s
+                  WHERE s.deleted_at IS NULL AND s.date BETWEEN $1 AND $2
+                    AND EXISTS (SELECT 1 FROM appointments a WHERE a.patient_id = s.patient_id AND a.doctor_id = d.id AND a.deleted_at IS NULL)
+                )::numeric(12,2)::text AS "patientSales",
+                (SELECT COALESCE(SUM(ROUND((s.total - s.delivery_charge) * d.commission_percent / 100, 2)), 0) FROM sales s
+                  WHERE s.deleted_at IS NULL AND s.date BETWEEN $1 AND $2
+                    AND EXISTS (SELECT 1 FROM appointments a WHERE a.patient_id = s.patient_id AND a.doctor_id = d.id AND a.deleted_at IS NULL)
+                )::numeric(12,2)::text AS commission
+           FROM doctors d JOIN branches br ON br.id = d.branch_id
+          WHERE d.deleted_at IS NULL AND br.deleted_at IS NULL AND br.kind = 'branch'
+          ORDER BY br.code, d.display_name`,
         [from, to],
       );
     }
@@ -228,6 +259,7 @@ export const dashboardService = {
       salesSeries,
       appointmentSeries,
       branches,
+      doctors,
     ] = await Promise.all([
       counts,
       salesToday,
@@ -239,6 +271,7 @@ export const dashboardService = {
       salesChart,
       appointmentsChart,
       byBranch,
+      doctorRows,
     ]);
 
     result.counts = countsRow;
@@ -274,6 +307,20 @@ export const dashboardService = {
     if (appointmentSeries) charts.appointmentAmount = series(appointmentSeries, 'amount');
     result.charts = { months, ...charts };
     if (branches) result.byBranch = branches;
+    if (doctors) {
+      const active = doctors.filter(
+        (d) => Number(d.revenue) !== 0 || Number(d.commission) !== 0 || Number(d.appointments) > 0,
+      );
+      const codes = [...new Set(active.map((d) => d.branch as string))];
+      result.doctorsByBranch = codes.map((code) => {
+        const rows = active.filter((d) => d.branch === code);
+        return {
+          branch: code,
+          name: rows[0]!.branchName,
+          doctors: rows.map(({ branch: _b, branchName: _n, ...d }) => d),
+        };
+      });
+    }
     return result;
   },
 };

@@ -749,8 +749,27 @@ describe('accounts, expenses, reports and dashboard', () => {
       const all = await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', superAdmin);
       expect(all.body.data.byBranch.find((b: { branch: string }) => b.branch === 'LHR')).toMatchObject({
         salesMonth: '2000.00',
+        officeSalesMonth: '2000.00',
+        onlineSalesMonth: '0.00',
         appointmentsMonth: '5000.00',
       });
+      expect(all.body.data.doctorsByBranch).toEqual([
+        {
+          branch: 'LHR',
+          name: expect.any(String),
+          doctors: [
+            expect.objectContaining({
+              doctorId,
+              doctor: 'Dr. Shawana',
+              commissionPercent: '4.00',
+              revenue: '5000.00',
+              patientSales: '2000.00',
+              commission: '80.00',
+            }),
+          ],
+        },
+      ]);
+      expect(september.body.data.doctorsByBranch).toBeUndefined();
       expect((await api('get', '/branch/dashboard?from=2026-09-30&to=2026-09-01', admin)).status).toBe(400);
     });
   });

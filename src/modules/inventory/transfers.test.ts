@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { AppDataSource } from '../../database/data-source';
 import { trimGrnLine } from './trim-grn-line';
+import { syncCopyNames } from '../products/copy-names';
 import { today } from '../../lib/validation';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
@@ -654,5 +655,29 @@ describe('Main Warehouse transfers to branches', () => {
         [extra],
       ),
     ).toEqual([]);
+  });
+
+  it('renames the branch copies when the warehouse product is renamed', async () => {
+    const lahoreSerum = (await asBranch('get', '/branch/products?search=Vitamin')).body.data[0].id;
+    await AppDataSource.query(`UPDATE products SET name = 'Vitamin C Serm' WHERE id = $1`, [lahoreSerum]);
+    const dry = await syncCopyNames(AppDataSource, { dryRun: true });
+    expect(dry.products).toContainEqual({
+      id: lahoreSerum,
+      branch: 'LHR',
+      from: 'Vitamin C Serm',
+      to: 'Vitamin C Serum',
+    });
+    expect((await asBranch('get', `/branch/products/${lahoreSerum}`)).body.data.name).toBe('Vitamin C Serm');
+    expect((await syncCopyNames(AppDataSource, { dryRun: false })).renamed).toBe(dry.renamed);
+    expect((await asBranch('get', `/branch/products/${lahoreSerum}`)).body.data.name).toBe('Vitamin C Serum');
+
+    expect(
+      (await asAdmin('patch', `/branch/products/${serum}`).send({ name: 'Vitamin C Serum Plus' })).status,
+    ).toBe(200);
+    expect((await asBranch('get', `/branch/products/${lahoreSerum}`)).body.data.name).toBe(
+      'Vitamin C Serum Plus',
+    );
+    expect((await syncCopyNames(AppDataSource, { dryRun: true })).renamed).toBe(0);
+    await asAdmin('patch', `/branch/products/${serum}`).send({ name: 'Vitamin C Serum' });
   });
 });
