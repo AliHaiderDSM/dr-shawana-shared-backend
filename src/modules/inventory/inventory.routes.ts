@@ -120,7 +120,8 @@ inventoryRouter.get(
   validate({ params: batchParamsSchema }),
   async (req: Request, res: Response) => {
     const { batchId } = validParams(req, batchParamsSchema);
-    sendOk(res, await productBatchesService.get(req.branchId ?? null, batchId));
+    const scope = req.auth?.isSuperAdmin ? null : (req.branchId ?? null);
+    sendOk(res, await productBatchesService.get(scope, batchId));
   },
 );
 
