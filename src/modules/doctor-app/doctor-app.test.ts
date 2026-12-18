@@ -151,6 +151,37 @@ describe('doctor app', () => {
     expect(file.bloodWork).toEqual({ dates: [], tests: [] });
   });
 
+  it('sets educational resources on the doctor’s own latest consultation only', async () => {
+    const saved = await staff(
+      'put',
+      `/doctor/consultations/${consultationId}/educational-resources`,
+      doctorUser,
+    ).send({
+      glpDietPlan: 'yes',
+      generalDietPlan: 'no',
+      liverDetox: 'yes',
+      skinCareRoutine: null,
+      hairCareRoutine: null,
+      pcos: 'yes',
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.values).toMatchObject({ glpDietPlan: 'yes', generalDietPlan: 'no', pcos: 'yes' });
+    expect(
+      (
+        await staff(
+          'put',
+          `/doctor/consultations/${consultationId}/educational-resources`,
+          otherDoctorUser,
+        ).send({ glpDietPlan: 'yes' })
+      ).status,
+    ).toBe(404);
+    const file = (await staff('get', `/doctor/patients/${patientId}`, doctorUser)).body.data;
+    expect(file.educationalResources).toMatchObject({
+      consultationId,
+      values: { glpDietPlan: 'yes', generalDietPlan: 'no', liverDetox: 'yes', pcos: 'yes' },
+    });
+  });
+
   it('writes the plan of treatment on the doctor’s own prescription only', async () => {
     const prescriptionId = (
       await staff('post', '/branch/prescriptions', doctorUser).send({

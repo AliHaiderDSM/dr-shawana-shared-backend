@@ -37,6 +37,17 @@ interface DoctorRow {
   branchName: string;
 }
 
+export const EDUCATIONAL_RESOURCE_KEYS = [
+  'glpDietPlan',
+  'generalDietPlan',
+  'liverDetox',
+  'skinCareRoutine',
+  'hairCareRoutine',
+  'pcos',
+] as const;
+
+export type EducationalResourceInput = Partial<Record<(typeof EDUCATIONAL_RESOURCE_KEYS)[number], 'yes' | 'no' | null>>;
+
 async function doctorOf(staffId: string) {
   const [row] = (await AppDataSource.query(
     `SELECT d.id, d.display_name AS name, d.details, d.branch_id AS "branchId", b.name AS "branchName"
@@ -517,7 +528,7 @@ export const doctorAppService = {
          FROM patients WHERE id = $1`,
       [patientId],
     )) as Record<string, unknown>[];
-    const [appointments, prescriptions, items, remarks, records, conversation, blood, plans] =
+    const [appointments, prescriptions, items, remarks, records, conversation, blood, plans, eduRows] =
       await Promise.all([
         AppDataSource.query(
           `SELECT a.id, a.appointment_no AS "appointmentNo", a.repeat_no AS "repeatNo", a.date::text AS date, a.time_from::text AS "timeFrom",
@@ -586,6 +597,18 @@ export const doctorAppService = {
           ORDER BY t.date DESC, t.created_at DESC`,
           [patientId, doctor.id],
         ) as Promise<Record<string, unknown>[]>,
+        AppDataSource.query(
+          `SELECT c.id AS "consultationId", a.date::text AS date, a.appointment_no AS "appointmentNo",
+                a.repeat_no AS "repeatNo", cs.data AS data
+           FROM consultations c
+           JOIN appointments a ON a.id = c.appointment_id
+           LEFT JOIN consultation_sections cs ON cs.consultation_id = c.id
+                 AND cs.section_key = 'plans' AND cs.deleted_at IS NULL
+          WHERE c.patient_id = $1 AND c.doctor_id = $2 AND c.deleted_at IS NULL
+          ORDER BY a.date DESC, a.time_from DESC
+          LIMIT 1`,
+          [patientId, doctor.id],
+        ) as Promise<{ consultationId: string; data: Record<string, unknown> | null }[] & Record<string, unknown>[]>,
       ]);
     const planHowTo = await planHowToUse(plans.flatMap((t) => t.items as TreatmentPlanItem[]));
     const branchIds = [...new Set(records.map((r) => r.branchId))];
@@ -656,6 +679,17 @@ export const doctorAppService = {
         files: r.files.map((f) => ({ id: f.id, name: f.originalName, contentType: f.contentType })),
       })),
       bloodWork: bloodWork(blood),
+      educationalResources: eduRows[0]
+        ? {
+            consultationId: eduRows[0].consultationId,
+            date: eduRows[0].date as string,
+            appointmentNo: eduRows[0].appointmentNo as number,
+            repeatNo: eduRows[0].repeatNo as number | null,
+            values: Object.fromEntries(
+              EDUCATIONAL_RESOURCE_KEYS.map((key) => [key, (eduRows[0]?.data?.[key] as string) ?? null]),
+            ),
+          }
+        : null,
     };
   },
 
@@ -734,6 +768,40 @@ export const doctorAppService = {
       { ...(consultation.data ?? {}), plan: remarks },
     );
     return { consultationId, remarks };
+  },
+
+  async saveEducationalResources(
+    actor: Actor,
+    staffId: string,
+    consultationId: string,
+    values: EducationalResourceInput,
+  ) {
+    const doctor = await doctorOf(staffId);
+    const [consultation] = (await AppDataSource.query(
+      `SELECT c.branch_id AS "branchId", cs.data FROM consultations c
+         LEFT JOIN consultation_sections cs ON cs.consultation_id = c.id
+               AND cs.section_key = 'plans' AND cs.deleted_at IS NULL
+        WHERE c.id = $1 AND c.doctor_id = $2 AND c.deleted_at IS NULL`,
+      [consultationId, doctor.id],
+    )) as { branchId: string; data: Record<string, unknown> | null }[];
+    if (!consultation) throw AppError.notFound('Consultation');
+    const merged = { ...(consultation.data ?? {}) };
+    for (const key of EDUCATIONAL_RESOURCE_KEYS) {
+      if (key in values) merged[key] = values[key] ?? null;
+    }
+    await consultationsService.saveSection(
+      actor,
+      { branchId: consultation.branchId, doctorId: doctor.id },
+      consultationId,
+      'plans',
+      merged,
+    );
+    return {
+      consultationId,
+      values: Object.fromEntries(
+        EDUCATIONAL_RESOURCE_KEYS.map((key) => [key, (merged[key] as string) ?? null]),
+      ),
+    };
   },
 
   async savePlan(actor: Actor, staffId: string, prescriptionId: string, planTreatment: string | null) {

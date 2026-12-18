@@ -73,6 +73,23 @@ const planBody = registry.register(
       .openapi({ description: 'Plan of treatment as HTML (bold, italic, lists), the same as the dashboard' }),
   }),
 );
+const yesNoOrNull = z.enum(['yes', 'no']).nullable().optional();
+const educationalResourcesBody = registry.register(
+  'DoctorEducationalResources',
+  z
+    .object({
+      glpDietPlan: yesNoOrNull,
+      generalDietPlan: yesNoOrNull,
+      liverDetox: yesNoOrNull,
+      skinCareRoutine: yesNoOrNull,
+      hairCareRoutine: yesNoOrNull,
+      pcos: yesNoOrNull,
+    })
+    .openapi({
+      description:
+        'Educational resources (Yes/No) saved to the consultation plans section, same as the dashboard; only the fields sent are changed',
+    }),
+);
 const pushTokenBody = registry.register(
   'DoctorPushToken',
   z.object({
@@ -277,6 +294,22 @@ doctorAppRouter.put(
   },
 );
 
+doctorAppRouter.put(
+  '/doctor/consultations/:consultationId/educational-resources',
+  validate({ params: consultationParams, body: educationalResourcesBody }),
+  async (req, res) => {
+    sendOk(
+      res,
+      await doctorAppService.saveEducationalResources(
+        actorFrom(req),
+        req.auth!.userId,
+        validParams(req, consultationParams).consultationId,
+        validBody(req, educationalResourcesBody),
+      ),
+    );
+  },
+);
+
 doctorAppRouter.post(
   '/doctor/patients/:patientId/plans',
   validate({ params: patientParams, body: treatmentPlanBody }),
@@ -398,6 +431,14 @@ registry.registerPath({
   path: '/doctor/consultations/{consultationId}/remarks',
   summary: 'Write the clinical remarks of the doctor’s own consultation (other clinical fields stay)',
   request: { params: consultationParams, ...json(remarksBody) },
+  responses: ok('Saved'),
+});
+registry.registerPath({
+  ...docs,
+  method: 'put',
+  path: '/doctor/consultations/{consultationId}/educational-resources',
+  summary: 'Set the educational resources (Yes/No) of the doctor’s own consultation (other plan fields stay)',
+  request: { params: consultationParams, ...json(educationalResourcesBody) },
   responses: ok('Saved'),
 });
 registry.registerPath({
