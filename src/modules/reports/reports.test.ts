@@ -765,6 +765,43 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect((await top(doctorUser, 'month')).status).toBe(403);
     });
 
+    it('counts only approved payments of completed sales as revenue', async () => {
+      const figures = async () => {
+        const all = (
+          await api('get', '/branch/dashboard?year=2026&from=2026-09-01&to=2026-09-30', superAdmin)
+        ).body.data;
+        const days = (await api('get', '/branch/dashboard/daily-revenue?month=2026-09', superAdmin)).body
+          .data;
+        const lahore = all.byBranch.find((b: { branch: string }) => b.branch === 'LHR');
+        return [
+          all.sales.month.revenue,
+          all.charts.salesAmount[8],
+          lahore.salesMonth,
+          lahore.officeSalesMonth,
+          lahore.onlineSalesMonth,
+          days.salesAmount.reduce((sum: number, v: string) => sum + Number(v), 0),
+        ].map(Number);
+      };
+      const office = [2000, 2000, 2000, 2000, 0, 2000];
+      const online = [2000, 2000, 2000, 0, 2000, 2000];
+      const none = [0, 0, 0, 0, 0, 0];
+      const set = (sql: string) => AppDataSource.query(`UPDATE sales SET ${sql}`);
+      expect(await figures()).toEqual(office);
+
+      await set("payment_status = 'partial'");
+      expect(await figures()).toEqual(none);
+      await set("payment_status = 'paid', sale_type = 'online', delivery_status = 'pending'");
+      expect(await figures()).toEqual(none);
+      await set("delivery_status = 'dispatched'");
+      expect(await figures()).toEqual(online);
+      await AppDataSource.query('UPDATE sale_payments SET approved_at = NULL');
+      expect(await figures()).toEqual(none);
+
+      await AppDataSource.query('UPDATE sale_payments SET approved_at = created_at');
+      await set("sale_type = 'office', delivery_status = NULL");
+      expect(await figures()).toEqual(office);
+    });
+
     it('limits the KPIs to a chosen period', async () => {
       const september = await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', admin);
       expect(september.body.data.period).toEqual({ from: '2026-09-01', to: '2026-09-30' });

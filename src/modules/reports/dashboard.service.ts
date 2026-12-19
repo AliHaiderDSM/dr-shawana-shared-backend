@@ -33,6 +33,10 @@ const appointmentMoney = (entered: string) => `(
   SELECT COALESCE(SUM(y.amount), 0) FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
    WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND a.branch_id = br.id AND ${entered})`;
 
+const COUNTED_SALE = `s.deleted_at IS NULL AND s.payment_status = 'paid'
+  AND (s.sale_type = 'office' OR s.delivery_status IN ('dispatched', 'delivered'))`;
+const COUNTED_PAYMENT = 'y.deleted_at IS NULL AND y.approved_at IS NOT NULL';
+
 export const TOP_PRODUCT_RANGES = ['today', 'month', 'year'] as const;
 export type TopProductRange = (typeof TOP_PRODUCT_RANGES)[number];
 
@@ -97,11 +101,11 @@ export const dashboardService = {
             `SELECT t.day, SUM(t.amount)::numeric(12,2)::text AS amount FROM (
              SELECT to_char(y.date, 'YYYY-MM-DD') AS day, y.amount
                FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-              WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND ${branchClause('y.branch_id', 1)} AND y.date BETWEEN $2 AND $3
+              WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND ${branchClause('y.branch_id', 1)} AND y.date BETWEEN $2 AND $3
              UNION ALL
              SELECT to_char(r.refund_date, 'YYYY-MM-DD'), -r.refund_amount
-               FROM sale_returns r
-              WHERE r.deleted_at IS NULL AND r.refund_amount > 0 AND ${branchClause('r.branch_id', 1)} AND r.refund_date BETWEEN $2 AND $3
+               FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+              WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.refund_amount > 0 AND ${branchClause('r.branch_id', 1)} AND r.refund_date BETWEEN $2 AND $3
             ) t GROUP BY 1`,
             [b, from, to],
           )
@@ -158,11 +162,11 @@ export const dashboardService = {
                   (SELECT COALESCE(SUM(si.qty), 0) FROM sale_items si JOIN sales s ON s.id = si.sale_id
                     WHERE s.deleted_at IS NULL AND si.deleted_at IS NULL AND ${branchClause('s.branch_id', 1)} AND s.date BETWEEN $2 AND $3)::numeric(12,3)::text AS qty,
                   ((SELECT COALESCE(SUM(y.amount), 0) FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-                    WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND ${branchClause('y.branch_id', 1)} AND y.date BETWEEN $2 AND $3)
-                   - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r
-                    WHERE r.deleted_at IS NULL AND ${branchClause('r.branch_id', 1)} AND r.refund_date BETWEEN $2 AND $3))::numeric(12,2)::text AS revenue,
-                  (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r
-                    WHERE r.deleted_at IS NULL AND ${branchClause('r.branch_id', 1)} AND r.refund_date BETWEEN $2 AND $3)::numeric(12,2)::text AS refunds`,
+                    WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND ${branchClause('y.branch_id', 1)} AND y.date BETWEEN $2 AND $3)
+                   - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+                    WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND ${branchClause('r.branch_id', 1)} AND r.refund_date BETWEEN $2 AND $3))::numeric(12,2)::text AS revenue,
+                  (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+                    WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND ${branchClause('r.branch_id', 1)} AND r.refund_date BETWEEN $2 AND $3)::numeric(12,2)::text AS refunds`,
           [b, from, to],
         );
       salesToday = sales(day, day);
@@ -219,11 +223,11 @@ export const dashboardService = {
           `SELECT t.month, SUM(t.amount)::numeric(12,2)::text AS amount FROM (
            SELECT to_char(y.date, 'YYYY-MM') AS month, y.amount
              FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-            WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND ${branchClause('y.branch_id', 1)} AND EXTRACT(YEAR FROM y.date) = $2
+            WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND ${branchClause('y.branch_id', 1)} AND EXTRACT(YEAR FROM y.date) = $2
            UNION ALL
            SELECT to_char(r.refund_date, 'YYYY-MM'), -r.refund_amount
-             FROM sale_returns r
-            WHERE r.deleted_at IS NULL AND r.refund_amount > 0 AND ${branchClause('r.branch_id', 1)} AND EXTRACT(YEAR FROM r.refund_date) = $2
+             FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+            WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.refund_amount > 0 AND ${branchClause('r.branch_id', 1)} AND EXTRACT(YEAR FROM r.refund_date) = $2
           ) t GROUP BY 1`,
           [b, chartYear],
         ),
@@ -254,17 +258,17 @@ export const dashboardService = {
       onlineTotal = one(
         `SELECT d.name, d.code,
                 ((SELECT COALESCE(SUM(y.amount), 0) FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-                    WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND y.date BETWEEN $1 AND $2 AND s.sale_type = 'online')
+                    WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND y.date BETWEEN $1 AND $2 AND s.sale_type = 'online')
                  - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id
-                    WHERE r.deleted_at IS NULL AND r.refund_date BETWEEN $1 AND $2 AND s.sale_type = 'online'))::numeric(12,2)::text AS amount
+                    WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.refund_date BETWEEN $1 AND $2 AND s.sale_type = 'online'))::numeric(12,2)::text AS amount
            FROM (SELECT name, code FROM branches WHERE kind::text = 'dispatch' AND deleted_at IS NULL LIMIT 1) d`,
         [from, to],
       );
       const salesOf = (type: string | null) =>
         `((SELECT COALESCE(SUM(y.amount), 0) FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-            WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND y.branch_id = br.id AND y.date BETWEEN $1 AND $2${type ? ` AND s.sale_type = '${type}'` : ''})
-          - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r${type ? ' JOIN sales s ON s.id = r.sale_id' : ''}
-            WHERE r.deleted_at IS NULL AND r.branch_id = br.id AND r.refund_date BETWEEN $1 AND $2${type ? ` AND s.sale_type = '${type}'` : ''}))::numeric(12,2)::text`;
+            WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND y.branch_id = br.id AND y.date BETWEEN $1 AND $2${type ? ` AND s.sale_type = '${type}'` : ''})
+          - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+            WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.branch_id = br.id AND r.refund_date BETWEEN $1 AND $2${type ? ` AND s.sale_type = '${type}'` : ''}))::numeric(12,2)::text`;
       byBranch = many(
         `SELECT br.code AS branch, br.name,
                 ${salesOf(null)} AS "salesMonth",
