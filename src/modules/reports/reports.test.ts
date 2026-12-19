@@ -687,6 +687,7 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect(adminView.body.data.counts).toEqual({ patients: 1, products: 1 });
       expect(adminView.body.data.charts.salesAmount[8]).toBe('2000.00');
       expect(adminView.body.data.charts.appointmentAmount[8]).toBe('5000.00');
+      expect(adminView.body.data.charts.appointmentCount).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
       expect(adminView.body.data.charts.productSales[0]).toMatchObject({ product: 'Serum' });
       expect(adminView.body.data.stock).toBeDefined();
       expect(adminView.body.data.pendingDeliveries).toBe(0);
@@ -728,13 +729,14 @@ describe('accounts, expenses, reports and dashboard', () => {
     });
 
     it('breaks one month down day by day for the revenue chart', async () => {
-      const total = (values: string[]) => values.reduce((sum, v) => sum + Number(v), 0);
+      const total = (values: (string | number)[]) => values.reduce<number>((sum, v) => sum + Number(v), 0);
       const adminView = await api('get', '/branch/dashboard/daily-revenue?month=2026-09', admin);
       expect(adminView.status).toBe(200);
       expect(adminView.body.data.days).toHaveLength(30);
       expect(adminView.body.data.days[0]).toBe('2026-09-01');
       expect(total(adminView.body.data.salesAmount)).toBe(2000);
       expect(total(adminView.body.data.appointmentAmount)).toBe(5000);
+      expect(total(adminView.body.data.appointmentCount)).toBe(1);
 
       const doctorView = await api('get', '/branch/dashboard/daily-revenue?month=2026-09', doctorUser);
       expect(doctorView.body.data.salesAmount).toBeUndefined();

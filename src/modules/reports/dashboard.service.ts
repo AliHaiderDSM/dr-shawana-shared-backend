@@ -95,7 +95,7 @@ export const dashboardService = {
     const can = (permission: Parameters<typeof hasPermission>[1]) => hasPermission(actor.role, permission);
     const series = (rows: Row[]) => days.map((d) => rows.find((r) => r.day === d)?.amount ?? '0');
 
-    const [salesRows, appointmentRows] = await Promise.all([
+    const [salesRows, appointmentRows, countRows] = await Promise.all([
       can('sales.view')
         ? many(
             `SELECT t.day, SUM(t.amount)::numeric(12,2)::text AS amount FROM (
@@ -120,6 +120,16 @@ export const dashboardService = {
             [b, from, to, scope.doctorId],
           )
         : null,
+      can('appointments.view')
+        ? many(
+            `SELECT to_char(a.date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS count
+               FROM appointments a
+              WHERE a.deleted_at IS NULL AND ${branchClause('a.branch_id', 1)}
+                AND ($4::uuid IS NULL OR a.doctor_id = $4) AND a.date BETWEEN $2 AND LEAST($3::date, $5::date)
+              GROUP BY 1`,
+            [b, from, to, scope.doctorId, today()],
+          )
+        : null,
     ]);
 
     return {
@@ -127,6 +137,9 @@ export const dashboardService = {
       days,
       ...(salesRows ? { salesAmount: series(salesRows) } : {}),
       ...(appointmentRows ? { appointmentAmount: series(appointmentRows) } : {}),
+      ...(countRows
+        ? { appointmentCount: days.map((d) => Number(countRows.find((r) => r.day === d)?.count ?? 0)) }
+        : {}),
     };
   },
 
@@ -240,16 +253,26 @@ export const dashboardService = {
         ),
       ]);
     }
-    let appointmentsChart: Promise<Row[]> | null = null;
+    let appointmentsChart: Promise<[Row[], Row[]]> | null = null;
     if (can('appointments.view')) {
-      appointmentsChart = many(
-        `SELECT to_char(y.date, 'YYYY-MM') AS month, SUM(y.amount)::numeric(12,2)::text AS amount
-           FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
-          WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND ${branchClause('y.branch_id', 1)}
-            AND ($3::uuid IS NULL OR a.doctor_id = $3) AND EXTRACT(YEAR FROM y.date) = $2
-          GROUP BY 1`,
-        [b, chartYear, scope.doctorId],
-      );
+      appointmentsChart = Promise.all([
+        many(
+          `SELECT to_char(y.date, 'YYYY-MM') AS month, SUM(y.amount)::numeric(12,2)::text AS amount
+             FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
+            WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND ${branchClause('y.branch_id', 1)}
+              AND ($3::uuid IS NULL OR a.doctor_id = $3) AND EXTRACT(YEAR FROM y.date) = $2
+            GROUP BY 1`,
+          [b, chartYear, scope.doctorId],
+        ),
+        many(
+          `SELECT to_char(a.date, 'YYYY-MM') AS month, COUNT(*)::int AS count
+             FROM appointments a
+            WHERE a.deleted_at IS NULL AND ${branchClause('a.branch_id', 1)}
+              AND ($3::uuid IS NULL OR a.doctor_id = $3) AND EXTRACT(YEAR FROM a.date) = $2 AND a.date <= $4::date
+            GROUP BY 1`,
+          [b, chartYear, scope.doctorId, day],
+        ),
+      ]);
     }
 
     let byBranch: Promise<Row[]> | null = null;
@@ -371,7 +394,11 @@ export const dashboardService = {
         ),
       }));
     }
-    if (appointmentSeries) charts.appointmentAmount = series(appointmentSeries, 'amount');
+    if (appointmentSeries) {
+      const [amounts, counts] = appointmentSeries;
+      charts.appointmentAmount = series(amounts, 'amount');
+      charts.appointmentCount = series(counts, 'count').map(Number);
+    }
     result.charts = { months, ...charts };
     if (branches) result.byBranch = branches;
     if (online && online.name)

@@ -463,6 +463,7 @@ registry.registerPath({
             days: z.array(z.string()),
             salesAmount: z.array(z.string()).optional(),
             appointmentAmount: z.array(z.string()).optional(),
+            appointmentCount: z.array(z.number().int()).optional(),
           }),
         ),
       ),
