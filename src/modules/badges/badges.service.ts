@@ -36,8 +36,9 @@ const OPEN_HOLDS = `SELECT COUNT(*)::int AS n FROM stock_holds WHERE status = 'o
 
 const AT_LAB = `SELECT COUNT(*)::int AS n FROM sale_return_items WHERE disposition = 'lab' AND deleted_at IS NULL`;
 
-const SALES_AWAITING_APPROVAL = `SELECT COUNT(*)::int AS n FROM sales
-  WHERE branch_id = $1 AND payment_status = 'awaiting_approval' AND deleted_at IS NULL`;
+const SALES_AWAITING_APPROVAL = `SELECT COUNT(*)::int AS n FROM sales s
+  JOIN branches b ON b.id = s.branch_id AND b.kind = 'branch'
+  WHERE s.payment_status = 'awaiting_approval' AND s.deleted_at IS NULL`;
 
 const one = async (sql: string, params: unknown[]) => {
   const [row] = (await AppDataSource.query(sql, params)) as { n: number }[];
@@ -167,7 +168,6 @@ export async function badgeCounts(viewer: BadgeViewer): Promise<BadgeCounts> {
     stockReceipts: 0,
     patientRequests: await patientRequestsService.openCount(branchId),
     labReturns: 0,
-    salesAwaitingApproval:
-      viewer.role === 'payment_approver' ? await one(SALES_AWAITING_APPROVAL, [branchId]) : 0,
+    salesAwaitingApproval: viewer.role === 'payment_approver' ? await one(SALES_AWAITING_APPROVAL, []) : 0,
   };
 }

@@ -9,6 +9,7 @@ import { documentsUpload, jsonDataField, uploadedFiles } from '../../lib/upload'
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
 import {
+  approvesEveryBranchSalePayment,
   isCrossBranchReportRole,
   seesEveryBranchSale,
 } from '../../middleware/requireAllBranchAppointmentAccess';
@@ -41,6 +42,7 @@ export const salesRouter = Router();
 
 const path = '/branch/sales';
 const ALL_BRANCH_PATHS = new Set(['/', '/cities', '/batches']);
+const APPROVE_PATH = /^\/[^/]+\/payments\/approve$/;
 const byId = validate({ params: idParamsSchema });
 const byPayment = validate({ params: salePaymentParamsSchema });
 const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermission(`sales.${action}`);
@@ -53,6 +55,8 @@ salesRouter.use(path, authenticate, (req, res, next) =>
     allowAllFor: (auth) =>
       req.method === 'GET' && ALL_BRANCH_PATHS.has(req.path) && seesEveryBranchSale(auth),
     readOtherBranchFor: (auth) => isCrossBranchReportRole(auth) || seesEveryBranchSale(auth),
+    changeOtherBranchFor: (auth, { method, path: subPath }) =>
+      method === 'POST' && APPROVE_PATH.test(subPath) && approvesEveryBranchSalePayment(auth),
   })(req, res, next),
 );
 

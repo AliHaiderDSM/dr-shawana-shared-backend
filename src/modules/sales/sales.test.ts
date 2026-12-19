@@ -1102,7 +1102,7 @@ describe('POS sales', () => {
     expect(past.body.meta.total).toBe(0);
   });
 
-  it('lets Payments & Sales view every branch sale but approve only in their own branch', async () => {
+  it('lets Payments & Sales view every branch sale and approve its payments but change nothing else', async () => {
     const home = await createBranch({ code: 'APPR', name: 'Approver Branch' });
     const approver = await createStaff(fake, { role: 'payment_approver', branchId: home.id });
     const every = await api('get', '/branch/sales', owner);
@@ -1119,7 +1119,32 @@ describe('POS sales', () => {
     expect((await api('get', `/branch/trace/${invoiceNo}`, approver)).body.data.id).toBe(id);
     const colleague = await createStaff(fake, { role: 'sales', branchId: home.id });
     expect((await api('get', `/branch/trace/${invoiceNo}`, colleague)).status).toBe(404);
-    expect((await api('post', `/branch/sales/${id}/payments/approve?${inBranch}`, approver)).status).toBe(
+
+    const [waiting] = (await AppDataSource.query(
+      `UPDATE sale_payments SET approved_at = NULL, approved_by = NULL
+        WHERE id = (SELECT p.id FROM sale_payments p JOIN sales s ON s.id = p.sale_id
+                     WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND p.deleted_at IS NULL
+                       AND s.delivery_status IS DISTINCT FROM 'cancelled' LIMIT 1)
+        RETURNING sale_id AS "saleId"`,
+      [ownerBranch],
+    )) as { saleId: string }[][];
+    const saleId = waiting?.[0]?.saleId as string;
+    await AppDataSource.query(`UPDATE sales SET payment_status = 'awaiting_approval' WHERE id = $1`, [
+      saleId,
+    ]);
+    const badge = async () =>
+      (await api('get', '/branch/badges', approver)).body.data.salesAwaitingApproval as number;
+    const before = await badge();
+    expect(before).toBeGreaterThan(0);
+    const approveAs = (who: { id: string }) =>
+      api('post', `/branch/sales/${saleId}/payments/approve?${inBranch}`, who).send({});
+    expect((await approveAs(colleague)).status).toBe(403);
+    const approved = await approveAs(approver);
+    expect(approved.status).toBe(200);
+    expect(approved.body.data.payments.every((p: { approvedAt: string | null }) => p.approvedAt)).toBe(true);
+    expect(await badge()).toBe(before - 1);
+    expect((await approveAs(approver)).status).toBe(409);
+    expect((await api('post', `/branch/sales/${saleId}/cancel?${inBranch}`, approver).send({})).status).toBe(
       403,
     );
     expect((await api('delete', `/branch/sales/${id}?${inBranch}`, approver)).status).toBe(403);

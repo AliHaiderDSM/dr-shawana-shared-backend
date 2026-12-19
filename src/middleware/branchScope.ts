@@ -10,6 +10,7 @@ interface BranchScopeOptions {
   allowAllForAllBranches?: boolean;
   allowAllFor?: (auth: Express.AuthContext) => boolean;
   readOtherBranchFor?: (auth: Express.AuthContext) => boolean;
+  changeOtherBranchFor?: (auth: Express.AuthContext, req: Request) => boolean;
   otherBranchBooking?: (req: Request) => boolean;
 }
 
@@ -63,8 +64,8 @@ export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
     if (
       requested !== undefined &&
       requested !== auth.branchId &&
-      req.method === 'GET' &&
-      options.readOtherBranchFor?.(auth)
+      ((req.method === 'GET' && options.readOtherBranchFor?.(auth)) ||
+        options.changeOtherBranchFor?.(auth, req))
     ) {
       const parsed = branchIdQuery.safeParse(requested);
       if (!parsed.success) return next(AppError.badRequest('branchId must be a valid uuid'));

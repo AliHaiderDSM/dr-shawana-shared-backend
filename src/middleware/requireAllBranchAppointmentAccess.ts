@@ -19,6 +19,10 @@ export function seesEveryBranchSale(auth: Pick<Express.AuthContext, 'role'>): bo
   return EVERY_BRANCH_SALE_ROLES.has(auth.role);
 }
 
+export function approvesEveryBranchSalePayment(auth: Pick<Express.AuthContext, 'role'>): boolean {
+  return auth.role === 'payment_approver';
+}
+
 export const requireBranchOptionsAccess: RequestHandler = (req, _res, next) => {
   if (!req.auth) return next(AppError.unauthorized());
   if (hasAllBranchAppointmentAccess(req.auth) || seesEveryBranchSale(req.auth)) return next();
