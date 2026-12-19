@@ -13,8 +13,10 @@ export function hasAllBranchAppointmentAccess(auth: Express.AuthContext | undefi
   return Boolean(auth.isSuperAdmin || auth.canBookAllBranches || REPORT_ROLES.has(auth.role));
 }
 
-export function seesEveryBranchSale(auth: Express.AuthContext): boolean {
-  return auth.role === 'warehouse_keeper';
+const EVERY_BRANCH_SALE_ROLES: ReadonlySet<Role> = new Set(['warehouse_keeper', 'payment_approver']);
+
+export function seesEveryBranchSale(auth: Pick<Express.AuthContext, 'role'>): boolean {
+  return EVERY_BRANCH_SALE_ROLES.has(auth.role);
 }
 
 export const requireBranchOptionsAccess: RequestHandler = (req, _res, next) => {

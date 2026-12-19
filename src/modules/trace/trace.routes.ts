@@ -38,7 +38,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/trace/{number}',
   summary:
-    'Find any record by its number (invoice, return, stock request, transfer, discount request, write-off) with its items, linked records and every step from the audit log. Branches see only their own records.',
+    'Find any record by its number (invoice, return, stock request, transfer, discount request, write-off) with its items, linked records and every step from the audit log. Branches see only their own records; Payments & Sales and the warehouse keeper also find the sales of every branch.',
   request: { params: paramsSchema },
   responses: {
     200: { description: 'Record', ...jsonContent(dataEnvelope(traceSchema)) },

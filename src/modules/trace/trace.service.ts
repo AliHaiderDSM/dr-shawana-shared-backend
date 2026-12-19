@@ -2,6 +2,7 @@ import { AppDataSource } from '../../database/data-source';
 import { toMoney, toQuantity } from '../../database/transformers';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
+import { seesEveryBranchSale } from '../../middleware/requireAllBranchAppointmentAccess';
 import { viewScope } from '../stock-requests/stock-requests.service';
 
 export const TRACE_KINDS = [
@@ -514,7 +515,13 @@ export const traceService = {
       (found.kind === 'stock_request' || found.kind === 'transfer') &&
       branchId !== null &&
       (await viewScope(branchId)) === null;
-    if (!actor.isSuperAdmin && !warehouseView && (!branchId || !found.branchIds.includes(branchId))) {
+    const saleView = found.kind === 'sale' && seesEveryBranchSale(actor);
+    if (
+      !actor.isSuperAdmin &&
+      !warehouseView &&
+      !saleView &&
+      (!branchId || !found.branchIds.includes(branchId))
+    ) {
       throw AppError.notFound(`Nothing has the number ${raw.trim()}`);
     }
     const timeline = await q<{ at: string; action: string; entity: string; by: Person | null }>(

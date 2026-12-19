@@ -1102,6 +1102,30 @@ describe('POS sales', () => {
     expect(past.body.meta.total).toBe(0);
   });
 
+  it('lets Payments & Sales view every branch sale but approve only in their own branch', async () => {
+    const home = await createBranch({ code: 'APPR', name: 'Approver Branch' });
+    const approver = await createStaff(fake, { role: 'payment_approver', branchId: home.id });
+    const every = await api('get', '/branch/sales', owner);
+    const seen = await api('get', '/branch/sales', approver);
+    expect(seen.status).toBe(200);
+    expect(seen.body.meta.total).toBe(every.body.meta.total);
+
+    const oneBranch = await api('get', `/branch/sales?branchId=${ownerBranch}`, approver);
+    const { id, invoiceNo } = oneBranch.body.data[0];
+    const inBranch = `branchId=${ownerBranch}`;
+    const found = await api('get', `/branch/sales?search=${invoiceNo}`, approver);
+    expect(found.body.data.map((s: { id: string }) => s.id)).toContain(id);
+    expect((await api('get', `/branch/sales/${id}?${inBranch}`, approver)).status).toBe(200);
+    expect((await api('get', `/branch/trace/${invoiceNo}`, approver)).body.data.id).toBe(id);
+    const colleague = await createStaff(fake, { role: 'sales', branchId: home.id });
+    expect((await api('get', `/branch/trace/${invoiceNo}`, colleague)).status).toBe(404);
+    expect((await api('post', `/branch/sales/${id}/payments/approve?${inBranch}`, approver)).status).toBe(
+      403,
+    );
+    expect((await api('delete', `/branch/sales/${id}?${inBranch}`, approver)).status).toBe(403);
+    expect((await api('get', '/branch/sales?deleted=true', approver)).status).toBe(403);
+  });
+
   it('lets the warehouse keeper view the sales of every branch but change none', async () => {
     const warehouse = await createBranch({ code: 'MAINWH', name: 'Main Warehouse', kind: 'warehouse' });
     const keeper = await createStaff(fake, { role: 'warehouse_keeper', branchId: warehouse.id });
