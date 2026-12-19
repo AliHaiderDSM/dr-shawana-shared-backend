@@ -252,6 +252,10 @@ describe('posSoft delta import', () => {
     expect(await count(`SELECT COUNT(*)::int AS count FROM patients`)).toBe(2);
 
     const newDump = await readDump(newFile, POSSOFT_DELTA_TABLES);
+    await AppDataSource.query(
+      `UPDATE document_sequences SET last_value = 10
+        WHERE key = 'sale' AND branch_id = (SELECT id FROM branches WHERE code = 'LHR')`,
+    );
     const summary = await importPossoftDelta(AppDataSource, oldDump, newDump, { password: 'StartPass1' });
 
     expect(summary.diff).toEqual({ newSales: 2, newAppointments: 2, newPrescriptions: 1 });
@@ -279,7 +283,7 @@ describe('posSoft delta import', () => {
       `SELECT s.invoice_no, s.invoice_seq FROM sales s JOIN branches b ON b.id = s.branch_id
         WHERE b.code = 'LHR' ORDER BY s.invoice_seq`,
     )) as { invoice_no: string; invoice_seq: number }[];
-    expect(invoices.map((i) => i.invoice_seq)).toEqual([1, 2, 3]);
+    expect(invoices.map((i) => i.invoice_seq)).toEqual([1, 11, 12]);
     expect(new Set(invoices.map((i) => i.invoice_no)).size).toBe(3);
 
     const again = await importPossoftDelta(AppDataSource, oldDump, newDump, { password: 'StartPass1' });

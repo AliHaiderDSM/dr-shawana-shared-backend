@@ -410,8 +410,10 @@ export async function importPossoftSales(
           existingSheetByName.set(row.name, row.id);
         }
         for (const row of (await em.query(
-          `SELECT b.code AS code, COALESCE(MAX(s.invoice_seq), 0)::int AS last
-             FROM sales s JOIN branches b ON b.id = s.branch_id
+          `SELECT b.code AS code, GREATEST(MAX(s.invoice_seq), MAX(q.last_value), 0)::int AS last
+             FROM branches b
+             LEFT JOIN sales s ON s.branch_id = b.id
+             LEFT JOIN document_sequences q ON q.branch_id = b.id AND q.key = 'sale'
             GROUP BY b.code`,
         )) as { code: string; last: number }[]) {
           sequence.set(row.code, row.last);
