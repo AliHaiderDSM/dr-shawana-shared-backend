@@ -701,6 +701,32 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect(all.body.data.byBranch.map((b: { branch: string }) => b.branch)).toEqual(['ISB', 'LHR']);
     });
 
+    it('counts what was entered today, whatever its own date', async () => {
+      const booked = async (who = superAdmin, query = '') =>
+        api('get', `/branch/dashboard/booked-today${query}`, who);
+      const all = await booked();
+      expect(all.status).toBe(200);
+      const lahore = all.body.data.branches.find((b: { branch: string }) => b.branch === 'LHR');
+      expect(lahore).toMatchObject({
+        salesCount: 1,
+        salesAmount: '2000.00',
+        appointmentsCount: 1,
+        appointmentsAmount: '5000.00',
+      });
+      expect(all.body.data.yesterdayAmount).toBe('0.00');
+      const one = await booked(superAdmin, `?branchId=${lahoreId}`);
+      expect(one.body.data).toMatchObject({ salesAmount: '2000.00', appointmentsAmount: '5000.00' });
+      expect(one.body.data.branches).toHaveLength(1);
+
+      const shift = (interval: string) =>
+        AppDataSource.query(`UPDATE sales SET created_at = created_at ${interval}`);
+      await shift("- interval '1 day'");
+      const moved = await booked();
+      await shift("+ interval '1 day'");
+      expect(moved.body.data).toMatchObject({ salesAmount: '0.00', yesterdayAmount: '2000.00' });
+      expect((await booked(admin)).status).toBe(403);
+    });
+
     it('breaks one month down day by day for the revenue chart', async () => {
       const total = (values: string[]) => values.reduce((sum, v) => sum + Number(v), 0);
       const adminView = await api('get', '/branch/dashboard/daily-revenue?month=2026-09', admin);

@@ -75500,6 +75500,155 @@
         }
       }
     },
+    "/branch/dashboard/booked-today": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Super Admin: sales and appointments entered today, whatever their own date, with the money received on them, per branch (yesterdayAmount is the same figure for the day before)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booked today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "salesAmount": {
+                          "type": "string"
+                        },
+                        "appointmentsAmount": {
+                          "type": "string"
+                        },
+                        "yesterdayAmount": {
+                          "type": "string"
+                        },
+                        "branches": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "branch": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "salesCount": {
+                                "type": "integer"
+                              },
+                              "salesAmount": {
+                                "type": "string"
+                              },
+                              "appointmentsCount": {
+                                "type": "integer"
+                              },
+                              "appointmentsAmount": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "branch",
+                              "name",
+                              "salesCount",
+                              "salesAmount",
+                              "appointmentsCount",
+                              "appointmentsAmount"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "salesAmount",
+                        "appointmentsAmount",
+                        "yesterdayAmount",
+                        "branches"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/branch/dashboard/daily-revenue": {
       "get": {
         "tags": [

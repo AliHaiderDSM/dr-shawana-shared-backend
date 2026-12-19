@@ -115,6 +115,8 @@ export const dashboardQuerySchema = z
     path: ['to'],
   });
 
+export const bookedTodayQuerySchema = z.object({ branchId: z.uuid().optional() });
+
 export const dailyRevenueQuerySchema = z.object({
   month: z
     .string()
@@ -405,6 +407,41 @@ registry.registerPath({
   request: { query: topProductsQuerySchema },
   responses: {
     200: { description: 'Top products', ...jsonContent(dataEnvelope(z.record(z.string(), z.unknown()))) },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/dashboard/booked-today',
+  summary:
+    'Super Admin: sales and appointments entered today, whatever their own date, with the money received on them, per branch (yesterdayAmount is the same figure for the day before)',
+  request: { query: bookedTodayQuerySchema },
+  responses: {
+    200: {
+      description: 'Booked today',
+      ...jsonContent(
+        dataEnvelope(
+          z.object({
+            date: z.string(),
+            salesAmount: z.string(),
+            appointmentsAmount: z.string(),
+            yesterdayAmount: z.string(),
+            branches: z.array(
+              z.object({
+                branch: z.string(),
+                name: z.string(),
+                salesCount: z.number().int(),
+                salesAmount: z.string(),
+                appointmentsCount: z.number().int(),
+                appointmentsAmount: z.string(),
+              }),
+            ),
+          }),
+        ),
+      ),
+    },
     ...errorResponses,
   },
 });

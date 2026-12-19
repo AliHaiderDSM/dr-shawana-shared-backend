@@ -1,8 +1,9 @@
 import { region } from '../../config/region';
 import { AppDataSource } from '../../database/data-source';
+import { Decimal, toMoney } from '../../database/transformers';
 import { type Actor } from '../../lib/actor';
 import { hasPermission } from '../../lib/permissions';
-import { today } from '../../lib/validation';
+import { CLINIC_TIME_ZONE, today } from '../../lib/validation';
 import { soldByDoctor } from '../doctors/doctor-visits';
 import { visitingDoctorsService } from '../visiting-doctors/visiting-doctors.service';
 import { type ReportScope } from './reports.service';
@@ -17,10 +18,52 @@ function branchClause(column: string, index: number) {
   return `($${index}::uuid IS NULL OR ${column} = $${index}::uuid)`;
 }
 
+const startOfDay = (day: string) => `((${day})::timestamp AT TIME ZONE '${CLINIC_TIME_ZONE}')`;
+const enteredToday = (alias: string) =>
+  `${alias}.created_at >= ${startOfDay('$2::date')} AND ${alias}.created_at < ${startOfDay('$2::date + 1')}`;
+const enteredYesterday = (alias: string) =>
+  `${alias}.created_at >= ${startOfDay('$2::date - 1')} AND ${alias}.created_at < ${startOfDay('$2::date')}`;
+
+const saleMoney = (entered: string) => `(
+  (SELECT COALESCE(SUM(y.amount), 0) FROM sale_payments y JOIN sales s ON s.id = y.sale_id
+    WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND s.branch_id = br.id AND ${entered})
+  - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+    WHERE s.deleted_at IS NULL AND r.deleted_at IS NULL AND s.branch_id = br.id AND ${entered}))`;
+const appointmentMoney = (entered: string) => `(
+  SELECT COALESCE(SUM(y.amount), 0) FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
+   WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND a.branch_id = br.id AND ${entered})`;
+
 export const TOP_PRODUCT_RANGES = ['today', 'month', 'year'] as const;
 export type TopProductRange = (typeof TOP_PRODUCT_RANGES)[number];
 
 export const dashboardService = {
+  async bookedToday(branchId: string | null) {
+    const date = today();
+    const rows = await many(
+      `SELECT br.code AS branch, br.name,
+              (SELECT COUNT(*) FROM sales s
+                WHERE s.deleted_at IS NULL AND s.branch_id = br.id AND ${enteredToday('s')})::int AS "salesCount",
+              ${saleMoney(enteredToday('s'))}::numeric(12,2)::text AS "salesAmount",
+              (SELECT COUNT(*) FROM appointments a
+                WHERE a.deleted_at IS NULL AND a.branch_id = br.id AND ${enteredToday('a')})::int AS "appointmentsCount",
+              ${appointmentMoney(enteredToday('a'))}::numeric(12,2)::text AS "appointmentsAmount",
+              (${saleMoney(enteredYesterday('s'))} + ${appointmentMoney(enteredYesterday('a'))})::numeric(12,2)::text AS "yesterdayAmount"
+         FROM branches br
+        WHERE br.deleted_at IS NULL AND (br.id = $1::uuid OR ($1::uuid IS NULL AND br.kind = 'branch'))
+        ORDER BY br.code`,
+      [branchId, date],
+    );
+    const sum = (key: string) =>
+      toMoney(rows.reduce((total, row) => total.plus(row[key] ?? 0), new Decimal(0)));
+    return {
+      date,
+      salesAmount: sum('salesAmount'),
+      appointmentsAmount: sum('appointmentsAmount'),
+      yesterdayAmount: sum('yesterdayAmount'),
+      branches: rows.map(({ yesterdayAmount: _yesterday, ...row }) => row),
+    };
+  },
+
   async topProducts(scope: ReportScope, range: TopProductRange) {
     const day = today();
     const from =

@@ -18,6 +18,7 @@ import {
   accountsBalanceQuerySchema,
   appointmentPaymentsReportQuerySchema,
   appointmentsReportQuerySchema,
+  bookedTodayQuerySchema,
   branchStockQuerySchema,
   dailyRevenueQuerySchema,
   dashboardQuerySchema,
@@ -197,6 +198,16 @@ reportsRouter.get(
   async (req, res) => {
     const { range } = validQuery(req, topProductsQuerySchema);
     sendOk(res, await dashboardService.topProducts(await scopeOf(req), range));
+  },
+);
+
+reportsRouter.get(
+  '/branch/dashboard/booked-today',
+  ...scoped,
+  requireRole('super_admin'),
+  validate({ query: bookedTodayQuerySchema }),
+  async (req, res) => {
+    sendOk(res, await dashboardService.bookedToday(req.branchId ?? null));
   },
 );
 
