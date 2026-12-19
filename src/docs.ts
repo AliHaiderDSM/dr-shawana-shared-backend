@@ -27,6 +27,7 @@ import './modules/doctor-app/doctor-app.routes';
 import './modules/patient-app/app-login';
 import './modules/consultations/consultations.schemas';
 import './modules/patient-activity/patient-activity.schemas';
+import './modules/visiting-doctors/visiting-doctors.schemas';
 import './modules/clinical-records/clinical-records.schemas';
 import './modules/prescriptions/prescriptions.schemas';
 import './modules/sales/sales.docs';

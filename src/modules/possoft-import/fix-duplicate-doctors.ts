@@ -1,6 +1,13 @@
 import type { DataSource } from 'typeorm';
 
-const DOCTOR_REFERENCE_TABLES = ['appointments', 'consultations', 'prescriptions', 'treatment_plans'];
+const DOCTOR_REFERENCE_TABLES = [
+  'appointments',
+  'consultations',
+  'prescriptions',
+  'treatment_plans',
+  'sales',
+  'doctor_visits',
+];
 
 class DryRunRollback extends Error {}
 

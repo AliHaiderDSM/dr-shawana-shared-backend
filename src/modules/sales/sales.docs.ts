@@ -24,6 +24,7 @@ import {
   dispatchSchema,
   deliveryStatusSchema,
   saleBatchOptionSchema,
+  saleDoctorsQuerySchema,
   saleListQuerySchema,
   salePaymentParamsSchema,
   salePaymentProofParamsSchema,
@@ -57,6 +58,28 @@ const moneyTotals = z.object({
   remaining: moneyOutput,
   refund: moneyOutput.openapi({ description: 'Money refunded on returns of these sales' }),
   net: moneyOutput.openapi({ description: 'Net bill after discounts (Actual − Discount)' }),
+});
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/sales/doctors',
+  summary: 'Doctors who can be saved on a sale, and the one the customer saw last',
+  request: { query: saleDoctorsQuerySchema },
+  responses: {
+    200: {
+      description: 'Doctors',
+      ...jsonContent(
+        dataEnvelope(
+          z.object({
+            doctors: z.array(z.object({ id: z.uuid(), name: z.string(), visiting: z.boolean() })),
+            suggestedDoctorId: z.uuid().nullable(),
+          }),
+        ),
+      ),
+    },
+    ...errorResponses,
+  },
 });
 
 registry.registerPath({

@@ -9,7 +9,7 @@ import {
 import { AppDataSource } from '../../database/data-source';
 import { type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import { branchScopedRepository } from '../../database/branch-scoped.repository';
-import { withTransaction } from '../../database/transaction';
+import { repo, withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { uploadMany, withUploads, type UploadedFile } from '../../lib/file-uploads';
@@ -21,6 +21,7 @@ import { auditService } from '../audit/audit.service';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { medicalRecordsService, uploadMedicalFiles } from '../clinical-records/clinical-records.service';
 import { discountRequestsService } from '../discount-requests/discount-requests.service';
+import { assertAtBranch } from '../doctors/doctor-visits';
 import { doctorsService, type Viewer } from '../doctors/doctors.service';
 import { MedicalRecordFile } from '../medical-records/medical-record-file.entity';
 import { MedicalRecord } from '../medical-records/medical-record.entity';
@@ -220,12 +221,15 @@ async function loadDetail(viewer: Viewer, id: string, manager?: EntityManager) {
 
 async function assertNoOverlap(
   manager: EntityManager,
-  branchId: string,
+  branchId: string | null,
   slot: { doctorId: string; date: string; timeFrom: string; timeTo: string },
   excludeId?: string,
 ) {
-  const qb = appointments
-    .query(branchId, manager)
+  const qb = (
+    branchId === null
+      ? repo(Appointment, manager).createQueryBuilder('a').where('a.deletedAt IS NULL')
+      : appointments.query(branchId, manager)
+  )
     .andWhere('a.doctorId = :doctorId', { doctorId: slot.doctorId })
     .andWhere('a.date = :date', { date: slot.date })
     .andWhere("a.status <> 'cancelled'")
@@ -652,13 +656,13 @@ export const appointmentsService = {
 
   async bookingDoctors(ownBranchId: string) {
     return (await AppDataSource.query(
-      `SELECT d.id, d.display_name AS name, b.id AS "branchId", b.code AS "branchCode"
+      `SELECT d.id, d.display_name AS name, b.id AS "branchId", b.code AS "branchCode", d.visiting
          FROM doctors d JOIN branches b ON b.id = d.branch_id
         WHERE b.kind::text = 'branch' AND b.status::text = 'active' AND b.deleted_at IS NULL
-          AND d.deleted_at IS NULL AND b.id <> $1
+          AND d.deleted_at IS NULL AND (b.id <> $1 OR d.visiting)
         ORDER BY d.display_name`,
       [ownBranchId],
-    )) as { id: string; name: string; branchId: string; branchCode: string }[];
+    )) as { id: string; name: string; branchId: string; branchCode: string; visiting: boolean }[];
   },
 
   async allBranchesSummary(query: AppointmentListQuery) {
@@ -773,7 +777,8 @@ export const appointmentsService = {
           timeFrom: input.timeFrom,
           timeTo: input.timeTo,
         };
-        await assertNoOverlap(em, branchId, slot);
+        await assertAtBranch(em, doctor, { branchId, date: input.date, mode: input.mode });
+        await assertNoOverlap(em, doctor.visiting ? null : branchId, slot);
         const repeat = input.repeatOfId
           ? await repeatTarget(em, branchId, input.repeatOfId, patient.id)
           : null;
@@ -849,7 +854,7 @@ export const appointmentsService = {
         await assertTargetBranch(em, targetBranchId);
       }
       assertOwnDoctor(viewer, doctorId);
-      await doctorsService.lockBookable(branchId, doctorId, em);
+      const doctor = await doctorsService.lockBookable(branchId, doctorId, em);
       const before = await loadDetail(viewer, id, em);
 
       const slot = {
@@ -859,7 +864,15 @@ export const appointmentsService = {
         timeTo: fields.timeTo ?? current.timeTo,
       };
       if (slot.timeTo <= slot.timeFrom) throw AppError.badRequest('Time to must be after time from');
-      await assertNoOverlap(em, branchId, slot, id);
+      const mode = fields.mode ?? current.mode;
+      if (
+        movingBranch ||
+        doctorId !== previousDoctorId ||
+        slot.date !== current.date ||
+        mode !== current.mode
+      )
+        await assertAtBranch(em, doctor, { branchId, date: slot.date, mode });
+      await assertNoOverlap(em, doctor.visiting ? null : branchId, slot, id);
 
       if (current.repeatNo !== null) {
         if (fields.patientId && fields.patientId !== current.patientId)

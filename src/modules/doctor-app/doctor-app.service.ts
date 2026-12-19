@@ -15,6 +15,7 @@ import {
 import { BLOOD_TESTS } from '../clinical-records/blood-work-result.entity';
 import { medicalRecordsService } from '../clinical-records/clinical-records.service';
 import { consultationsService } from '../consultations/consultations.service';
+import { visitingPost } from '../doctors/doctor-visits';
 import { doctorsService } from '../doctors/doctors.service';
 import { appointmentTagsService } from '../appointment-tags/appointment-tags.service';
 import { patientIntakeService } from '../patient-app/patient-intake.service';
@@ -46,7 +47,9 @@ export const EDUCATIONAL_RESOURCE_KEYS = [
   'pcos',
 ] as const;
 
-export type EducationalResourceInput = Partial<Record<(typeof EDUCATIONAL_RESOURCE_KEYS)[number], 'yes' | 'no' | null>>;
+export type EducationalResourceInput = Partial<
+  Record<(typeof EDUCATIONAL_RESOURCE_KEYS)[number], 'yes' | 'no' | null>
+>;
 
 async function doctorOf(staffId: string) {
   const [row] = (await AppDataSource.query(
@@ -57,6 +60,12 @@ async function doctorOf(staffId: string) {
   )) as DoctorRow[];
   if (!row) throw AppError.forbidden('No doctor profile is linked to your account');
   return row;
+}
+
+async function doctorAtWork(staffId: string) {
+  const doctor = await doctorOf(staffId);
+  const post = await visitingPost(staffId);
+  return { ...doctor, branchId: post?.branchId ?? doctor.branchId };
 }
 
 export interface TreatmentPlanInput {
@@ -608,7 +617,9 @@ export const doctorAppService = {
           ORDER BY a.date DESC, a.time_from DESC
           LIMIT 1`,
           [patientId, doctor.id],
-        ) as Promise<{ consultationId: string; data: Record<string, unknown> | null }[] & Record<string, unknown>[]>,
+        ) as Promise<
+          { consultationId: string; data: Record<string, unknown> | null }[] & Record<string, unknown>[]
+        >,
       ]);
     const planHowTo = await planHowToUse(plans.flatMap((t) => t.items as TreatmentPlanItem[]));
     const branchIds = [...new Set(records.map((r) => r.branchId))];
@@ -823,7 +834,7 @@ export const doctorAppService = {
   },
 
   async planOptions(staffId: string) {
-    const doctor = await doctorOf(staffId);
+    const doctor = await doctorAtWork(staffId);
     const rows = (await AppDataSource.query(
       `SELECT id, category, group_name AS "groupName", name, default_dose AS dose
          FROM prescription_items_catalog
@@ -840,7 +851,7 @@ export const doctorAppService = {
   },
 
   async addPlan(actor: Actor, staffId: string, patientId: string, input: TreatmentPlanInput) {
-    const doctor = await doctorOf(staffId);
+    const doctor = await doctorAtWork(staffId);
     await assertOwnPatient(doctor.id, patientId);
     const result = await withTransaction(async (em) => {
       const items = await planItems(doctor.branchId, input.catalogItemIds);

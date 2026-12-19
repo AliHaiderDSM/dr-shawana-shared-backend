@@ -645,7 +645,15 @@ registry.registerPath({
       description: 'Doctors',
       ...jsonContent(
         dataEnvelope(
-          z.array(z.object({ id: z.uuid(), name: z.string(), branchId: z.uuid(), branchCode: z.string() })),
+          z.array(
+            z.object({
+              id: z.uuid(),
+              name: z.string(),
+              branchId: z.uuid(),
+              branchCode: z.string(),
+              visiting: z.boolean(),
+            }),
+          ),
         ),
       ),
     },

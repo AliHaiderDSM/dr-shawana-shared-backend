@@ -8,11 +8,13 @@ import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { withoutInternals } from '../../lib/http';
 import { paginate } from '../../lib/pagination';
+import { today } from '../../lib/validation';
 import { BUCKETS, createSignedUrl, uploadFile } from '../../lib/storage';
 import { Appointment } from '../appointments/appointment.entity';
 import { auditService } from '../audit/audit.service';
 import { type StaffProfile } from '../staff/staff-profile.entity';
 import { assertCanManage, getInBranch as getStaffInBranch, staffService } from '../staff/staff.service';
+import { visitsOf } from './doctor-visits';
 import { Doctor } from './doctor.entity';
 import { type CreateDoctorInput, type DoctorListQuery, type UpdateDoctorInput } from './doctors.schemas';
 
@@ -33,6 +35,18 @@ export function toDoctorDto(doctor: Doctor) {
       : null,
     branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
   };
+}
+
+function worksAt(branchId: string, manager?: EntityManager) {
+  return repo(Doctor, manager)
+    .createQueryBuilder('doc')
+    .where('(doc.branchId = :branchId OR doc.visiting)', { branchId });
+}
+
+async function getWorkingDoctor(branchId: string, id: string, manager?: EntityManager) {
+  const doctor = await worksAt(branchId, manager).andWhere('doc.id = :id', { id }).getOne();
+  if (!doctor) throw AppError.notFound('Doctor');
+  return doctor;
 }
 
 function withStaff(branchId: string, manager?: EntityManager) {
@@ -101,16 +115,21 @@ export const doctorsService = {
   },
 
   async options(branchId: string) {
-    const rows = await doctors
-      .query(branchId)
+    const rows = await worksAt(branchId)
       .andWhere("doc.status = 'active'")
       .orderBy('doc.displayName', 'ASC')
       .getMany();
+    const visits = await visitsOf(
+      rows.filter((d) => d.visiting).map((d) => d.id),
+      { endingFrom: today() },
+    );
     return rows.map((d) => ({
       id: d.id,
       name: d.displayName,
       phone: d.phone,
       consultationFee: d.consultationFee,
+      visiting: d.visiting,
+      visits: visits.filter((v) => v.doctorId === d.id),
     }));
   },
 
@@ -124,7 +143,7 @@ export const doctorsService = {
       .getMany();
     return rows.map((d) => {
       const branch = (d as Doctor & { branch?: Branch }).branch;
-      return { id: d.id, name: d.displayName, branchCode: branch?.code ?? null };
+      return { id: d.id, name: d.displayName, branchCode: d.visiting ? null : (branch?.code ?? null) };
     });
   },
 
@@ -198,19 +217,24 @@ export const doctorsService = {
   },
 
   async signatureUrl(branchId: string, id: string) {
-    const doctor = await getDoctor(branchId, id);
+    const doctor = await getWorkingDoctor(branchId, id);
     if (!doctor.signaturePath) throw AppError.notFound('Signature');
     return createSignedUrl(BUCKETS.doctorSignatures, doctor.signaturePath);
   },
 
   async forStaff(branchId: string, staffId: string, manager?: EntityManager) {
-    return doctors.findOneBy(branchId, { staffId }, manager);
+    return worksAt(branchId, manager).andWhere('doc.staffId = :staffId', { staffId }).getOne();
   },
 
   async me(actor: Actor, branchId: string) {
     const doctor = await this.forStaff(branchId, actor.userId);
     if (!doctor) throw AppError.notFound('Doctor profile');
-    return toDoctorDto(await getDoctor(branchId, doctor.id));
+    return toDoctorDto(await getDoctor(doctor.branchId, doctor.id));
+  },
+
+  async assertSells(branchId: string, id: string, manager: EntityManager) {
+    const doctor = await getWorkingDoctor(branchId, id, manager);
+    if (doctor.status !== 'active') throw AppError.badRequest('This doctor is inactive');
   },
 
   async viewer(actor: Actor, branchId: string): Promise<Viewer> {
@@ -221,8 +245,7 @@ export const doctorsService = {
   },
 
   async lockBookable(branchId: string, id: string, manager: EntityManager) {
-    const doctor = await doctors
-      .query(branchId, manager)
+    const doctor = await worksAt(branchId, manager)
       .andWhere('doc.id = :id', { id })
       .setLock('pessimistic_write')
       .getOne();
@@ -233,10 +256,13 @@ export const doctorsService = {
 
   async slots(viewer: Viewer, doctorId: string, date: string) {
     if (viewer.doctorId && viewer.doctorId !== doctorId) throw AppError.notFound('Doctor');
-    await getDoctor(viewer.branchId, doctorId);
+    const doctor = await getWorkingDoctor(viewer.branchId, doctorId);
     const rows = await repo(Appointment)
       .createQueryBuilder('a')
-      .where('a.branchId = :branchId', { branchId: viewer.branchId })
+      .where('(a.branchId = :branchId OR :visiting)', {
+        branchId: viewer.branchId,
+        visiting: doctor.visiting,
+      })
       .andWhere('a.doctorId = :doctorId', { doctorId })
       .andWhere('a.date = :date', { date })
       .orderBy('a.timeFrom', 'ASC')

@@ -28,6 +28,7 @@ import {
   dispatchSchema,
   gdnReportQuerySchema,
   deliveryStatusSchema,
+  saleDoctorsQuerySchema,
   saleListQuerySchema,
   salePaymentParamsSchema,
   salePaymentProofParamsSchema,
@@ -65,6 +66,16 @@ salesRouter.get(path, can('view'), validate({ query: saleListQuerySchema }), asy
   const { items, meta } = await salesService.list(req.branchId ?? null, query);
   sendOk(res, items, meta);
 });
+
+salesRouter.get(
+  `${path}/doctors`,
+  can('view'),
+  validate({ query: saleDoctorsQuerySchema }),
+  async (req, res) => {
+    const { patientId } = validQuery(req, saleDoctorsQuerySchema);
+    sendOk(res, await salesService.doctors(branchIdOf(req), patientId));
+  },
+);
 
 salesRouter.get(`${path}/cities`, can('view'), async (req, res) => {
   sendOk(res, await salesService.cities(req.branchId ?? null));

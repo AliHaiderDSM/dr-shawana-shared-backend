@@ -10,7 +10,7 @@ export const CLINICAL_BRANCH_FIXES: { label: string; sql: string }[] = [
   {
     label: 'appointments -> doctor branch',
     sql: `UPDATE appointments a SET branch_id = d.branch_id, updated_at = now()
-            FROM doctors d WHERE d.id = a.doctor_id AND a.deleted_at IS NULL AND a.branch_id <> d.branch_id`,
+            FROM doctors d WHERE d.id = a.doctor_id AND a.deleted_at IS NULL AND NOT d.visiting AND a.branch_id <> d.branch_id`,
   },
   {
     label: 'appointment payments -> appointment branch',
@@ -30,7 +30,7 @@ export const CLINICAL_BRANCH_FIXES: { label: string; sql: string }[] = [
   {
     label: 'prescriptions -> doctor branch',
     sql: `UPDATE prescriptions pr SET branch_id = d.branch_id, updated_at = now()
-            FROM doctors d WHERE d.id = pr.doctor_id AND pr.branch_id <> d.branch_id`,
+            FROM doctors d WHERE d.id = pr.doctor_id AND NOT d.visiting AND pr.branch_id <> d.branch_id`,
   },
   {
     label: 'prescription items -> prescription branch',

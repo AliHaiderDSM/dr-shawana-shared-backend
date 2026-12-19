@@ -55,6 +55,19 @@ export const doctorListQuerySchema = listQuerySchema(['displayName', 'createdAt'
 
 export const doctorSlotsQuerySchema = z.object({ date: dateInput, branchId: z.uuid().optional() });
 
+export const doctorVisitSchema = registry.register(
+  'DoctorVisit',
+  z.object({
+    id: z.uuid(),
+    doctorId: z.uuid(),
+    branchId: z.uuid(),
+    branchCode: z.string(),
+    branchName: z.string(),
+    from: z.iso.date(),
+    to: z.iso.date().nullable().openapi({ description: 'null: until further notice' }),
+  }),
+);
+
 export const doctorSchema = registry.register(
   'Doctor',
   z.object({
@@ -67,6 +80,7 @@ export const doctorSchema = registry.register(
     details: z.string().nullable(),
     consultationFee: moneyOutput,
     commissionPercent: z.string(),
+    visiting: z.boolean().openapi({ description: 'true: works in every branch' }),
     status: z.enum(DOCTOR_STATUSES),
     hasSignature: z.boolean(),
     staff: z.object({ id: z.uuid(), username: z.string(), email: z.string(), status: z.string() }).nullable(),
@@ -81,6 +95,10 @@ const doctorOptionSchema = z.object({
   name: z.string(),
   phone: z.string().nullable(),
   consultationFee: moneyOutput,
+  visiting: z.boolean(),
+  visits: z
+    .array(doctorVisitSchema)
+    .openapi({ description: 'Current and coming stays of a visiting doctor' }),
 });
 
 const slotSchema = z.object({

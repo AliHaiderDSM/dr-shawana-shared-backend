@@ -22,6 +22,7 @@ import {
   type BranchStockQuery,
 } from './reports.schemas';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
+import { soldByDoctor } from '../doctors/doctor-visits';
 import { phoneLike } from '../patients/phone';
 import { productFamily } from '../products/product-family';
 import { saleReplacements, saleSummaries } from '../returns/sale-links';
@@ -546,6 +547,8 @@ const HISTORY_SYMPTOMS: [key: string, label: string][] = [
   ['impact_activity', 'Impact on ability to remain active'],
 ];
 
+const DOCTOR_COMMISSION = '(CASE WHEN d.visiting THEN 0 ELSE d.commission_percent END)::numeric(5,2)';
+
 export const reportsService = {
   async saleProductFilters(branchId: string | null) {
     const [products, accounts, staff] = await Promise.all([
@@ -571,10 +574,10 @@ export const reportsService = {
   async appointmentPaymentFilters(branchId: string | null) {
     const [doctors, accounts] = await Promise.all([
       query(
-        `SELECT d.id, CASE WHEN $1::uuid IS NULL THEN d.display_name || ' · ' || b.code ELSE d.display_name END AS name
+        `SELECT d.id, CASE WHEN $1::uuid IS NULL AND NOT d.visiting THEN d.display_name || ' · ' || b.code ELSE d.display_name END AS name
            FROM doctors d JOIN branches b ON b.id = d.branch_id
           WHERE d.deleted_at IS NULL AND d.status::text = 'active' AND b.deleted_at IS NULL
-            AND ($1::uuid IS NULL OR d.branch_id = $1::uuid)
+            AND ($1::uuid IS NULL OR d.branch_id = $1::uuid OR d.visiting)
           ORDER BY d.display_name, b.code`,
         [branchId],
       ),
@@ -983,15 +986,14 @@ export const reportsService = {
       .when(q.saleType, 's.sale_type = ?', q.saleType);
     const productParam = f.params.length + 1;
     const rows = await query(
-      `SELECT b.code AS branch, d.display_name AS doctor, d.commission_percent::text AS "commissionPercent",
+      `SELECT b.code AS branch, d.display_name AS doctor, ${DOCTOR_COMMISSION}::text AS "commissionPercent",
               s.invoice_no AS "invoiceNo", to_char(s.date, 'YYYY-MM-DD') AS date, p.name AS patient, p.phone,
               s.sale_type::text AS "saleType",
               SUM(si.qty)::numeric(12,3)::text AS qty, s.discount_amount::text AS discount, s.total::text AS total,
-              ROUND((s.total - s.delivery_charge) * d.commission_percent / 100, 2)::numeric(12,2)::text AS commission
+              ROUND((s.total - s.delivery_charge) * ${DOCTOR_COMMISSION} / 100, 2)::numeric(12,2)::text AS commission
          FROM sales s
          JOIN doctors d
-           ON EXISTS (SELECT 1 FROM appointments a
-                       WHERE a.patient_id = s.patient_id AND a.doctor_id = d.id AND a.deleted_at IS NULL)
+           ON ${soldByDoctor('s', 'd')}
          JOIN patients p ON p.id = s.patient_id
          JOIN sale_items si ON si.sale_id = s.id AND si.deleted_at IS NULL
           AND ($${productParam}::uuid IS NULL OR si.product_id IN (${productFamily(`$${productParam}`)}))

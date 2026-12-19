@@ -2,6 +2,7 @@ import { type Decimal } from 'decimal.js';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BranchScopedEntity } from '../../database/branch-scoped.entity';
 import { moneyColumn } from '../../database/transformers';
+import { Doctor } from '../doctors/doctor.entity';
 import { Patient } from '../patients/patient.entity';
 import { SaleItem } from './sale-item.entity';
 import { SalePayment } from './sale-payment.entity';
@@ -40,6 +41,17 @@ export class Sale extends BranchScopedEntity {
   @ManyToOne(() => Patient, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'patient_id' })
   patient?: Patient;
+
+  @Index('IDX_sales_doctor')
+  @Column({ name: 'doctor_id', type: 'uuid', nullable: true })
+  doctorId: string | null;
+
+  @ManyToOne(() => Doctor, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'doctor_id', foreignKeyConstraintName: 'FK_sales_doctor' })
+  doctor?: Doctor | null;
+
+  @Column({ name: 'doctor_recorded', type: 'boolean', default: false })
+  doctorRecorded: boolean;
 
   @Column({ name: 'patient_city', type: 'varchar', length: 100, nullable: true })
   patientCity: string | null;

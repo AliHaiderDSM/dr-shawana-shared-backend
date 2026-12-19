@@ -68,6 +68,9 @@ export const meSchema = registry.register(
     profile: staffSchema,
     role: z.enum(ROLES),
     branch: meBranchSchema.nullable(),
+    visitingBranches: z
+      .array(z.object({ id: z.uuid(), name: z.string(), code: z.string() }))
+      .openapi({ description: 'Branches a visiting doctor can open; empty for everyone else' }),
     permissions: z.array(z.string()),
     region: z
       .object({

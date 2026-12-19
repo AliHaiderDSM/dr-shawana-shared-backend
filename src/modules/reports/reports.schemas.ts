@@ -219,7 +219,7 @@ const reports: [string, string, z.ZodObject][] = [
   ],
   [
     'doctor-sales',
-    'Doctor sale report: sales of patients who had an appointment with the doctor, with the doctor commission',
+    'Doctor sale report: sales saved with the doctor (older sales: of patients who had an appointment with the doctor) and the commission; visiting doctors earn none',
     doctorSalesQuerySchema,
   ],
   [

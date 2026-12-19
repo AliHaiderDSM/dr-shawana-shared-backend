@@ -7,6 +7,8 @@ import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken } from '../../lib/jwt';
 import { spendPasswordCheck } from '../../lib/password';
 import { permissionsFor } from '../../lib/permissions';
 import { assertDoctorPhoneFree } from '../staff/doctor-phone';
+import { Branch } from '../branches/branch.entity';
+import { visitingPost } from '../doctors/doctor-visits';
 import { auditService } from '../audit/audit.service';
 import { ALL_BRANCH_BOOKING_BRANCH_CODE, type StaffProfile } from '../staff/staff-profile.entity';
 import { staffAccounts } from '../staff/staff-accounts';
@@ -30,7 +32,14 @@ function assertCanSignIn(profile: StaffProfile | null): asserts profile is Staff
 }
 
 async function toMe(profile: StaffProfile) {
-  const branch = profile.branch;
+  const post = profile.role === 'doctor' ? await visitingPost(profile.id) : null;
+  const visitingBranches = post
+    ? await AppDataSource.getRepository(Branch).find({
+        where: { kind: 'branch', status: 'active' },
+        order: { name: 'ASC' },
+      })
+    : [];
+  const branch = visitingBranches.find((b) => b.id === post?.branchId) ?? profile.branch;
   const [dispatch] = (await AppDataSource.query(
     `SELECT id FROM branches WHERE kind::text = 'dispatch' AND deleted_at IS NULL LIMIT 1`,
   )) as { id: string }[];
@@ -47,6 +56,7 @@ async function toMe(profile: StaffProfile) {
           onlineSales: branch.onlineSales,
         }
       : null,
+    visitingBranches: visitingBranches.map((b) => ({ id: b.id, name: b.name, code: b.code })),
     permissions: permissionsFor(profile.role),
     region: {
       code: region.code,
@@ -90,10 +100,12 @@ export const authService = {
   async resolveContext(userId: string, sessionId: string): Promise<Express.AuthContext> {
     const [profile, live] = await Promise.all([loadProfile(userId), staffSessions.isLive(sessionId, userId)]);
     if (!live) throw AppError.unauthorized(SESSION_ENDED);
+    const post = profile.role === 'doctor' ? await visitingPost(userId) : null;
     return {
       userId: profile.id,
       role: profile.role,
-      branchId: profile.branchId,
+      branchId: post?.branchId ?? profile.branchId,
+      worksInEveryBranch: post !== null,
       isSuperAdmin: profile.role === 'super_admin',
       canBookAllBranches:
         profile.canBookAllBranches && profile.branch?.code === ALL_BRANCH_BOOKING_BRANCH_CODE,

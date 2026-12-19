@@ -3,6 +3,8 @@ import { AppDataSource } from '../../database/data-source';
 import { type Actor } from '../../lib/actor';
 import { hasPermission } from '../../lib/permissions';
 import { today } from '../../lib/validation';
+import { soldByDoctor } from '../doctors/doctor-visits';
+import { visitingDoctorsService } from '../visiting-doctors/visiting-doctors.service';
 import { type ReportScope } from './reports.service';
 
 type Row = Record<string, string | null>;
@@ -226,14 +228,18 @@ export const dashboardService = {
                 ${salesOf('office')} AS "officeSalesMonth",
                 ${salesOf('online')} AS "onlineSalesMonth",
                 (SELECT COALESCE(SUM(y.amount), 0) FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
-                  WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND y.branch_id = br.id AND y.date BETWEEN $1 AND $2)::numeric(12,2)::text AS "appointmentsMonth"
+                  WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND y.branch_id = br.id AND y.date BETWEEN $1 AND $2)::numeric(12,2)::text AS "appointmentsMonth",
+                (SELECT COUNT(*) FROM appointments a
+                  WHERE a.deleted_at IS NULL AND a.branch_id = br.id AND a.date BETWEEN $1 AND $2)::int AS appointments
            FROM branches br WHERE br.deleted_at IS NULL AND br.kind = 'branch' ORDER BY br.code`,
         [from, to],
       );
     }
 
     let doctorRows: Promise<Row[]> | null = null;
+    let visitingRows: ReturnType<typeof visitingDoctorsService.figures> | null = null;
     if (!b && actor.role === 'super_admin' && region.clinic) {
+      visitingRows = visitingDoctorsService.figures(from, to);
       doctorRows = many(
         `SELECT br.code AS branch, br.name AS "branchName", d.id AS "doctorId", d.display_name AS doctor,
                 d.commission_percent::text AS "commissionPercent",
@@ -245,14 +251,14 @@ export const dashboardService = {
                     AND a.date BETWEEN $1 AND $2)::int AS appointments,
                 (SELECT COALESCE(SUM(s.total - s.delivery_charge), 0) FROM sales s
                   WHERE s.deleted_at IS NULL AND s.date BETWEEN $1 AND $2
-                    AND EXISTS (SELECT 1 FROM appointments a WHERE a.patient_id = s.patient_id AND a.doctor_id = d.id AND a.deleted_at IS NULL)
+                    AND ${soldByDoctor('s', 'd')}
                 )::numeric(12,2)::text AS "patientSales",
                 (SELECT COALESCE(SUM(ROUND((s.total - s.delivery_charge) * d.commission_percent / 100, 2)), 0) FROM sales s
                   WHERE s.deleted_at IS NULL AND s.date BETWEEN $1 AND $2
-                    AND EXISTS (SELECT 1 FROM appointments a WHERE a.patient_id = s.patient_id AND a.doctor_id = d.id AND a.deleted_at IS NULL)
+                    AND ${soldByDoctor('s', 'd')}
                 )::numeric(12,2)::text AS commission
            FROM doctors d JOIN branches br ON br.id = d.branch_id
-          WHERE d.deleted_at IS NULL AND br.deleted_at IS NULL AND br.kind = 'branch'
+          WHERE d.deleted_at IS NULL AND NOT d.visiting AND br.deleted_at IS NULL AND br.kind = 'branch'
           ORDER BY br.code, d.display_name`,
         [from, to],
       );
@@ -271,6 +277,7 @@ export const dashboardService = {
       branches,
       doctors,
       online,
+      visiting,
     ] = await Promise.all([
       counts,
       salesToday,
@@ -284,6 +291,7 @@ export const dashboardService = {
       byBranch,
       doctorRows,
       onlineTotal,
+      visitingRows,
     ]);
 
     result.counts = countsRow;
@@ -325,16 +333,22 @@ export const dashboardService = {
       const active = doctors.filter(
         (d) => Number(d.revenue) !== 0 || Number(d.commission) !== 0 || Number(d.appointments) > 0,
       );
-      const codes = [...new Set(active.map((d) => d.branch as string))];
+      const visited = (visiting ?? []).flatMap((v) => v.branches).filter((v) => v.active);
+      const names = new Map([
+        ...active.map((d) => [d.branch, d.branchName] as const),
+        ...visited.map((v) => [v.branch, v.branchName] as const),
+      ]);
+      const codes = [...names.keys()].sort();
       result.doctorsByBranch = codes.map((code) => {
         const rows = active.filter((d) => d.branch === code);
         return {
           branch: code,
-          name: rows[0]!.branchName,
+          name: names.get(code),
           doctors: rows.map(({ branch: _b, branchName: _n, ...d }) => d),
         };
       });
     }
+    if (visiting?.length) result.visitingDoctors = visiting;
     return result;
   },
 };

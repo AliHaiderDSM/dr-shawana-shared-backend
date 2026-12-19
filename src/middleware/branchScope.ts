@@ -72,7 +72,7 @@ export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
       return next();
     }
     if (requested !== undefined && requested !== auth.branchId) {
-      if (!auth.canBookAllBranches || !options.otherBranchBooking?.(req)) {
+      if (!auth.worksInEveryBranch && (!auth.canBookAllBranches || !options.otherBranchBooking?.(req))) {
         return next(AppError.forbidden('You can only access your own branch'));
       }
       const parsed = branchIdQuery.safeParse(requested);
@@ -80,7 +80,7 @@ export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
       return void isBookableBranch(parsed.data).then((bookable) => {
         if (!bookable) return next(AppError.notFound('Branch'));
         req.branchId = parsed.data;
-        req.bookingElsewhere = true;
+        if (!auth.worksInEveryBranch) req.bookingElsewhere = true;
         next();
       }, next);
     }

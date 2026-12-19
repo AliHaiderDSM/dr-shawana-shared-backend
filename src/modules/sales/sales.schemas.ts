@@ -79,6 +79,9 @@ export const createSaleSchema = registry.register(
     .object({
       patientId: z.uuid().optional(),
       patient: patientFields.optional(),
+      doctorId: z.uuid().nullable().optional().openapi({
+        description: 'The doctor who made the sale; null when no doctor was involved',
+      }),
       date: dateInput.optional(),
       saleType: z.enum(SALE_TYPES),
       city: z
@@ -112,6 +115,9 @@ export const updateSaleSchema = registry.register(
   atLeastOneField(
     z.object({
       patientId: z.uuid(),
+      doctorId: z.uuid().nullable().optional().openapi({
+        description: 'The doctor who made the sale; null when no doctor was involved',
+      }),
       date: dateInput,
       saleType: z.enum(SALE_TYPES),
       city: z.string().trim().min(1).max(100),
@@ -236,6 +242,11 @@ export const saleListQuerySchema = listQuerySchema(['date', 'createdAt', 'invoic
   },
 );
 
+export const saleDoctorsQuerySchema = z.object({
+  patientId: z.uuid().optional(),
+  branchId: z.uuid().optional(),
+});
+
 export const deliverySlipsQuerySchema = z.object({
   patientId: z.uuid().optional(),
   saleType: z.enum(SALE_TYPES).optional(),
@@ -325,6 +336,8 @@ export const saleSchema = registry.register(
     patient: z
       .object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() })
       .nullable(),
+    doctorId: z.uuid().nullable(),
+    doctor: z.object({ id: z.uuid(), name: z.string() }).nullable(),
     patientCity: z.string().nullable(),
     saleType: z.enum(SALE_TYPES),
     city: z.string(),

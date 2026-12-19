@@ -15,6 +15,7 @@ import { BUCKETS, createSignedUrl, publicUrl } from '../../lib/storage';
 import { CLINIC_TIME_ZONE, today } from '../../lib/validation';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { auditService } from '../audit/audit.service';
+import { doctorsService } from '../doctors/doctors.service';
 import { MIN_SHELF_DAYS } from '../inventory/shelf-life';
 import { Branch } from '../branches/branch.entity';
 import { BundleItem } from '../bundles/bundle-item.entity';
@@ -127,13 +128,22 @@ export function toSalePaymentDto(p: SalePayment) {
 }
 
 function toSaleDto(sale: Sale) {
-  const { patient, items, payments, branch: _branch, ...rest } = withoutInternals(sale);
+  const {
+    patient,
+    doctor,
+    items,
+    payments,
+    branch: _branch,
+    doctorRecorded: _recorded,
+    ...rest
+  } = withoutInternals(sale);
   const livePayments = (payments ?? []).filter((p) => !p.deletedAt);
   return {
     ...rest,
     patient: patient
       ? { id: patient.id, patientNo: patient.patientNo, name: patient.name, phone: patient.phone }
       : null,
+    doctor: doctor ? { id: doctor.id, name: doctor.displayName } : null,
     paymentMethods: [...new Set(livePayments.map((p) => p.method))],
     items: (items ?? [])
       .filter((i) => !i.deletedAt)
@@ -186,6 +196,7 @@ async function gdnOf(sale: Sale) {
 function withDetails(qb: SelectQueryBuilder<Sale>) {
   return qb
     .leftJoinAndSelect('sale.patient', 'patient')
+    .leftJoinAndSelect('sale.doctor', 'doctor')
     .leftJoinAndSelect('sale.items', 'item', 'item.deletedAt IS NULL')
     .leftJoinAndSelect('item.product', 'product')
     .leftJoinAndSelect('item.bundle', 'bundle')
@@ -758,6 +769,24 @@ export const salesService = {
     return rows.map((r) => r.city);
   },
 
+  async doctors(branchId: string, patientId?: string) {
+    const doctors = (await doctorsService.options(branchId)).map(({ id, name, visiting }) => ({
+      id,
+      name,
+      visiting,
+    }));
+    const [seen] = patientId
+      ? ((await AppDataSource.query(
+          `SELECT doctor_id AS id FROM appointments
+            WHERE patient_id = $1 AND deleted_at IS NULL AND status::text <> 'cancelled'
+              AND doctor_id = ANY($2::uuid[])
+            ORDER BY date DESC, time_from DESC LIMIT 1`,
+          [patientId, doctors.map((d) => d.id)],
+        )) as { id: string }[])
+      : [];
+    return { doctors, suggestedDoctorId: seen?.id ?? null };
+  },
+
   async batches(branchId: string | null): Promise<{ batchNo: string; products: string[] }[]> {
     return AppDataSource.query(
       `SELECT taken.batch_no AS "batchNo", array_agg(DISTINCT p.name ORDER BY p.name) AS products
@@ -785,7 +814,10 @@ export const salesService = {
             .createQueryBuilder('sale')
             .innerJoin('sale.branch', 'onlyBranches', "onlyBranches.kind = 'branch'");
     const qb = applyFilters(
-      base().leftJoinAndSelect('sale.patient', 'patient').leftJoinAndSelect('sale.branch', 'saleBranch'),
+      base()
+        .leftJoinAndSelect('sale.patient', 'patient')
+        .leftJoinAndSelect('sale.doctor', 'doctor')
+        .leftJoinAndSelect('sale.branch', 'saleBranch'),
       query,
     );
     const totalsQuery = applyFilters(base().leftJoin('sale.patient', 'patient'), query)
@@ -1012,6 +1044,7 @@ export const salesService = {
         const patient = input.patient
           ? await patientsService.createRecord(actor, branchId, input.patient, em)
           : await patientsService.require(input.patientId as string, em);
+        if (input.doctorId) await doctorsService.assertSells(branchId, input.doctorId, em);
         const lines = await resolveLines(branchId, input.items, em, fulfiller?.id ?? branchId);
         const received = input.payments.reduce((sum, p) => sum.plus(p.amount), new Decimal(0));
         const totals = saleTotals(
@@ -1040,6 +1073,8 @@ export const salesService = {
             invoiceSeq: seq,
             invoiceNo: `${branch.code}-${String(seq).padStart(6, '0')}`,
             patientId: patient.id,
+            doctorId: input.doctorId ?? null,
+            doctorRecorded: input.doctorId !== undefined,
             patientCity: patient.city,
             saleType: input.saleType,
             city: input.city ?? branch.city,
@@ -1177,6 +1212,9 @@ export const salesService = {
         const patient = await patientsService.require(input.patientId, em);
         sale.patientCity = patient.city;
       }
+      if (input.doctorId && input.doctorId !== sale.doctorId)
+        await doctorsService.assertSells(branchId, input.doctorId, em);
+      if (input.doctorId !== undefined) sale.doctorRecorded = true;
       const { items: _items, discountPercent, discountRequestId, ...fields } = input;
       const earlier = {
         percent: new Decimal(sale.discountPercent),
@@ -1190,6 +1228,7 @@ export const salesService = {
       delete sale.items;
       delete sale.payments;
       delete sale.patient;
+      delete sale.doctor;
       await sales.save(sale, em);
       if (movedDate) {
         await stockLedger.redate(em, ledgerRef(actor, sale), movedDate, `${sale.invoiceNo} date changed`);

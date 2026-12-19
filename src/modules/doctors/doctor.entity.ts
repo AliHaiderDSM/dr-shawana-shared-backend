@@ -36,6 +36,9 @@ export class Doctor extends BranchScopedEntity {
   @Column({ name: 'commission_percent', type: 'numeric', precision: 5, scale: 2, default: 3 })
   commissionPercent: string;
 
+  @Column({ type: 'boolean', default: false })
+  visiting: boolean;
+
   @Column({ name: 'signature_path', type: 'text', nullable: true })
   signaturePath: string | null;
 
