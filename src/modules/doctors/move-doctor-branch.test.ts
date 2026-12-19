@@ -194,6 +194,21 @@ describe('moving a doctor to a branch of their own', () => {
     expect(log.after.saleIds.sort()).toEqual([saleIds.estimated, saleIds.saved].sort());
   });
 
+  it('finds a moved sale by the order number printed on it', async () => {
+    const printed = async (who: Who) =>
+      (
+        await api('get', '/branch/sales/delivery-slips?invoiceFrom=2&invoiceTo=2&page=1&pageSize=10', who)
+      ).body.data.slips.map((s: { invoiceNo: string }) => s.invoiceNo);
+    await AppDataSource.query(`UPDATE sales SET invoice_no = 'LHR-009438' WHERE id = $1`, [saleIds.saved]);
+    const search = async (who: Who, from: number, to: number) =>
+      (
+        await api('get', `/branch/sales/delivery-slips?invoiceFrom=${from}&invoiceTo=${to}`, who)
+      ).body.data.slips.map((s: { saleId: string }) => s.saleId);
+    expect(await search(ownAdmin, 9438, 9438)).toEqual([saleIds.saved]);
+    expect(await search(lahoreAdmin, 9438, 9438)).toEqual([]);
+    expect(await printed(ownAdmin)).toEqual([]);
+  });
+
   it('returns the medicine of a moved sale to the branch it left', async () => {
     const returned = await api('post', '/branch/returns', ownAdmin).send({
       saleId: saleIds.saved,

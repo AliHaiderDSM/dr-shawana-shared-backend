@@ -37,6 +37,8 @@ async function header(branchId: string) {
   };
 }
 
+const PRINTED_NUMBER = `CAST(substring(sale.invoiceNo from '[0-9]+$') AS bigint)`;
+
 export const saleDocumentsService = {
   async bill(branchId: string, id: string) {
     const sale = await salesService.getOrderRecord(branchId, id);
@@ -105,8 +107,8 @@ export const saleDocumentsService = {
       if (from) qb.andWhere(`${dateColumn} >= :from`, { from });
       if (to) qb.andWhere(`${dateColumn} <= :to`, { to });
       if (query.invoiceFrom)
-        qb.andWhere('sale.invoiceSeq >= :invoiceFrom', { invoiceFrom: query.invoiceFrom });
-      if (query.invoiceTo) qb.andWhere('sale.invoiceSeq <= :invoiceTo', { invoiceTo: query.invoiceTo });
+        qb.andWhere(`${PRINTED_NUMBER} >= :invoiceFrom`, { invoiceFrom: query.invoiceFrom });
+      if (query.invoiceTo) qb.andWhere(`${PRINTED_NUMBER} <= :invoiceTo`, { invoiceTo: query.invoiceTo });
       return qb;
     };
     const listed = filtered(
@@ -117,8 +119,9 @@ export const saleDocumentsService = {
         .leftJoinAndSelect('sale.items', 'item', 'item.deletedAt IS NULL')
         .leftJoinAndSelect('item.product', 'product'),
     )
-      .orderBy('branch.code', 'ASC')
-      .addOrderBy('sale.invoiceSeq', 'DESC');
+      .orderBy('sale.date', 'DESC')
+      .addOrderBy('sale.createdAt', 'DESC')
+      .addOrderBy('sale.id', 'ASC');
     const size = query.pageSize ?? DEFAULT_PAGE_SIZE;
     const [rows, total] = query.page
       ? await listed

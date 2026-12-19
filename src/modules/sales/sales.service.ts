@@ -845,7 +845,7 @@ export const salesService = {
         sortMap: {
           date: 'sale.date',
           createdAt: 'sale.createdAt',
-          invoiceSeq: branchId ? 'sale.invoiceSeq' : 'sale.createdAt',
+          invoiceSeq: 'sale.createdAt',
         },
         toOneJoins: true,
       },
