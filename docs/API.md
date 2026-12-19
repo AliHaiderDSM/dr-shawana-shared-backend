@@ -111,6 +111,18 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 - A sale stores `doctorId`. When the field is sent (even `null`), reports count the sale only for that doctor. When it is left out, as on all older sales, the sale counts for every doctor the patient has had an appointment with, and is reported as `estimated`. This applies to the commission of ordinary doctors too.
 - Visiting doctors earn no commission, are left out of `doctorsByBranch`, and come in `visitingDoctors` on the super admin dashboard. `byBranch` totals still include their work.
 
+## Giving a doctor their own branch
+
+1. Create the branch on the Branches page (for example code `DRS`), its branch admin and its staff.
+2. Back up the database, then preview: `npm run move:doctor-branch -- --doctor "<name or id>" --to DRS`. Nothing is saved.
+3. Save the same move by adding `--apply`. `--from <code>` names another branch to take the old work from.
+
+- Moved: the doctor and their login, appointments with payments, refunds, files, consultations, prescriptions and treatment plans, and their sales with items, payments, returns and replacements. Records of a patient with no visit left in the old branch move too.
+- A sale follows its saved doctor. Without one it follows the doctor of the patient's nearest visit (on or before the sale day first), which is an estimate.
+- Moved sales keep their invoice number and `fulfillment_branch_id` is set to the branch whose stock they used, so no stock changes and a return goes back to that stock. Their items can no longer be edited, only returned.
+- Online orders that still wait for dispatch from the old branch's own stock stay there.
+- The doctor stops being a visiting doctor. The moved ids are in `audit_logs` (`doctor`, `move_branch`).
+
 ## Consultation rules
 
 - Section bodies follow `docs/CLINICAL_FIELDS.md` (OpenAPI schemas `Section_<key>`). A section save replaces the whole section; fields left out are stored as `null`.
