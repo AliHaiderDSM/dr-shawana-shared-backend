@@ -6,6 +6,7 @@ import { hasPermission } from '../../lib/permissions';
 import { CLINIC_TIME_ZONE, today } from '../../lib/validation';
 import { soldByDoctor } from '../doctors/doctor-visits';
 import { visitingDoctorsService } from '../visiting-doctors/visiting-doctors.service';
+import { type AttributedSale, splitOfficeSales } from './office-sales-split';
 import { type ReportScope } from './reports.service';
 
 type Row = Record<string, string | null>;
@@ -307,9 +308,32 @@ export const dashboardService = {
     }
 
     let doctorRows: Promise<Row[]> | null = null;
+    let officeSaleRows: Promise<AttributedSale[]> | null = null;
     let visitingRows: ReturnType<typeof visitingDoctorsService.figures> | null = null;
     if (!b && actor.role === 'super_admin' && region.clinic) {
       visitingRows = visitingDoctorsService.figures(from, to);
+      officeSaleRows = AppDataSource.query(
+        `SELECT br.code AS branch, t.amount::numeric(12,2)::text AS amount, COALESCE(seen.doctors, '[]') AS doctors
+           FROM (
+             SELECT m.sale_id, m.branch_id, SUM(m.amount) AS amount
+               FROM (
+                 SELECT y.sale_id, y.branch_id, y.amount
+                   FROM sale_payments y JOIN sales s ON s.id = y.sale_id
+                  WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND s.sale_type = 'office' AND y.date BETWEEN $1 AND $2
+                 UNION ALL
+                 SELECT r.sale_id, r.branch_id, -r.refund_amount
+                   FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+                  WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND s.sale_type = 'office' AND r.refund_date BETWEEN $1 AND $2
+               ) m GROUP BY m.sale_id, m.branch_id
+           ) t
+           JOIN sales s ON s.id = t.sale_id
+           JOIN branches br ON br.id = t.branch_id
+           LEFT JOIN LATERAL (
+             SELECT json_agg(json_build_object('id', d.id, 'name', d.display_name) ORDER BY d.display_name) AS doctors
+               FROM doctors d WHERE ${soldByDoctor('s', 'd')}
+           ) seen ON true`,
+        [from, to],
+      ) as Promise<AttributedSale[]>;
       doctorRows = many(
         `SELECT br.code AS branch, br.name AS "branchName", d.id AS "doctorId", d.display_name AS doctor,
                 d.commission_percent::text AS "commissionPercent",
@@ -365,6 +389,7 @@ export const dashboardService = {
       doctors,
       online,
       visiting,
+      officeSales,
     ] = await Promise.all([
       counts,
       salesToday,
@@ -379,6 +404,7 @@ export const dashboardService = {
       doctorRows,
       onlineTotal,
       visitingRows,
+      officeSaleRows,
     ]);
 
     result.counts = countsRow;
@@ -438,6 +464,10 @@ export const dashboardService = {
           branch: code,
           name: names.get(code),
           doctors: rows.map(({ branch: _b, branchName: _n, ...d }) => d),
+          otherOfficeSales: splitOfficeSales(
+            (officeSales ?? []).filter((sale) => sale.branch === code),
+            new Set(rows.filter((d) => Number(d.revenue) > 0).map((d) => d.doctorId as string)),
+          ),
         };
       });
     }

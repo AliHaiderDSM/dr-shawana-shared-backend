@@ -112,6 +112,7 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 - Dashboard sales revenue (`GET /branch/dashboard`, `daily-revenue`, `byBranch`, `onlineSales`) counts only approved payments of completed sales: fully paid, and for online orders also dispatched or delivered. Refunds of those sales are taken off. `booked-today` counts every payment on what was entered that day.
 - `charts.appointmentCount` (per month) and `daily-revenue` `appointmentCount` (per day) count appointments by their own date, up to today; `appointmentAmount` goes by payment date.
 - In `doctorsByBranch`, `officeSales` and `onlineSales` follow the same revenue rule for the doctor's patients in that branch. `patientSales` and `commission` count every sale by its own date, paid or not.
+- `doctorsByBranch[].otherOfficeSales` explains the rest of `officeSalesMonth`. `amount` is the sales of none of the doctors who have appointment pay in the period, split in `parts` by doctor (`null` = no doctor); `sharedAmount` is what is counted under more than one of them. Listed doctors' `officeSales` − `sharedAmount` + `amount` = `officeSalesMonth`.
 - Visiting doctors earn no commission, are left out of `doctorsByBranch`, and come in `visitingDoctors` on the super admin dashboard. `byBranch` totals still include their work.
 
 ## Giving a doctor their own branch

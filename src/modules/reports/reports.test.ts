@@ -809,6 +809,21 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect(await figures()).toEqual(office);
     });
 
+    it('shows the office sales that belong to none of the listed doctors', async () => {
+      const lahore = async () =>
+        (await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', superAdmin)).body.data
+          .doctorsByBranch[0];
+      await AppDataSource.query('UPDATE sales SET doctor_recorded = true, doctor_id = NULL');
+      const unassigned = await lahore();
+      await AppDataSource.query('UPDATE sales SET doctor_recorded = false');
+      expect(unassigned.doctors[0].officeSales).toBe('0.00');
+      expect(unassigned.otherOfficeSales).toEqual({
+        amount: '2000.00',
+        sharedAmount: '0.00',
+        parts: [{ doctor: null, amount: '2000.00' }],
+      });
+    });
+
     it('limits the KPIs to a chosen period', async () => {
       const september = await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', admin);
       expect(september.body.data.period).toEqual({ from: '2026-09-01', to: '2026-09-30' });
@@ -839,6 +854,7 @@ describe('accounts, expenses, reports and dashboard', () => {
               onlineSales: '0.00',
             }),
           ],
+          otherOfficeSales: { amount: '0.00', sharedAmount: '0.00', parts: [] },
         },
       ]);
       expect(september.body.data.doctorsByBranch).toBeUndefined();
