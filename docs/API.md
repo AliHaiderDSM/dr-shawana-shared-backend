@@ -111,6 +111,7 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 - A sale stores `doctorId`. When the field is sent (even `null`), reports count the sale only for that doctor. When it is left out, as on all older sales, the sale counts for every doctor the patient has had an appointment with, and is reported as `estimated`. This applies to the commission of ordinary doctors too.
 - Dashboard sales revenue (`GET /branch/dashboard`, `daily-revenue`, `byBranch`, `onlineSales`) counts only approved payments of completed sales: fully paid, and for online orders also dispatched or delivered. Refunds of those sales are taken off. `booked-today` counts every payment on what was entered that day.
 - `charts.appointmentCount` (per month) and `daily-revenue` `appointmentCount` (per day) count appointments by their own date, up to today; `appointmentAmount` goes by payment date.
+- In `doctorsByBranch`, `officeSales` and `onlineSales` follow the same revenue rule for the doctor's patients in that branch. `patientSales` and `commission` count every sale by its own date, paid or not.
 - Visiting doctors earn no commission, are left out of `doctorsByBranch`, and come in `visitingDoctors` on the super admin dashboard. `byBranch` totals still include their work.
 
 ## Giving a doctor their own branch

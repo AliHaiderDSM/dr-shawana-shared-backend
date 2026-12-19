@@ -326,8 +326,25 @@ export const dashboardService = {
                 (SELECT COALESCE(SUM(ROUND((s.total - s.delivery_charge) * d.commission_percent / 100, 2)), 0) FROM sales s
                   WHERE s.deleted_at IS NULL AND s.date BETWEEN $1 AND $2
                     AND ${soldByDoctor('s', 'd')}
-                )::numeric(12,2)::text AS commission
+                )::numeric(12,2)::text AS commission,
+                sold.office::numeric(12,2)::text AS "officeSales",
+                sold.online::numeric(12,2)::text AS "onlineSales"
            FROM doctors d JOIN branches br ON br.id = d.branch_id
+           CROSS JOIN LATERAL (
+             SELECT COALESCE(SUM(t.amount) FILTER (WHERE t.sale_type = 'office'), 0) AS office,
+                    COALESCE(SUM(t.amount) FILTER (WHERE t.sale_type = 'online'), 0) AS online
+               FROM (
+                 SELECT s.sale_type, y.amount
+                   FROM sale_payments y JOIN sales s ON s.id = y.sale_id
+                  WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND y.branch_id = br.id
+                    AND y.date BETWEEN $1 AND $2 AND ${soldByDoctor('s', 'd')}
+                 UNION ALL
+                 SELECT s.sale_type, -r.refund_amount
+                   FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+                  WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.branch_id = br.id
+                    AND r.refund_date BETWEEN $1 AND $2 AND ${soldByDoctor('s', 'd')}
+               ) t
+           ) sold
           WHERE d.deleted_at IS NULL AND NOT d.visiting AND br.deleted_at IS NULL AND br.kind = 'branch'
           ORDER BY br.code, d.display_name`,
         [from, to],
@@ -405,7 +422,9 @@ export const dashboardService = {
       result.onlineSales = { name: online.name, code: online.code ?? 'ALC', amount: online.amount ?? '0' };
     if (doctors) {
       const active = doctors.filter(
-        (d) => Number(d.revenue) !== 0 || Number(d.commission) !== 0 || Number(d.appointments) > 0,
+        (d) =>
+          [d.revenue, d.commission, d.officeSales, d.onlineSales].some((v) => Number(v) !== 0) ||
+          Number(d.appointments) > 0,
       );
       const visited = (visiting ?? []).flatMap((v) => v.branches).filter((v) => v.active);
       const names = new Map([

@@ -775,6 +775,11 @@ describe('accounts, expenses, reports and dashboard', () => {
         const days = (await api('get', '/branch/dashboard/daily-revenue?month=2026-09', superAdmin)).body
           .data;
         const lahore = all.byBranch.find((b: { branch: string }) => b.branch === 'LHR');
+        const doctor = all.doctorsByBranch[0].doctors[0];
+        expect([doctor.officeSales, doctor.onlineSales]).toEqual([
+          lahore.officeSalesMonth,
+          lahore.onlineSalesMonth,
+        ]);
         return [
           all.sales.month.revenue,
           all.charts.salesAmount[8],
@@ -830,6 +835,8 @@ describe('accounts, expenses, reports and dashboard', () => {
               revenue: '5000.00',
               patientSales: '2000.00',
               commission: '80.00',
+              officeSales: '2000.00',
+              onlineSales: '0.00',
             }),
           ],
         },
