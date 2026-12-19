@@ -123,6 +123,10 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 - Online orders that still wait for dispatch from the old branch's own stock stay there.
 - The doctor stops being a visiting doctor. The moved ids are in `audit_logs` (`doctor`, `move_branch`).
 
+## One doctor on every old sale
+
+A sale saved without a doctor counts in full for every doctor the patient has an appointment with, so its commission is counted more than once. `npm run record:sale-doctors` previews the commission of each doctor before and after; `--apply` saves the doctor. Sales moved with a doctor get that doctor, the others the doctor of the patient's nearest visit. A sale of a patient with no visit stays without a doctor.
+
 ## Consultation rules
 
 - Section bodies follow `docs/CLINICAL_FIELDS.md` (OpenAPI schemas `Section_<key>`). A section save replaces the whole section; fields left out are stored as `null`.
