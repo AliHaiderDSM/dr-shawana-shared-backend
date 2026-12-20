@@ -351,7 +351,10 @@ export const dashboardService = {
                 SUM(m.amount)::numeric(12,2)::text AS amount,
                 COALESCE(SUM(m.amount) FILTER (WHERE m.kind = 'appointment'), 0)::numeric(12,2)::text AS "appointmentPay",
                 COALESCE(SUM(m.amount) FILTER (WHERE m.kind = 'office'), 0)::numeric(12,2)::text AS "officeSales",
-                COALESCE(SUM(m.amount) FILTER (WHERE m.kind = 'online'), 0)::numeric(12,2)::text AS "onlineSales"
+                COALESCE(SUM(m.amount) FILTER (WHERE m.kind = 'online'), 0)::numeric(12,2)::text AS "onlineSales",
+                (SELECT COUNT(*) FROM appointments a
+                  WHERE a.deleted_at IS NULL AND a.doctor_id = d.id AND a.branch_id = br.id
+                    AND a.date BETWEEN $1 AND $2)::int AS appointments
            FROM money m
            LEFT JOIN doctors d ON d.id = m.doctor_id
            LEFT JOIN branches home ON home.id = d.branch_id AND NOT d.visiting AND home.deleted_at IS NULL AND home.kind = 'branch'

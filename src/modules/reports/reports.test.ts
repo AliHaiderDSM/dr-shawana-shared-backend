@@ -835,8 +835,11 @@ describe('accounts, expenses, reports and dashboard', () => {
         appointmentPay: '5000.00',
         officeSales: '2000.00',
         onlineSales: '0.00',
+        appointments: expect.any(Number),
       };
       const own = await overview();
+      expect(own.contribution.branches[0].parts[0].appointments).toBe(own.appointments.month.count);
+      expect(own.appointments.month.count).toBeGreaterThan(0);
       expect(own.contribution).toEqual({
         total: '7000.00',
         branches: [{ branch: 'LHR', name: expect.any(String), amount: '7000.00', parts: [doctorPart] }],
