@@ -309,9 +309,27 @@ export const dashboardService = {
 
     let doctorRows: Promise<Row[]> | null = null;
     let officeSaleRows: Promise<AttributedSale[]> | null = null;
+    let billRows: Promise<Row[]> | null = null;
     let visitingRows: ReturnType<typeof visitingDoctorsService.figures> | null = null;
     if (!b && actor.role === 'super_admin' && region.clinic) {
       visitingRows = visitingDoctorsService.figures(from, to);
+      billRows = many(
+        `SELECT b."doctorId", b.branch, SUM(b.amount)::numeric(12,2)::text AS amount
+           FROM (
+             SELECT d.id AS "doctorId", s.total - s.delivery_charge AS amount,
+                    CASE WHEN ${COUNTED_SALE} AND NOT EXISTS (
+                           SELECT 1 FROM sale_payments y
+                            WHERE y.sale_id = s.id AND y.deleted_at IS NULL AND y.approved_at IS NULL)
+                         THEN br.code END AS branch
+               FROM sales s
+               JOIN branches br ON br.id = s.branch_id
+               JOIN doctors d ON d.deleted_at IS NULL AND ${soldByDoctor('s', 'd')}
+              WHERE s.deleted_at IS NULL AND s.date BETWEEN $1 AND $2
+           ) b
+          GROUP BY 1, 2 HAVING SUM(b.amount) <> 0
+          ORDER BY b.branch NULLS LAST`,
+        [from, to],
+      );
       officeSaleRows = AppDataSource.query(
         `SELECT br.code AS branch, t.amount::numeric(12,2)::text AS amount, COALESCE(seen.doctors, '[]') AS doctors
            FROM (
@@ -390,6 +408,7 @@ export const dashboardService = {
       online,
       visiting,
       officeSales,
+      bills,
     ] = await Promise.all([
       counts,
       salesToday,
@@ -405,6 +424,7 @@ export const dashboardService = {
       onlineTotal,
       visitingRows,
       officeSaleRows,
+      billRows,
     ]);
 
     result.counts = countsRow;
@@ -463,7 +483,12 @@ export const dashboardService = {
         return {
           branch: code,
           name: names.get(code),
-          doctors: rows.map(({ branch: _b, branchName: _n, ...d }) => d),
+          doctors: rows.map(({ branch: _b, branchName: _n, ...d }) => ({
+            ...d,
+            bills: (bills ?? [])
+              .filter((bill) => bill.doctorId === d.doctorId)
+              .map(({ branch, amount }) => ({ branch, amount })),
+          })),
           otherOfficeSales: splitOfficeSales(
             (officeSales ?? []).filter((sale) => sale.branch === code),
             new Set(rows.filter((d) => Number(d.revenue) > 0).map((d) => d.doctorId as string)),

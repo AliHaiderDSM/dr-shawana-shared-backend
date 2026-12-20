@@ -809,6 +809,22 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect(await figures()).toEqual(office);
     });
 
+    it('splits the bills of a doctor by branch and by whether they are completed', async () => {
+      const bills = async () =>
+        (await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', superAdmin)).body.data
+          .doctorsByBranch[0].doctors[0].bills;
+      await AppDataSource.query('UPDATE sale_payments SET approved_at = NULL');
+      const unapproved = await bills();
+      await AppDataSource.query('UPDATE sale_payments SET approved_at = created_at');
+      expect(unapproved).toEqual([{ branch: null, amount: '2000.00' }]);
+
+      const [islamabad] = await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISB'`);
+      await AppDataSource.query('UPDATE sales SET branch_id = $1', [islamabad.id]);
+      const elsewhere = await bills();
+      await AppDataSource.query('UPDATE sales SET branch_id = $1', [lahoreId]);
+      expect(elsewhere).toEqual([{ branch: 'ISB', amount: '2000.00' }]);
+    });
+
     it('shows the office sales that belong to none of the listed doctors', async () => {
       const lahore = async () =>
         (await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', superAdmin)).body.data
@@ -852,6 +868,7 @@ describe('accounts, expenses, reports and dashboard', () => {
               commission: '80.00',
               officeSales: '2000.00',
               onlineSales: '0.00',
+              bills: [{ branch: 'LHR', amount: '2000.00' }],
             }),
           ],
           otherOfficeSales: { amount: '0.00', sharedAmount: '0.00', parts: [] },
