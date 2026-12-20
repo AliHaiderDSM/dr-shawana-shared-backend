@@ -310,9 +310,43 @@ export const dashboardService = {
     let doctorRows: Promise<Row[]> | null = null;
     let officeSaleRows: Promise<AttributedSale[]> | null = null;
     let billRows: Promise<Row[]> | null = null;
+    let comparisonRows: Promise<Row[]> | null = null;
     let visitingRows: ReturnType<typeof visitingDoctorsService.figures> | null = null;
     if (!b && actor.role === 'super_admin' && region.clinic) {
       visitingRows = visitingDoctorsService.figures(from, to);
+      comparisonRows = many(
+        `SELECT d.id AS "doctorId", d.display_name AS doctor, br.code AS branch,
+                seen.count AS appointments,
+                paid.amount::numeric(12,2)::text AS "appointmentPay",
+                sold.office::numeric(12,2)::text AS "officeSales",
+                sold.online::numeric(12,2)::text AS "onlineSales"
+           FROM doctors d JOIN branches br ON br.id = d.branch_id
+           CROSS JOIN LATERAL (
+             SELECT COUNT(*)::int AS count FROM appointments a
+              WHERE a.deleted_at IS NULL AND a.doctor_id = d.id AND a.date BETWEEN $1 AND $2
+           ) seen
+           CROSS JOIN LATERAL (
+             SELECT COALESCE(SUM(y.amount), 0) AS amount
+               FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
+              WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND a.doctor_id = d.id AND y.date BETWEEN $1 AND $2
+           ) paid
+           CROSS JOIN LATERAL (
+             SELECT COALESCE(SUM(t.amount) FILTER (WHERE t.sale_type = 'office'), 0) AS office,
+                    COALESCE(SUM(t.amount) FILTER (WHERE t.sale_type = 'online'), 0) AS online
+               FROM (
+                 SELECT s.sale_type, y.amount
+                   FROM sale_payments y JOIN sales s ON s.id = y.sale_id
+                  WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND y.date BETWEEN $1 AND $2 AND ${soldByDoctor('s', 'd')}
+                 UNION ALL
+                 SELECT s.sale_type, -r.refund_amount
+                   FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+                  WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.refund_date BETWEEN $1 AND $2 AND ${soldByDoctor('s', 'd')}
+               ) t
+           ) sold
+          WHERE d.deleted_at IS NULL AND (seen.count > 0 OR paid.amount <> 0 OR sold.office <> 0 OR sold.online <> 0)
+          ORDER BY d.display_name`,
+        [from, to],
+      );
       billRows = many(
         `SELECT b."doctorId", b.branch, SUM(b.amount)::numeric(12,2)::text AS amount
            FROM (
@@ -409,6 +443,7 @@ export const dashboardService = {
       visiting,
       officeSales,
       bills,
+      comparison,
     ] = await Promise.all([
       counts,
       salesToday,
@@ -425,6 +460,7 @@ export const dashboardService = {
       visitingRows,
       officeSaleRows,
       billRows,
+      comparisonRows,
     ]);
 
     result.counts = countsRow;
@@ -496,6 +532,7 @@ export const dashboardService = {
         };
       });
     }
+    if (comparison) result.doctorComparison = comparison;
     if (visiting?.length) result.visitingDoctors = visiting;
     return result;
   },

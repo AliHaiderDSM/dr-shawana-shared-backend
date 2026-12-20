@@ -113,6 +113,7 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 - `charts.appointmentCount` (per month) and `daily-revenue` `appointmentCount` (per day) count appointments by their own date, up to today; `appointmentAmount` goes by payment date.
 - In `doctorsByBranch`, `officeSales` and `onlineSales` follow the same revenue rule for the doctor's patients in that branch. `patientSales` and `commission` count every sale by its own date in any branch, paid or not; `bills` splits `patientSales` by the branch of the sale, with `branch: null` for sales that are not completed yet (unpaid, not approved or not dispatched).
 - `doctorsByBranch[].otherOfficeSales` explains the rest of `officeSalesMonth`. `amount` is the sales of none of the doctors who have appointment pay in the period, split in `parts` by doctor (`null` = no doctor); `sharedAmount` is what is counted under more than one of them. Listed doctors' `officeSales` − `sharedAmount` + `amount` = `officeSalesMonth`.
+- `doctorComparison` (super admin, all branches) gives each doctor's appointment pay and office / online sales over every branch, by the same revenue rule. Visiting doctors are included.
 - Visiting doctors earn no commission, are left out of `doctorsByBranch`, and come in `visitingDoctors` on the super admin dashboard. `byBranch` totals still include their work.
 
 ## Giving a doctor their own branch
