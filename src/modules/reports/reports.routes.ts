@@ -196,8 +196,8 @@ reportsRouter.get(
   requirePermission('sales.view'),
   validate({ query: topProductsQuerySchema }),
   async (req, res) => {
-    const { range } = validQuery(req, topProductsQuerySchema);
-    sendOk(res, await dashboardService.topProducts(await scopeOf(req), range));
+    const { range, date } = validQuery(req, topProductsQuerySchema);
+    sendOk(res, await dashboardService.topProducts(await scopeOf(req), range, date));
   },
 );
 
@@ -207,7 +207,8 @@ reportsRouter.get(
   requireRole('super_admin'),
   validate({ query: bookedTodayQuerySchema }),
   async (req, res) => {
-    sendOk(res, await dashboardService.bookedToday(req.branchId ?? null));
+    const { date } = validQuery(req, bookedTodayQuerySchema);
+    sendOk(res, await dashboardService.bookedToday(req.branchId ?? null, date));
   },
 );
 

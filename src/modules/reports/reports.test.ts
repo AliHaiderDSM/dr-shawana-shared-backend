@@ -723,7 +723,19 @@ describe('accounts, expenses, reports and dashboard', () => {
         AppDataSource.query(`UPDATE sales SET created_at = created_at ${interval}`);
       await shift("- interval '1 day'");
       const moved = await booked();
+      const yesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(
+        Date.now() - 86_400_000,
+      );
+      const earlier = await booked(superAdmin, `?date=${yesterday}`);
       await shift("+ interval '1 day'");
+      expect(earlier.body.data).toMatchObject({
+        date: yesterday,
+        salesAmount: '2000.00',
+        appointmentsAmount: '0.00',
+        yesterdayAmount: '0.00',
+      });
+      expect((await booked(superAdmin, '?date=2999-01-01')).body.data.date).toBe(all.body.data.date);
+      expect((await booked(superAdmin, '?date=19-12-2026')).status).toBe(400);
       expect(moved.body.data).toMatchObject({ salesAmount: '0.00', yesterdayAmount: '2000.00' });
       expect((await booked(admin)).status).toBe(403);
     });
@@ -763,6 +775,22 @@ describe('accounts, expenses, reports and dashboard', () => {
         expect(year.items[0]).toMatchObject({ product: 'Serum' });
         expect(Number(year.items[0].qty)).toBeGreaterThan(0);
       }
+      const september = (await top(superAdmin, 'month&date=2026-09-15')).body.data;
+      expect(september).toMatchObject({ from: '2026-09-01', to: '2026-09-30' });
+      expect(september.items[0]).toMatchObject({ product: 'Serum' });
+      expect((await top(superAdmin, 'month&date=2026-08-15')).body.data).toMatchObject({
+        to: '2026-08-31',
+        items: [],
+      });
+      expect((await top(admin, 'today&date=2026-09-15')).body.data).toMatchObject({
+        from: '2026-09-15',
+        to: '2026-09-15',
+      });
+      expect((await top(admin, 'year&date=2025-02-01')).body.data).toMatchObject({
+        from: '2025-01-01',
+        to: '2025-12-31',
+      });
+      expect((await top(admin, 'today&date=2999-01-01')).body.data.to).toBe(day);
       expect((await top(admin, 'week')).status).toBe(400);
       expect((await top(doctorUser, 'month')).status).toBe(403);
     });

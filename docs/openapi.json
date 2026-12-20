@@ -75411,7 +75411,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "The six most sold products by units: today, this month or this year (all branches for the Super Admin without ?branchId=)",
+        "summary": "The six most sold products by units in one day, month or year, by default the current one (all branches for the Super Admin without ?branchId=)",
         "parameters": [
           {
             "schema": {
@@ -75422,11 +75422,23 @@
                 "year"
               ],
               "default": "month",
-              "description": "today, this month or this year"
+              "description": "One day (today), one month or one year, around `date`"
             },
             "required": false,
-            "description": "today, this month or this year",
+            "description": "One day (today), one month or one year, around `date`",
             "name": "range",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "A day in the day, month or year to show (default, and for a later date: today)"
+            },
+            "required": false,
+            "description": "A day in the day, month or year to show (default, and for a later date: today)",
+            "name": "date",
             "in": "query"
           },
           {
@@ -75522,8 +75534,20 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Super Admin: sales and appointments entered today, whatever their own date, with the money received on them, per branch (yesterdayAmount is the same figure for the day before)",
+        "summary": "Super Admin: sales and appointments entered today or on ?date=, whatever their own date, with the money received on them, per branch (yesterdayAmount is the same figure for the day before)",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "The day to show (default, and for a later date: today)"
+            },
+            "required": false,
+            "description": "The day to show (default, and for a later date: today)",
+            "name": "date",
+            "in": "query"
+          },
           {
             "schema": {
               "type": "string",

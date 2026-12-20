@@ -120,7 +120,12 @@ export const dashboardQuerySchema = z
     path: ['to'],
   });
 
-export const bookedTodayQuerySchema = z.object({ branchId: z.uuid().optional() });
+export const bookedTodayQuerySchema = z.object({
+  date: dateInput
+    .optional()
+    .openapi({ description: 'The day to show (default, and for a later date: today)' }),
+  branchId: z.uuid().optional(),
+});
 
 export const dailyRevenueQuerySchema = z.object({
   month: z
@@ -185,7 +190,10 @@ export const topProductsQuerySchema = z.object({
   range: z
     .enum(['today', 'month', 'year'])
     .default('month')
-    .openapi({ description: 'today, this month or this year' }),
+    .openapi({ description: 'One day (today), one month or one year, around `date`' }),
+  date: dateInput.optional().openapi({
+    description: 'A day in the day, month or year to show (default, and for a later date: today)',
+  }),
   branchId: z.uuid().optional(),
 });
 
@@ -408,7 +416,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/dashboard/top-products',
   summary:
-    'The six most sold products by units: today, this month or this year (all branches for the Super Admin without ?branchId=)',
+    'The six most sold products by units in one day, month or year, by default the current one (all branches for the Super Admin without ?branchId=)',
   request: { query: topProductsQuerySchema },
   responses: {
     200: { description: 'Top products', ...jsonContent(dataEnvelope(z.record(z.string(), z.unknown()))) },
@@ -421,7 +429,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/dashboard/booked-today',
   summary:
-    'Super Admin: sales and appointments entered today, whatever their own date, with the money received on them, per branch (yesterdayAmount is the same figure for the day before)',
+    'Super Admin: sales and appointments entered today or on ?date=, whatever their own date, with the money received on them, per branch (yesterdayAmount is the same figure for the day before)',
   request: { query: bookedTodayQuerySchema },
   responses: {
     200: {

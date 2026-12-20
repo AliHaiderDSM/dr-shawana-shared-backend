@@ -60,9 +60,25 @@ function branchContribution(rows: Row[]) {
 export const TOP_PRODUCT_RANGES = ['today', 'month', 'year'] as const;
 export type TopProductRange = (typeof TOP_PRODUCT_RANGES)[number];
 
+const dayOrToday = (date: string | undefined) => {
+  const day = today();
+  return date && date < day ? date : day;
+};
+
+function rangeAround(range: TopProductRange, date: string) {
+  if (range === 'today') return { from: date, to: date };
+  const [year, month] = date.split('-').map(Number) as [number, number];
+  const end =
+    range === 'year' ? `${year}-12-31` : new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return {
+    from: range === 'year' ? `${year}-01-01` : `${date.slice(0, 7)}-01`,
+    to: dayOrToday(end),
+  };
+}
+
 export const dashboardService = {
-  async bookedToday(branchId: string | null) {
-    const date = today();
+  async bookedToday(branchId: string | null, onDate?: string) {
+    const date = dayOrToday(onDate);
     const rows = await many(
       `SELECT br.code AS branch, br.name,
               (SELECT COUNT(*) FROM sales s
@@ -88,10 +104,8 @@ export const dashboardService = {
     };
   },
 
-  async topProducts(scope: ReportScope, range: TopProductRange) {
-    const day = today();
-    const from =
-      range === 'today' ? day : range === 'month' ? `${day.slice(0, 7)}-01` : `${day.slice(0, 4)}-01-01`;
+  async topProducts(scope: ReportScope, range: TopProductRange, date?: string) {
+    const { from, to } = rangeAround(range, dayOrToday(date));
     const rows = await many(
       `SELECT pr.name AS product, SUM(si.qty)::numeric(12,3)::text AS qty
          FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN products pr ON pr.id = si.product_id
@@ -100,9 +114,9 @@ export const dashboardService = {
         GROUP BY pr.name
         ORDER BY SUM(si.qty) DESC, pr.name
         LIMIT 6`,
-      [scope.branchId, from, day],
+      [scope.branchId, from, to],
     );
-    return { range, from, to: day, items: rows.map((r) => ({ product: r.product, qty: r.qty })) };
+    return { range, from, to, items: rows.map((r) => ({ product: r.product, qty: r.qty })) };
   },
 
   async dailyRevenue(actor: Actor, scope: ReportScope, month: string) {
