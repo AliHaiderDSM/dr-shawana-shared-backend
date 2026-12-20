@@ -122,4 +122,29 @@ describe('recording one doctor on every old sale', () => {
     expect(total).toBe(Number(done.commissionAfter));
     expect((await recordSaleDoctors(AppDataSource)).recorded).toBe(0);
   });
+
+  it('fills sales saved without a doctor from the last visit, only when asked', async () => {
+    await AppDataSource.query(
+      `UPDATE sales SET doctor_id = NULL, doctor_recorded = true WHERE date IN ('2026-02-10', '2026-03-10')`,
+    );
+    const noDoctor = async () => {
+      const response = await request(app)
+        .get('/api/v1/branch/reports/doctor-sales?doctorId=none')
+        .set(bearer(admin));
+      return response.body.data.rows
+        .map((r: Record<string, string>) => [r.doctor, r.date, r.patient, r.lastVisitDoctor, r.commission])
+        .sort();
+    };
+    expect(await noDoctor()).toEqual([
+      ['No doctor', '2026-02-10', 'Ali', 'Dr A', '0.00'],
+      ['No doctor', '2026-02-10', 'Walk In', null, '0.00'],
+      ['No doctor', '2026-03-10', 'Ali', 'Dr B', '0.00'],
+    ]);
+    expect(await recordSaleDoctors(AppDataSource, { apply: true })).toMatchObject({ recorded: 0, filled: 0 });
+    expect(await noDoctor()).toHaveLength(3);
+    expect(await recordSaleDoctors(AppDataSource, { apply: true, fillEmpty: true })).toMatchObject({
+      filled: 2,
+    });
+    expect(await noDoctor()).toEqual([['No doctor', '2026-02-10', 'Walk In', null, '0.00']]);
+  });
 });

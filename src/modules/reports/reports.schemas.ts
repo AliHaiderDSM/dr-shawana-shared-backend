@@ -68,9 +68,14 @@ export const appointmentPaymentsReportQuerySchema = appointmentsReportQuerySchem
   accountSheetId: z.uuid().optional(),
 });
 
+export const NO_DOCTOR = 'none';
+
 export const doctorSalesQuerySchema = z.object({
   ...base,
-  doctorId: z.uuid().optional(),
+  doctorId: z
+    .union([z.uuid(), z.literal(NO_DOCTOR)])
+    .optional()
+    .openapi({ description: '`none` lists the sales that count for no doctor' }),
   productId: z.uuid().optional(),
   saleType: z.enum(SALE_TYPES).optional(),
 });

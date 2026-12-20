@@ -232,8 +232,21 @@ export const doctorsService = {
     return toDoctorDto(await getDoctor(doctor.branchId, doctor.id));
   },
 
-  async assertSells(branchId: string, id: string, manager: EntityManager) {
-    const doctor = await getWorkingDoctor(branchId, id, manager);
+  async seenBy(patientId: string, manager?: EntityManager) {
+    return repo(Doctor, manager)
+      .createQueryBuilder('doc')
+      .where(
+        `EXISTS (SELECT 1 FROM appointments a WHERE a.doctor_id = doc.id AND a.patient_id = :patientId
+                    AND a.deleted_at IS NULL AND a.status <> 'cancelled')`,
+        { patientId },
+      )
+      .orderBy('doc.displayName', 'ASC')
+      .getMany();
+  },
+
+  async assertSells(branchId: string, id: string, patientId: string, manager: EntityManager) {
+    const seen = (await this.seenBy(patientId, manager)).find((d) => d.id === id);
+    const doctor = seen ?? (await getWorkingDoctor(branchId, id, manager));
     if (doctor.status !== 'active') throw AppError.badRequest('This doctor is inactive');
   },
 

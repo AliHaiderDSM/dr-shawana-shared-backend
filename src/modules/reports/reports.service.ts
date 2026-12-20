@@ -9,6 +9,7 @@ import { Consultation } from '../consultations/consultation.entity';
 import { mrsScores } from '../consultations/section-schemas';
 import { PrescriptionItem } from '../prescriptions/prescription-item.entity';
 import {
+  NO_DOCTOR,
   type AccountsBalanceQuery,
   type AppointmentPaymentsReportQuery,
   type AppointmentsReportQuery,
@@ -22,7 +23,7 @@ import {
   type BranchStockQuery,
 } from './reports.schemas';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
-import { soldByDoctor } from '../doctors/doctor-visits';
+import { lastVisitDoctorId, soldByDoctor } from '../doctors/doctor-visits';
 import { phoneLike } from '../patients/phone';
 import { productFamily } from '../products/product-family';
 import { saleReplacements, saleSummaries } from '../returns/sale-links';
@@ -977,23 +978,26 @@ export const reportsService = {
   },
 
   async doctorSales(scope: ReportScope, q: DoctorSalesQuery) {
+    const none = q.doctorId === NO_DOCTOR;
     const f = scoped(scope, 's.branch_id')
       .add('s.deleted_at IS NULL')
-      .add('d.deleted_at IS NULL')
       .period('s.date', q)
       .when(scope.doctorId, 'd.id = ?', scope.doctorId)
-      .when(q.doctorId, 'd.id = ?', q.doctorId)
+      .when(!none && q.doctorId, 'd.id = ?', q.doctorId)
       .when(q.saleType, 's.sale_type = ?', q.saleType);
+    if (none) f.add('d.id IS NULL');
     const productParam = f.params.length + 1;
     const rows = await query(
-      `SELECT b.code AS branch, d.display_name AS doctor, ${DOCTOR_COMMISSION}::text AS "commissionPercent",
+      `SELECT s.id, s.branch_id AS "branchId", b.code AS branch, COALESCE(d.display_name, 'No doctor') AS doctor,
+              COALESCE(${DOCTOR_COMMISSION}, 0)::text AS "commissionPercent",
+              (SELECT v.display_name FROM doctors v WHERE v.id = ${lastVisitDoctorId('s')}) AS "lastVisitDoctor",
               s.invoice_no AS "invoiceNo", to_char(s.date, 'YYYY-MM-DD') AS date, p.name AS patient, p.phone,
               s.sale_type::text AS "saleType",
               SUM(si.qty)::numeric(12,3)::text AS qty, s.discount_amount::text AS discount, s.total::text AS total,
-              ROUND((s.total - s.delivery_charge) * ${DOCTOR_COMMISSION} / 100, 2)::numeric(12,2)::text AS commission
+              COALESCE(ROUND((s.total - s.delivery_charge) * ${DOCTOR_COMMISSION} / 100, 2), 0)::numeric(12,2)::text AS commission
          FROM sales s
-         JOIN doctors d
-           ON ${soldByDoctor('s', 'd')}
+         ${none ? 'LEFT JOIN' : 'JOIN'} doctors d
+           ON d.deleted_at IS NULL AND ${soldByDoctor('s', 'd')}
          JOIN patients p ON p.id = s.patient_id
          JOIN sale_items si ON si.sale_id = s.id AND si.deleted_at IS NULL
           AND ($${productParam}::uuid IS NULL OR si.product_id IN (${productFamily(`$${productParam}`)}))
@@ -1014,6 +1018,7 @@ export const reportsService = {
         { key: 'saleType', label: 'Sale Type' },
         { key: 'patient', label: 'Customer' },
         { key: 'phone', label: 'Phone' },
+        ...(none ? [{ key: 'lastVisitDoctor', label: 'Last Visit Doctor' }] : []),
         { key: 'qty', label: 'Qty' },
         { key: 'discount', label: 'Discount' },
         { key: 'total', label: 'Total' },

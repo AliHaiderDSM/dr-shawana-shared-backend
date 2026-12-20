@@ -1,5 +1,6 @@
 import { type DataSource, type EntityManager } from 'typeorm';
 import { auditService } from '../audit/audit.service';
+import { lastVisitDoctorId } from './doctor-visits';
 
 export interface DoctorCommissionChange {
   doctor: string;
@@ -14,6 +15,7 @@ export interface DoctorCommissionChange {
 export interface RecordSaleDoctorsResult {
   saved: boolean;
   recorded: number;
+  filled: number;
   countedTwice: number;
   withoutVisit: number;
   commissionBefore: string;
@@ -39,6 +41,12 @@ const ASSIGNED_SALES = `
             LIMIT 1)) AS doctor_id
     FROM sales s LEFT JOIN moved m ON m.sale_id = s.id::text
    WHERE s.deleted_at IS NULL AND NOT s.doctor_recorded`;
+
+const FILL_EMPTY_SALES = `
+  INSERT INTO assigned_sales (sale_id, doctor_id)
+  SELECT s.id, ${lastVisitDoctorId('s')} FROM sales s
+   WHERE s.deleted_at IS NULL AND s.doctor_recorded AND s.doctor_id IS NULL
+     AND ${lastVisitDoctorId('s')} IS NOT NULL`;
 
 const COUNTED_BEFORE = `
   CREATE TEMP TABLE counted_before ON COMMIT DROP AS
@@ -85,12 +93,14 @@ async function count(manager: EntityManager, sql: string) {
 
 export async function recordSaleDoctors(
   source: DataSource,
-  options: { apply?: boolean } = {},
+  options: { apply?: boolean; fillEmpty?: boolean } = {},
 ): Promise<RecordSaleDoctorsResult> {
   let result: RecordSaleDoctorsResult | undefined;
   try {
     await source.transaction(async (em) => {
       await em.query(ASSIGNED_SALES);
+      const recorded = await count(em, 'assigned_sales WHERE doctor_id IS NOT NULL');
+      if (options.fillEmpty) await em.query(FILL_EMPTY_SALES);
       await em.query(COUNTED_BEFORE);
       await em.query(
         `UPDATE sales s SET doctor_id = a.doctor_id, doctor_recorded = true, updated_at = now()
@@ -100,7 +110,8 @@ export async function recordSaleDoctors(
       const rows = (await em.query(CHANGES)) as ChangeRow[];
       result = {
         saved: Boolean(options.apply),
-        recorded: await count(em, 'assigned_sales WHERE doctor_id IS NOT NULL'),
+        recorded,
+        filled: (await count(em, 'assigned_sales WHERE doctor_id IS NOT NULL')) - recorded,
         countedTwice: await count(
           em,
           '(SELECT 1 FROM counted_before GROUP BY sale_id HAVING COUNT(*) > 1) x',

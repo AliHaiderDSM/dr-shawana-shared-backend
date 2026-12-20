@@ -770,18 +770,22 @@ export const salesService = {
   },
 
   async doctors(branchId: string, patientId?: string) {
-    const doctors = (await doctorsService.options(branchId)).map(({ id, name, visiting }) => ({
+    const working = (await doctorsService.options(branchId)).map(({ id, name, visiting }) => ({
       id,
       name,
       visiting,
     }));
+    const elsewhere = (patientId ? await doctorsService.seenBy(patientId) : [])
+      .filter((d) => d.status === 'active' && !working.some((w) => w.id === d.id))
+      .map((d) => ({ id: d.id, name: d.displayName, visiting: d.visiting }));
+    const doctors = [...working, ...elsewhere];
     const [seen] = patientId
       ? ((await AppDataSource.query(
           `SELECT doctor_id AS id FROM appointments
             WHERE patient_id = $1 AND deleted_at IS NULL AND status::text <> 'cancelled'
               AND doctor_id = ANY($2::uuid[])
-            ORDER BY date DESC, time_from DESC LIMIT 1`,
-          [patientId, doctors.map((d) => d.id)],
+            ORDER BY (date <= $3::date) DESC, abs(date - $3::date), time_from DESC LIMIT 1`,
+          [patientId, doctors.map((d) => d.id), today()],
         )) as { id: string }[])
       : [];
     return { doctors, suggestedDoctorId: seen?.id ?? null };
@@ -1044,7 +1048,7 @@ export const salesService = {
         const patient = input.patient
           ? await patientsService.createRecord(actor, branchId, input.patient, em)
           : await patientsService.require(input.patientId as string, em);
-        if (input.doctorId) await doctorsService.assertSells(branchId, input.doctorId, em);
+        if (input.doctorId) await doctorsService.assertSells(branchId, input.doctorId, patient.id, em);
         const lines = await resolveLines(branchId, input.items, em, fulfiller?.id ?? branchId);
         const received = input.payments.reduce((sum, p) => sum.plus(p.amount), new Decimal(0));
         const totals = saleTotals(
@@ -1213,7 +1217,7 @@ export const salesService = {
         sale.patientCity = patient.city;
       }
       if (input.doctorId && input.doctorId !== sale.doctorId)
-        await doctorsService.assertSells(branchId, input.doctorId, em);
+        await doctorsService.assertSells(branchId, input.doctorId, input.patientId ?? sale.patientId, em);
       if (input.doctorId !== undefined) sale.doctorRecorded = true;
       const { items: _items, discountPercent, discountRequestId, ...fields } = input;
       const earlier = {

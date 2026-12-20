@@ -74059,10 +74059,22 @@
           },
           {
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ],
+              "description": "`none` lists the sales that count for no doctor"
             },
             "required": false,
+            "description": "`none` lists the sales that count for no doctor",
             "name": "doctorId",
             "in": "query"
           },

@@ -26,6 +26,13 @@ export const saleDoctorId = (sale: string) =>
       ORDER BY (a.date <= ${sale}.date) DESC, abs(a.date - ${sale}.date), a.time_from DESC, a.id
       LIMIT 1) END`;
 
+export const lastVisitDoctorId = (sale: string) =>
+  `(SELECT a.doctor_id FROM appointments a
+     WHERE a.patient_id = ${sale}.patient_id AND a.deleted_at IS NULL AND a.status <> 'cancelled'
+       AND a.date <= ${sale}.date
+     ORDER BY a.date DESC, a.time_from DESC, a.id
+     LIMIT 1)`;
+
 export async function visitsOf(
   doctorIds: string[],
   options: { endingFrom?: string; manager?: EntityManager } = {},

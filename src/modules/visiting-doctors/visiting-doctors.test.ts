@@ -202,6 +202,34 @@ describe('visiting doctors', () => {
     expect(foreign.status).toBe(404);
   });
 
+  it('suggests the doctor of the last visit even when they work in another branch', async () => {
+    const customer = (
+      await api('post', '/branch/patients', lahoreAdmin).send({
+        name: 'Zara',
+        phone: '923331110003',
+        city: 'Lahore',
+      })
+    ).body.data.id as string;
+    const visit = await book(
+      lahoreAdmin,
+      { patientId: customer, doctorId: residentDoctorId, timeFrom: '15:00', timeTo: '15:30' },
+      lahoreId,
+    );
+    expect(visit.status).toBe(201);
+    const offered = (await api('get', `/branch/sales/doctors?patientId=${customer}`, karachiAdmin)).body.data;
+    expect(offered.suggestedDoctorId).toBe(residentDoctorId);
+    expect(offered.doctors.map((d: { name: string }) => d.name)).toEqual(['Dr Visiting', 'Dr Resident']);
+
+    const sold = await sell(karachiAdmin, karachiId, { patientId: customer, doctorId: residentDoctorId });
+    expect(sold.status).toBe(201);
+    expect(sold.body.data.doctor).toEqual({ id: residentDoctorId, name: 'Dr Resident' });
+    await api('delete', `/branch/sales/${sold.body.data.id}`, karachiAdmin);
+    await AppDataSource.query('UPDATE sales SET deleted_at = now() WHERE id = $1', [sold.body.data.id]);
+    await AppDataSource.query('UPDATE appointments SET deleted_at = now() WHERE id = $1', [
+      visit.body.data.id,
+    ]);
+  });
+
   it('counts a sale for the saved doctor, and estimates only when none was saved', async () => {
     const saved = await sell(karachiAdmin, karachiId, {
       patientId: otherPatientId,
