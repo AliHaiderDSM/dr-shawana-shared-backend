@@ -4,7 +4,7 @@ import { Decimal, toMoney } from '../../database/transformers';
 import { type Actor } from '../../lib/actor';
 import { hasPermission } from '../../lib/permissions';
 import { CLINIC_TIME_ZONE, today } from '../../lib/validation';
-import { soldByDoctor } from '../doctors/doctor-visits';
+import { saleDoctorId, soldByDoctor } from '../doctors/doctor-visits';
 import { visitingDoctorsService } from '../visiting-doctors/visiting-doctors.service';
 import { type AttributedSale, splitOfficeSales } from './office-sales-split';
 import { type ReportScope } from './reports.service';
@@ -37,6 +37,25 @@ const appointmentMoney = (entered: string) => `(
 const COUNTED_SALE = `s.deleted_at IS NULL AND s.payment_status = 'paid'
   AND (s.sale_type = 'office' OR s.delivery_status IN ('dispatched', 'delivered'))`;
 const COUNTED_PAYMENT = 'y.deleted_at IS NULL AND y.approved_at IS NOT NULL';
+
+function branchContribution(rows: Row[]) {
+  const codes = [...new Set(rows.map((r) => r.branch))];
+  const branches = codes.map((code) => {
+    const own = rows.filter((r) => r.branch === code);
+    return {
+      branch: code,
+      name: own[0]!.name,
+      amount: own.reduce((sum, r) => sum.plus(r.amount ?? 0), new Decimal(0)),
+      parts: own.map(({ branch: _b, name: _n, ...part }) => part),
+    };
+  });
+  return {
+    total: toMoney(branches.reduce((sum, b) => sum.plus(b.amount), new Decimal(0))),
+    branches: branches
+      .sort((a, b) => b.amount.comparedTo(a.amount))
+      .map((b) => ({ ...b, amount: toMoney(b.amount) })),
+  };
+}
 
 export const TOP_PRODUCT_RANGES = ['today', 'month', 'year'] as const;
 export type TopProductRange = (typeof TOP_PRODUCT_RANGES)[number];
@@ -310,41 +329,36 @@ export const dashboardService = {
     let doctorRows: Promise<Row[]> | null = null;
     let officeSaleRows: Promise<AttributedSale[]> | null = null;
     let billRows: Promise<Row[]> | null = null;
-    let comparisonRows: Promise<Row[]> | null = null;
+    let contributionRows: Promise<Row[]> | null = null;
     let visitingRows: ReturnType<typeof visitingDoctorsService.figures> | null = null;
     if (!b && actor.role === 'super_admin' && region.clinic) {
       visitingRows = visitingDoctorsService.figures(from, to);
-      comparisonRows = many(
-        `SELECT d.id AS "doctorId", d.display_name AS doctor, br.code AS branch,
-                seen.count AS appointments,
-                paid.amount::numeric(12,2)::text AS "appointmentPay",
-                sold.office::numeric(12,2)::text AS "officeSales",
-                sold.online::numeric(12,2)::text AS "onlineSales"
-           FROM doctors d JOIN branches br ON br.id = d.branch_id
-           CROSS JOIN LATERAL (
-             SELECT COUNT(*)::int AS count FROM appointments a
-              WHERE a.deleted_at IS NULL AND a.doctor_id = d.id AND a.date BETWEEN $1 AND $2
-           ) seen
-           CROSS JOIN LATERAL (
-             SELECT COALESCE(SUM(y.amount), 0) AS amount
-               FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
-              WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND a.doctor_id = d.id AND y.date BETWEEN $1 AND $2
-           ) paid
-           CROSS JOIN LATERAL (
-             SELECT COALESCE(SUM(t.amount) FILTER (WHERE t.sale_type = 'office'), 0) AS office,
-                    COALESCE(SUM(t.amount) FILTER (WHERE t.sale_type = 'online'), 0) AS online
-               FROM (
-                 SELECT s.sale_type, y.amount
-                   FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-                  WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND y.date BETWEEN $1 AND $2 AND ${soldByDoctor('s', 'd')}
-                 UNION ALL
-                 SELECT s.sale_type, -r.refund_amount
-                   FROM sale_returns r JOIN sales s ON s.id = r.sale_id
-                  WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.refund_date BETWEEN $1 AND $2 AND ${soldByDoctor('s', 'd')}
-               ) t
-           ) sold
-          WHERE d.deleted_at IS NULL AND (seen.count > 0 OR paid.amount <> 0 OR sold.office <> 0 OR sold.online <> 0)
-          ORDER BY d.display_name`,
+      contributionRows = many(
+        `WITH money AS (
+           SELECT y.branch_id, s.sale_type::text AS kind, y.amount, ${saleDoctorId('s')} AS doctor_id
+             FROM sale_payments y JOIN sales s ON s.id = y.sale_id
+            WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND y.date BETWEEN $1 AND $2
+           UNION ALL
+           SELECT r.branch_id, s.sale_type::text, -r.refund_amount, ${saleDoctorId('s')}
+             FROM sale_returns r JOIN sales s ON s.id = r.sale_id
+            WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.refund_amount > 0 AND r.refund_date BETWEEN $1 AND $2
+           UNION ALL
+           SELECT y.branch_id, 'appointment', y.amount, a.doctor_id
+             FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
+            WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND y.date BETWEEN $1 AND $2
+         )
+         SELECT br.code AS branch, br.name, d.id AS "doctorId", d.display_name AS doctor,
+                SUM(m.amount)::numeric(12,2)::text AS amount,
+                COALESCE(SUM(m.amount) FILTER (WHERE m.kind = 'appointment'), 0)::numeric(12,2)::text AS "appointmentPay",
+                COALESCE(SUM(m.amount) FILTER (WHERE m.kind = 'office'), 0)::numeric(12,2)::text AS "officeSales",
+                COALESCE(SUM(m.amount) FILTER (WHERE m.kind = 'online'), 0)::numeric(12,2)::text AS "onlineSales"
+           FROM money m
+           LEFT JOIN doctors d ON d.id = m.doctor_id
+           LEFT JOIN branches home ON home.id = d.branch_id AND NOT d.visiting AND home.deleted_at IS NULL AND home.kind = 'branch'
+           JOIN branches br ON br.id = CASE WHEN m.kind = 'online' THEN COALESCE(home.id, m.branch_id) ELSE m.branch_id END
+          GROUP BY br.id, d.id
+         HAVING SUM(m.amount) <> 0
+          ORDER BY br.code, SUM(m.amount) DESC`,
         [from, to],
       );
       billRows = many(
@@ -443,7 +457,7 @@ export const dashboardService = {
       visiting,
       officeSales,
       bills,
-      comparison,
+      contribution,
     ] = await Promise.all([
       counts,
       salesToday,
@@ -460,7 +474,7 @@ export const dashboardService = {
       visitingRows,
       officeSaleRows,
       billRows,
-      comparisonRows,
+      contributionRows,
     ]);
 
     result.counts = countsRow;
@@ -532,7 +546,7 @@ export const dashboardService = {
         };
       });
     }
-    if (comparison) result.doctorComparison = comparison;
+    if (contribution) result.contribution = branchContribution(contribution);
     if (visiting?.length) result.visitingDoctors = visiting;
     return result;
   },

@@ -1,5 +1,6 @@
 import { type DataSource, type EntityManager } from 'typeorm';
 import { auditService } from '../audit/audit.service';
+import { saleDoctorId } from './doctor-visits';
 
 export interface MoveDoctorOptions {
   doctor: string;
@@ -41,11 +42,7 @@ interface NumberedTable {
 
 class DryRunRollback extends Error {}
 
-const SALE_DOCTOR = `CASE WHEN s.doctor_recorded THEN s.doctor_id ELSE (
-  SELECT a.doctor_id FROM appointments a
-   WHERE a.patient_id = s.patient_id AND a.deleted_at IS NULL AND a.status <> 'cancelled'
-   ORDER BY (a.date <= s.date) DESC, abs(a.date - s.date), a.time_from DESC, a.id
-   LIMIT 1) END`;
+const SALE_DOCTOR = saleDoctorId('s');
 
 const CLINICAL_CHILDREN = [
   ['appointment payments', 'appointment_payments', 'appointment_id', 'moved_appointments'],

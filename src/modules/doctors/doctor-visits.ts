@@ -19,6 +19,13 @@ export const soldByDoctor = (sale: string, doctor: string) =>
                        WHERE seen.patient_id = ${sale}.patient_id AND seen.doctor_id = ${doctor}.id
                          AND seen.deleted_at IS NULL) END)`;
 
+export const saleDoctorId = (sale: string) =>
+  `CASE WHEN ${sale}.doctor_recorded THEN ${sale}.doctor_id ELSE (
+     SELECT a.doctor_id FROM appointments a
+      WHERE a.patient_id = ${sale}.patient_id AND a.deleted_at IS NULL AND a.status <> 'cancelled'
+      ORDER BY (a.date <= ${sale}.date) DESC, abs(a.date - ${sale}.date), a.time_from DESC, a.id
+      LIMIT 1) END`;
+
 export async function visitsOf(
   doctorIds: string[],
   options: { endingFrom?: string; manager?: EntityManager } = {},

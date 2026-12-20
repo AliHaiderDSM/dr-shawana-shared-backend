@@ -825,41 +825,62 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect(elsewhere).toEqual([{ branch: 'ISB', amount: '2000.00' }]);
     });
 
-    it('compares the doctors over every branch', async () => {
+    it('splits the revenue of every branch between its doctors', async () => {
       const overview = async () =>
         (await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', superAdmin)).body.data;
-      const figures = {
+      const doctorPart = {
         doctorId,
         doctor: 'Dr. Shawana',
-        branch: 'LHR',
-        appointments: 1,
+        amount: '7000.00',
         appointmentPay: '5000.00',
         officeSales: '2000.00',
         onlineSales: '0.00',
       };
-      expect((await overview()).doctorComparison).toEqual([figures]);
+      const own = await overview();
+      expect(own.contribution).toEqual({
+        total: '7000.00',
+        branches: [{ branch: 'LHR', name: expect.any(String), amount: '7000.00', parts: [doctorPart] }],
+      });
+      expect(Number(own.contribution.total)).toBe(
+        Number(own.sales.month.revenue) + Number(own.appointments.month.amount),
+      );
 
       const [islamabad] = await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISB'`);
+      await AppDataSource.query('UPDATE sale_payments SET branch_id = $1', [islamabad.id]);
+      const office = await overview();
       await AppDataSource.query(
         `UPDATE sales SET branch_id = $1, sale_type = 'online', delivery_status = 'dispatched'`,
         [islamabad.id],
       );
-      await AppDataSource.query('UPDATE sale_payments SET branch_id = $1', [islamabad.id]);
-      const elsewhere = await overview();
+      const online = await overview();
+      await AppDataSource.query('UPDATE sales SET doctor_recorded = true, doctor_id = NULL');
+      const unassigned = await overview();
       await AppDataSource.query(
-        `UPDATE sales SET branch_id = $1, sale_type = 'office', delivery_status = NULL`,
+        `UPDATE sales SET branch_id = $1, sale_type = 'office', delivery_status = NULL, doctor_recorded = false`,
         [lahoreId],
       );
       await AppDataSource.query('UPDATE sale_payments SET branch_id = $1', [lahoreId]);
-      expect(elsewhere.byBranch.find((b: { branch: string }) => b.branch === 'LHR').onlineSalesMonth).toBe(
-        '0.00',
-      );
-      expect(elsewhere.doctorsByBranch[0].doctors[0]).toMatchObject({
+
+      const amounts = (data: Awaited<ReturnType<typeof overview>>) =>
+        data.contribution.branches.map(
+          (b: { branch: string; amount: string; parts: { doctor: string | null }[] }) => [
+            b.branch,
+            b.amount,
+            b.parts.map((p) => p.doctor),
+          ],
+        );
+      expect(amounts(office)).toEqual([
+        ['LHR', '5000.00', ['Dr. Shawana']],
+        ['ISB', '2000.00', ['Dr. Shawana']],
+      ]);
+      expect(amounts(online)).toEqual([['LHR', '7000.00', ['Dr. Shawana']]]);
+      expect(online.doctorsByBranch[0].doctors[0]).toMatchObject({
         officeSales: '0.00',
         onlineSales: '2000.00',
       });
-      expect(elsewhere.doctorComparison).toEqual([
-        { ...figures, officeSales: '0.00', onlineSales: '2000.00' },
+      expect(amounts(unassigned)).toEqual([
+        ['LHR', '5000.00', ['Dr. Shawana']],
+        ['ISB', '2000.00', [null]],
       ]);
     });
 
@@ -913,7 +934,7 @@ describe('accounts, expenses, reports and dashboard', () => {
         },
       ]);
       expect(september.body.data.doctorsByBranch).toBeUndefined();
-      expect(september.body.data.doctorComparison).toBeUndefined();
+      expect(september.body.data.contribution).toBeUndefined();
       expect((await api('get', '/branch/dashboard?from=2026-09-30&to=2026-09-01', admin)).status).toBe(400);
     });
   });
