@@ -412,12 +412,12 @@ export const dashboardService = {
                FROM (
                  SELECT s.sale_type, y.amount
                    FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-                  WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND y.branch_id = br.id
+                  WHERE ${COUNTED_SALE} AND ${COUNTED_PAYMENT} AND (s.sale_type = 'online' OR y.branch_id = br.id)
                     AND y.date BETWEEN $1 AND $2 AND ${soldByDoctor('s', 'd')}
                  UNION ALL
                  SELECT s.sale_type, -r.refund_amount
                    FROM sale_returns r JOIN sales s ON s.id = r.sale_id
-                  WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND r.branch_id = br.id
+                  WHERE ${COUNTED_SALE} AND r.deleted_at IS NULL AND (s.sale_type = 'online' OR r.branch_id = br.id)
                     AND r.refund_date BETWEEN $1 AND $2 AND ${soldByDoctor('s', 'd')}
                ) t
            ) sold

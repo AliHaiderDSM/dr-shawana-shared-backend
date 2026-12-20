@@ -826,9 +826,8 @@ describe('accounts, expenses, reports and dashboard', () => {
     });
 
     it('compares the doctors over every branch', async () => {
-      const compare = async () =>
-        (await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', superAdmin)).body.data
-          .doctorComparison;
+      const overview = async () =>
+        (await api('get', '/branch/dashboard?from=2026-09-01&to=2026-09-30', superAdmin)).body.data;
       const figures = {
         doctorId,
         doctor: 'Dr. Shawana',
@@ -838,7 +837,7 @@ describe('accounts, expenses, reports and dashboard', () => {
         officeSales: '2000.00',
         onlineSales: '0.00',
       };
-      expect(await compare()).toEqual([figures]);
+      expect((await overview()).doctorComparison).toEqual([figures]);
 
       const [islamabad] = await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISB'`);
       await AppDataSource.query(
@@ -846,13 +845,22 @@ describe('accounts, expenses, reports and dashboard', () => {
         [islamabad.id],
       );
       await AppDataSource.query('UPDATE sale_payments SET branch_id = $1', [islamabad.id]);
-      const elsewhere = await compare();
+      const elsewhere = await overview();
       await AppDataSource.query(
         `UPDATE sales SET branch_id = $1, sale_type = 'office', delivery_status = NULL`,
         [lahoreId],
       );
       await AppDataSource.query('UPDATE sale_payments SET branch_id = $1', [lahoreId]);
-      expect(elsewhere).toEqual([{ ...figures, officeSales: '0.00', onlineSales: '2000.00' }]);
+      expect(elsewhere.byBranch.find((b: { branch: string }) => b.branch === 'LHR').onlineSalesMonth).toBe(
+        '0.00',
+      );
+      expect(elsewhere.doctorsByBranch[0].doctors[0]).toMatchObject({
+        officeSales: '0.00',
+        onlineSales: '2000.00',
+      });
+      expect(elsewhere.doctorComparison).toEqual([
+        { ...figures, officeSales: '0.00', onlineSales: '2000.00' },
+      ]);
     });
 
     it('shows the office sales that belong to none of the listed doctors', async () => {
