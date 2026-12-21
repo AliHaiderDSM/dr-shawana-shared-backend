@@ -12,6 +12,7 @@ interface BranchScopeOptions {
   readOtherBranchFor?: (auth: Express.AuthContext) => boolean;
   changeOtherBranchFor?: (auth: Express.AuthContext, req: Request) => boolean;
   otherBranchBooking?: (req: Request) => boolean;
+  branchOfRecord?: (req: Request) => Promise<string | null>;
 }
 
 async function isBookableBranch(branchId: string) {
@@ -82,6 +83,18 @@ export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
         if (!bookable) return next(AppError.notFound('Branch'));
         req.branchId = parsed.data;
         if (!auth.worksInEveryBranch) req.bookingElsewhere = true;
+        next();
+      }, next);
+    }
+    if (
+      requested === undefined &&
+      req.method === 'GET' &&
+      options.branchOfRecord &&
+      options.readOtherBranchFor?.(auth)
+    ) {
+      const ownBranchId = auth.branchId;
+      return void options.branchOfRecord(req).then((branchId) => {
+        req.branchId = branchId ?? ownBranchId;
         next();
       }, next);
     }

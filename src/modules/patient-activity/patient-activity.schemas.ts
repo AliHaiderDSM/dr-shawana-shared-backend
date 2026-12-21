@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { dataEnvelope, errorResponses, jsonContent } from '../../lib/http';
 import { registry } from '../../lib/openapi';
 import { securedDocs } from '../../lib/openapi-crud';
-import { CONSULTATION_CATEGORIES } from '../consultations/consultation.entity';
+import { STORED_CONSULTATION_CATEGORIES } from '../consultations/consultation.entity';
 import { patientOptionSchema, patientSchema } from '../patients/patients.schemas';
 
 export const patientActivitySearchSchema = z.object({
@@ -12,7 +12,7 @@ export const patientActivitySearchSchema = z.object({
 export const patientActivityParamsSchema = z.object({ patientId: z.uuid() });
 
 export const patientActivityQuerySchema = z.object({
-  category: z.enum(CONSULTATION_CATEGORIES).optional(),
+  category: z.enum(STORED_CONSULTATION_CATEGORIES).optional(),
 });
 
 const activityAppointmentSchema = z.object({
@@ -28,7 +28,7 @@ const activityAppointmentSchema = z.object({
   branchCode: z.string(),
   doctor: z.string().nullable(),
   consultationId: z.uuid().nullable(),
-  category: z.enum(CONSULTATION_CATEGORIES).nullable(),
+  category: z.enum(STORED_CONSULTATION_CATEGORIES).nullable(),
 });
 
 const activitySaleSchema = z.object({
@@ -54,7 +54,7 @@ export const patientActivitySchema = registry.register(
       appointments: z.number().int(),
       sales: z.number().int(),
       salesTotal: z.string(),
-      categoryCounts: z.record(z.enum(CONSULTATION_CATEGORIES), z.number().int()),
+      categoryCounts: z.record(z.enum(STORED_CONSULTATION_CATEGORIES), z.number().int()),
     }),
   }),
 );

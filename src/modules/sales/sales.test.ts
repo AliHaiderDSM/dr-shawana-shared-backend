@@ -1195,6 +1195,10 @@ describe('POS sales', () => {
     const { id } = sale;
     expect((await api('get', `/branch/sales/${id}?${inBranch}`, desk)).status).toBe(200);
     expect((await api('get', `/branch/sales/${id}?${inBranch}`, plain)).status).toBe(403);
+    const withoutBranch = await api('get', `/branch/sales/${id}`, desk);
+    expect(withoutBranch.status).toBe(200);
+    expect(withoutBranch.body.data.id).toBe(id);
+    expect((await api('get', `/branch/sales/${id}`, plain)).status).toBe(404);
     expect((await api('delete', `/branch/sales/${id}?${inBranch}`, desk)).status).toBe(403);
     expect((await api('patch', `/branch/sales/${id}?${inBranch}`, desk).send({ notes: 'x' })).status).toBe(
       403,

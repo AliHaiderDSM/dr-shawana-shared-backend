@@ -8,14 +8,29 @@ import { ConsultationSection } from './consultation-section.entity';
 export const CONSULTATION_STATUSES = ['open', 'completed'] as const;
 export type ConsultationStatus = (typeof CONSULTATION_STATUSES)[number];
 
-export const CONSULTATION_CATEGORIES = ['serious', 'moderate', 'mild', 'follow_up'] as const;
+export const CONSULTATION_CATEGORIES = [
+  'celebrity',
+  'male_patient',
+  'transgender',
+  'cancer_survivor',
+  'medical_professional',
+  'vip',
+  'complex_case',
+  'challenging',
+] as const;
+export const OLD_CONSULTATION_CATEGORIES = ['serious', 'moderate', 'mild', 'follow_up'] as const;
+export const STORED_CONSULTATION_CATEGORIES = [
+  ...CONSULTATION_CATEGORIES,
+  ...OLD_CONSULTATION_CATEGORIES,
+] as const;
 export type ConsultationCategory = (typeof CONSULTATION_CATEGORIES)[number];
+export type StoredConsultationCategory = (typeof STORED_CONSULTATION_CATEGORIES)[number];
 
 @Entity('consultations')
 @Index('UQ_consultations_appointment', ['appointmentId'], { unique: true, where: `"deleted_at" IS NULL` })
 @Check(
   'CHK_consultations_category',
-  `"category" IS NULL OR "category" IN ('serious', 'moderate', 'mild', 'follow_up')`,
+  `"category" IS NULL OR "category" IN ('celebrity', 'male_patient', 'transgender', 'cancer_survivor', 'medical_professional', 'vip', 'complex_case', 'challenging', 'serious', 'moderate', 'mild', 'follow_up')`,
 )
 export class Consultation extends BranchScopedEntity {
   @Index()

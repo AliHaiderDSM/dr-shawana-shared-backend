@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import { AppDataSource } from '../../database/data-source';
 import { idempotent } from '../../middleware/idempotency';
 import { actorFrom } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
@@ -43,10 +44,22 @@ export const salesRouter = Router();
 const path = '/branch/sales';
 const ALL_BRANCH_PATHS = new Set(['/', '/cities', '/batches']);
 const APPROVE_PATH = /^\/[^/]+\/payments\/approve$/;
+const SALE_ID = /^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i;
 const byId = validate({ params: idParamsSchema });
 const byPayment = validate({ params: salePaymentParamsSchema });
 const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermission(`sales.${action}`);
 const paymentOf = (req: Request) => validParams(req, salePaymentParamsSchema);
+
+async function saleBranchOf(req: Request) {
+  const id = SALE_ID.exec(req.path)?.[1];
+  if (!id || !req.auth || !seesEveryBranchSale(req.auth)) return null;
+  const [sale] = (await AppDataSource.query('SELECT branch_id AS "branchId" FROM sales WHERE id = $1', [
+    id,
+  ])) as {
+    branchId: string;
+  }[];
+  return sale?.branchId ?? null;
+}
 
 salesRouter.use(path, authenticate, (req, res, next) =>
   branchScope({
@@ -55,6 +68,7 @@ salesRouter.use(path, authenticate, (req, res, next) =>
     allowAllFor: (auth) =>
       req.method === 'GET' && ALL_BRANCH_PATHS.has(req.path) && seesEveryBranchSale(auth),
     readOtherBranchFor: (auth) => isCrossBranchReportRole(auth) || seesEveryBranchSale(auth),
+    branchOfRecord: saleBranchOf,
     changeOtherBranchFor: (auth, { method, path: subPath }) =>
       method === 'POST' && APPROVE_PATH.test(subPath) && approvesEveryBranchSalePayment(auth),
   })(req, res, next),

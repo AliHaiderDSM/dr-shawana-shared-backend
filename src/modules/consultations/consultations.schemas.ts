@@ -12,7 +12,11 @@ import { securedDocs } from '../../lib/openapi-crud';
 import { listQuerySchema } from '../../lib/pagination';
 import { dateInput } from '../../lib/validation';
 import { SECTION_KEYS } from './consultation-section.entity';
-import { CONSULTATION_CATEGORIES, CONSULTATION_STATUSES } from './consultation.entity';
+import {
+  CONSULTATION_CATEGORIES,
+  CONSULTATION_STATUSES,
+  STORED_CONSULTATION_CATEGORIES,
+} from './consultation.entity';
 import { SECTION_SCHEMAS } from './section-schemas';
 
 export const consultationListQuerySchema = listQuerySchema(['date', 'createdAt'], '-date').extend({
@@ -60,7 +64,7 @@ const consultationSummarySchema = z.object({
   id: z.uuid(),
   branchId: z.uuid(),
   status: z.enum(CONSULTATION_STATUSES),
-  category: z.enum(CONSULTATION_CATEGORIES).nullable(),
+  category: z.enum(STORED_CONSULTATION_CATEGORIES).nullable(),
   appointmentId: z.uuid(),
   appointment: z
     .object({
@@ -241,7 +245,7 @@ registry.registerPath({
   ...common,
   method: 'post',
   path: '/branch/consultations/{id}/category',
-  summary: 'Set the consultation category (serious, moderate, mild, follow_up) or clear it',
+  summary: 'Set the visit category (celebrity, male patient, VIP, …) or clear it',
   request: { ...byId, body: jsonContent(consultationCategorySchema) },
   responses: { 200: detail('Updated'), ...errorResponses },
 });

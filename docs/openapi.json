@@ -10132,10 +10132,14 @@
               "null"
             ],
             "enum": [
-              "serious",
-              "moderate",
-              "mild",
-              "follow_up",
+              "celebrity",
+              "male_patient",
+              "transgender",
+              "cancer_survivor",
+              "medical_professional",
+              "vip",
+              "complex_case",
+              "challenging",
               null
             ]
           }
@@ -10168,6 +10172,14 @@
               "null"
             ],
             "enum": [
+              "celebrity",
+              "male_patient",
+              "transgender",
+              "cancer_survivor",
+              "medical_professional",
+              "vip",
+              "complex_case",
+              "challenging",
               "serious",
               "moderate",
               "mild",
@@ -13507,6 +13519,14 @@
               "null"
             ],
             "enum": [
+              "celebrity",
+              "male_patient",
+              "transgender",
+              "cancer_survivor",
+              "medical_professional",
+              "vip",
+              "complex_case",
+              "challenging",
               "serious",
               "moderate",
               "mild",
@@ -14069,6 +14089,14 @@
                     "null"
                   ],
                   "enum": [
+                    "celebrity",
+                    "male_patient",
+                    "transgender",
+                    "cancer_survivor",
+                    "medical_professional",
+                    "vip",
+                    "complex_case",
+                    "challenging",
                     "serious",
                     "moderate",
                     "mild",
@@ -14161,6 +14189,30 @@
               "categoryCounts": {
                 "type": "object",
                 "properties": {
+                  "celebrity": {
+                    "type": "integer"
+                  },
+                  "male_patient": {
+                    "type": "integer"
+                  },
+                  "transgender": {
+                    "type": "integer"
+                  },
+                  "cancer_survivor": {
+                    "type": "integer"
+                  },
+                  "medical_professional": {
+                    "type": "integer"
+                  },
+                  "vip": {
+                    "type": "integer"
+                  },
+                  "complex_case": {
+                    "type": "integer"
+                  },
+                  "challenging": {
+                    "type": "integer"
+                  },
                   "serious": {
                     "type": "integer"
                   },
@@ -53441,6 +53493,14 @@
                               "null"
                             ],
                             "enum": [
+                              "celebrity",
+                              "male_patient",
+                              "transgender",
+                              "cancer_survivor",
+                              "medical_professional",
+                              "vip",
+                              "complex_case",
+                              "challenging",
                               "serious",
                               "moderate",
                               "mild",
@@ -54214,7 +54274,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Set the consultation category (serious, moderate, mild, follow_up) or clear it",
+        "summary": "Set the visit category (celebrity, male patient, VIP, …) or clear it",
         "parameters": [
           {
             "schema": {
@@ -55382,6 +55442,14 @@
             "schema": {
               "type": "string",
               "enum": [
+                "celebrity",
+                "male_patient",
+                "transgender",
+                "cancer_survivor",
+                "medical_professional",
+                "vip",
+                "complex_case",
+                "challenging",
                 "serious",
                 "moderate",
                 "mild",

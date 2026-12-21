@@ -1,6 +1,9 @@
 import { AppDataSource } from '../../database/data-source';
 import { Decimal, toMoney } from '../../database/transformers';
-import { CONSULTATION_CATEGORIES, type ConsultationCategory } from '../consultations/consultation.entity';
+import {
+  STORED_CONSULTATION_CATEGORIES,
+  type StoredConsultationCategory,
+} from '../consultations/consultation.entity';
 import { patientsService } from '../patients/patients.service';
 
 interface AppointmentRow {
@@ -16,7 +19,7 @@ interface AppointmentRow {
   branchCode: string;
   doctor: string | null;
   consultationId: string | null;
-  category: ConsultationCategory | null;
+  category: StoredConsultationCategory | null;
 }
 
 interface SaleRow {
@@ -52,7 +55,7 @@ export const patientActivityService = {
     ) as Promise<{ id: string; patientNo: number; name: string; phone: string; city: string }[]>;
   },
 
-  async activity(patientId: string, category?: ConsultationCategory) {
+  async activity(patientId: string, category?: StoredConsultationCategory) {
     const patient = await patientsService.get(patientId);
     const [appointments, sales, counts] = await Promise.all([
       AppDataSource.query(
@@ -90,7 +93,7 @@ export const patientActivityService = {
       ) as Promise<{ category: string; count: number }[]>,
     ]);
 
-    const categoryCounts = Object.fromEntries(CONSULTATION_CATEGORIES.map((k) => [k, 0]));
+    const categoryCounts = Object.fromEntries(STORED_CONSULTATION_CATEGORIES.map((k) => [k, 0]));
     for (const row of counts) {
       if (row.category in categoryCounts) categoryCounts[row.category] = row.count;
     }

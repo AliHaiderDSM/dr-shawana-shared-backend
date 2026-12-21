@@ -446,10 +446,17 @@ describe('consultations and clinical records', () => {
 
     it('sets a visit category and shows it in the super admin patient activity', async () => {
       const set = await api('post', `/branch/consultations/${consultationId}/category`, doctorUser).send({
-        category: 'serious',
+        category: 'medical_professional',
       });
       expect(set.status).toBe(200);
-      expect(set.body.data.category).toBe('serious');
+      expect(set.body.data.category).toBe('medical_professional');
+      expect(
+        (
+          await api('post', `/branch/consultations/${consultationId}/category`, doctorUser).send({
+            category: 'serious',
+          })
+        ).status,
+      ).toBe(400);
 
       const search = await api('get', '/admin/patient-activity?search=Ayesha', superAdmin);
       expect(search.status).toBe(200);
@@ -460,14 +467,25 @@ describe('consultations and clinical records', () => {
       expect(
         activity.body.data.appointments.some(
           (a: { id: string; category: string | null }) =>
-            a.id === newAppointmentId && a.category === 'serious',
+            a.id === newAppointmentId && a.category === 'medical_professional',
         ),
       ).toBe(true);
-      expect(activity.body.data.summary.categoryCounts.serious).toBeGreaterThanOrEqual(1);
+      expect(activity.body.data.summary.categoryCounts.medical_professional).toBeGreaterThanOrEqual(1);
 
-      const filtered = await api('get', `/admin/patient-activity/${patientId}?category=mild`, superAdmin);
+      await AppDataSource.query(`UPDATE consultations SET category = 'serious' WHERE id = $1`, [
+        consultationId,
+      ]);
+      const older = await api('get', `/admin/patient-activity/${patientId}?category=serious`, superAdmin);
+      expect(older.body.data.appointments.map((a: { category: string | null }) => a.category)).toEqual([
+        'serious',
+      ]);
+      expect(older.body.data.summary.categoryCounts.serious).toBe(1);
+      const detail = await api('get', `/branch/consultations/${consultationId}`, doctorUser);
+      expect(detail.body.data.category).toBe('serious');
+
+      const filtered = await api('get', `/admin/patient-activity/${patientId}?category=vip`, superAdmin);
       expect(
-        filtered.body.data.appointments.every((a: { category: string | null }) => a.category === 'mild'),
+        filtered.body.data.appointments.every((a: { category: string | null }) => a.category === 'vip'),
       ).toBe(true);
 
       expect((await api('get', `/admin/patient-activity/${patientId}`, admin)).status).toBe(403);
