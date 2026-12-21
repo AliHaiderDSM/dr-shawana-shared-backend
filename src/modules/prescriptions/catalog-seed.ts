@@ -201,10 +201,7 @@ const current: CatalogSeedItem[] = [
     ['pres_Spironolactone', 'Spironolactone', '50 mg once daily by mouth'],
     ['pres_TXA', 'TXA'],
   ]),
-  ...group(
-    'supplement',
-    'Supplements',
-  )([['pres_curcumin', 'Curcumin', 'one tab. 500mg twice a day']]),
+  ...group('supplement', 'Supplements')([['pres_curcumin', 'Curcumin', 'one tab. 500mg twice a day']]),
   ...group(
     'glp',
     "GLP's",
@@ -252,14 +249,7 @@ const current: CatalogSeedItem[] = [
   ...group(
     'bhrt',
     'DSM Vagiest',
-  )([
-    [
-      'pres_estradiolVaginal',
-      'DSM Vagiest',
-      'Apply 1ml of DSM Vagiest cream at bedtime',
-      VAGINAL_USE,
-    ],
-  ]),
+  )([['pres_estradiolVaginal', 'DSM Vagiest', 'Apply 1ml of DSM Vagiest cream at bedtime', VAGINAL_USE]]),
   ...group(
     'bhrt',
     'DSM Vaginal DHEA',

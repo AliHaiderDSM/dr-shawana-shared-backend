@@ -187,6 +187,7 @@ describe('doctor app', () => {
       await staff('post', '/branch/prescriptions', doctorUser).send({
         consultationId,
         diagnosis: 'Follow-up',
+        followupDate: '2099-12-31',
       })
     ).body.data.id;
     const path = `/doctor/prescriptions/${prescriptionId}/plan`;
@@ -565,6 +566,7 @@ describe('doctor app', () => {
       consultationId,
       date: '2026-09-01',
       diagnosis: 'Perimenopause',
+      followupDate: '2026-10-01',
       items: [
         { name: 'Vitamin D', category: 'supplement', dose: '1 daily' },
         { name: 'Metformin', category: 'medicine', dose: '500 mg' },

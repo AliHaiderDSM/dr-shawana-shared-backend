@@ -67,8 +67,15 @@ const prescriptionFields = {
   diagnosis: requiredText(1, 5000),
   notes: notesSchema.default({}),
   planTreatment: optionalText(50000),
-  followupDate: dateInput.nullable().optional(),
+  followupDate: dateInput,
   items: z.array(itemInput).max(200).default([]),
+};
+
+const followupAfterVisit = (v: { date?: string; followupDate?: string }) =>
+  !v.date || !v.followupDate || v.followupDate >= v.date;
+const followupMessage = {
+  message: 'The follow up date cannot be before the prescription date',
+  path: ['followupDate'],
 };
 
 export const createPrescriptionSchema = registry.register(
@@ -83,7 +90,8 @@ export const createPrescriptionSchema = registry.register(
     .refine((v) => v.patientId || v.consultationId, {
       message: 'Provide patientId or consultationId',
       path: ['patientId'],
-    }),
+    })
+    .refine(followupAfterVisit, followupMessage),
 );
 
 export const updatePrescriptionSchema = registry.register(
@@ -94,10 +102,46 @@ export const updatePrescriptionSchema = registry.register(
       diagnosis: requiredText(1, 5000),
       notes: notesSchema,
       planTreatment: z.string().trim().max(50000).nullable(),
-      followupDate: dateInput.nullable(),
+      followupDate: dateInput,
       items: z.array(itemInput).max(200),
     }),
-  ),
+  ).refine(followupAfterVisit, followupMessage),
+);
+
+export const FOLLOW_UP_STATES = ['booked', 'not_booked'] as const;
+
+export const followUpListQuerySchema = listQuerySchema(['followupDate', 'date'], 'followupDate').extend({
+  from: dateInput.optional(),
+  to: dateInput.optional(),
+  doctorId: z.uuid().optional(),
+  state: z.enum(FOLLOW_UP_STATES).optional().openapi({
+    description: 'booked: the patient already has an appointment after the prescription; not_booked: not yet',
+  }),
+});
+
+export const followUpSchema = registry.register(
+  'FollowUpPatient',
+  z.object({
+    prescriptionId: z.uuid(),
+    prescriptionNo: z.number().int(),
+    consultationId: z.uuid().nullable(),
+    date: z.iso.date().openapi({ description: 'Date of the prescription (the visit)' }),
+    followupDate: z.iso.date(),
+    patient: z.object({
+      id: z.uuid(),
+      patientNo: z.number().int(),
+      name: z.string(),
+      phone: z.string(),
+      city: z.string().nullable(),
+    }),
+    doctor: z.object({ id: z.uuid(), name: z.string() }),
+    nextAppointment: z
+      .object({ id: z.uuid(), date: z.iso.date(), timeFrom: z.string(), status: z.string() })
+      .nullable()
+      .openapi({
+        description: 'First appointment of the patient in this branch after the prescription, if any',
+      }),
+  }),
 );
 
 export const prescriptionListQuerySchema = listQuerySchema(
@@ -121,6 +165,7 @@ export type PrescriptionItemInput = z.output<typeof itemInput>;
 export type CreatePrescriptionInput = z.output<typeof createPrescriptionSchema>;
 export type UpdatePrescriptionInput = z.output<typeof updatePrescriptionSchema>;
 export type PrescriptionListQuery = z.output<typeof prescriptionListQuerySchema>;
+export type FollowUpListQuery = z.output<typeof followUpListQuerySchema>;
 
 const ref = z.object({ id: z.uuid(), name: z.string() });
 
@@ -159,7 +204,9 @@ export const prescriptionSchema = registry.register(
     prescriptionNo: z.number().int().openapi({ description: 'Shown as PRE#<number>' }),
     branchId: z.uuid(),
     patientId: z.uuid(),
-    patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }).nullable(),
+    patient: z
+      .object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() })
+      .nullable(),
     doctorId: z.uuid(),
     doctor: ref.nullable(),
     consultationId: z.uuid().nullable(),
@@ -263,6 +310,18 @@ registry.registerPath({
   request: { query: prescriptionListQuerySchema },
   responses: {
     200: { description: 'Page', ...jsonContent(pageEnvelope(prescriptionSchema)) },
+    ...errorResponses,
+  },
+});
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/prescriptions/follow-ups',
+  summary:
+    'Follow-up patients: the latest prescription of each patient with its follow up date, oldest date first, and whether the next appointment is booked (doctors see only their own)',
+  request: { query: followUpListQuerySchema.extend({ branchId: z.uuid().optional() }) },
+  responses: {
+    200: { description: 'Page', ...jsonContent(pageEnvelope(followUpSchema)) },
     ...errorResponses,
   },
 });

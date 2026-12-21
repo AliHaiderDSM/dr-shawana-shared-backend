@@ -167,6 +167,7 @@ describe('prescriptions', () => {
       const res = await api('post', '/branch/prescriptions', doctorUser).send({
         consultationId,
         diagnosis: 'Visit day',
+        followupDate: '2026-10-01',
       });
       expect(res.status).toBe(201);
       expect(res.body.data.date).toBe('2026-09-01');
@@ -174,7 +175,7 @@ describe('prescriptions', () => {
     });
 
     it('rejects inactive or foreign items and bad input', async () => {
-      const base = { consultationId, diagnosis: 'x' };
+      const base = { consultationId, diagnosis: 'x', followupDate: '2026-10-01' };
       expect(
         (
           await api('post', '/branch/prescriptions', doctorUser).send({
@@ -193,9 +194,19 @@ describe('prescriptions', () => {
         ).status,
       ).toBe(400);
       expect(
-        (await api('post', '/branch/prescriptions', doctorUser).send({ consultationId, diagnosis: '' }))
-          .status,
+        (await api('post', '/branch/prescriptions', doctorUser).send({ ...base, diagnosis: '' })).status,
       ).toBe(400);
+      const noFollowup = await api('post', '/branch/prescriptions', doctorUser).send({
+        consultationId,
+        diagnosis: 'x',
+      });
+      expect(noFollowup.status).toBe(400);
+      const early = await api('post', '/branch/prescriptions', doctorUser).send({
+        ...base,
+        followupDate: '2026-08-01',
+      });
+      expect(early.status).toBe(400);
+      expect(JSON.stringify(early.body.error)).toContain('follow up date');
       expect((await api('post', '/branch/prescriptions', doctorUser).send({ diagnosis: 'x' })).status).toBe(
         400,
       );
@@ -209,12 +220,14 @@ describe('prescriptions', () => {
         patientId,
         doctorId: otherDoctorId,
         diagnosis: 'x',
+        followupDate: '2099-12-31',
       });
       expect(forOther.status).toBe(403);
       const byAdmin = await api('post', '/branch/prescriptions', admin).send({
         patientId,
         doctorId: otherDoctorId,
         diagnosis: 'Admin written',
+        followupDate: '2099-12-31',
       });
       expect(byAdmin.status).toBe(201);
       expect((await api('get', `/branch/prescriptions/${byAdmin.body.data.id}`, doctorUser)).status).toBe(
@@ -227,6 +240,7 @@ describe('prescriptions', () => {
         patientId,
         doctorId,
         diagnosis: 'x',
+        followupDate: '2099-12-31',
       });
       expect(byDesk.status).toBe(201);
       expect((await api('get', '/branch/prescriptions', frontDesk)).status).toBe(200);
@@ -242,6 +256,50 @@ describe('prescriptions', () => {
         admin,
       );
       expect(search.body.data.map((p: { id: string }) => p.id)).toEqual([prescriptionId]);
+    });
+
+    it('lists follow-up patients from the latest prescription of each patient', async () => {
+      const followUps = async (who: { id: string }, query = '') => {
+        const res = await api('get', `/branch/prescriptions/follow-ups${query}`, who);
+        expect(res.status).toBe(200);
+        return res.body.data as {
+          prescriptionId: string;
+          followupDate: string;
+          patient: { name: string };
+          doctor: { id: string };
+          nextAppointment: { date: string } | null;
+        }[];
+      };
+      const mine = await followUps(doctorUser);
+      expect(mine).toHaveLength(1);
+      expect(mine[0]).toMatchObject({
+        prescriptionId,
+        followupDate: '2026-10-01',
+        patient: { name: 'Ayesha' },
+        doctor: { id: doctorId },
+        nextAppointment: null,
+      });
+      const all = await followUps(admin);
+      expect(all).toHaveLength(1);
+      expect(all[0]).toMatchObject({ followupDate: '2099-12-31', doctor: { id: otherDoctorId } });
+      expect(await followUps(admin, '?to=2030-01-01')).toHaveLength(0);
+      expect(await followUps(admin, '?search=ayes')).toHaveLength(1);
+      expect(await followUps(admin, '?search=nobody')).toHaveLength(0);
+      expect(await followUps(islamabadAdmin)).toHaveLength(0);
+
+      const [{ appointmentId }] = await AppDataSource.query(
+        'SELECT appointment_id AS "appointmentId" FROM consultations WHERE id = $1',
+        [consultationId],
+      );
+      const [{ id: nextId }] = await AppDataSource.query(
+        `INSERT INTO appointments SELECT (jsonb_populate_record(a, jsonb_build_object('id', gen_random_uuid(), 'date', '2026-09-20', 'status', 'booked', 'appointment_no', a.appointment_no + 100000))).*
+           FROM appointments a WHERE a.id = $1 RETURNING id`,
+        [appointmentId],
+      );
+      expect((await followUps(doctorUser))[0]!.nextAppointment).toMatchObject({ date: '2026-09-20' });
+      expect(await followUps(doctorUser, '?state=booked')).toHaveLength(1);
+      expect(await followUps(doctorUser, '?state=not_booked')).toHaveLength(0);
+      await AppDataSource.query('DELETE FROM appointments WHERE id = $1', [nextId]);
     });
 
     it('replaces the items on edit and audits every change', async () => {

@@ -146,6 +146,7 @@ describe('accounts, expenses, reports and dashboard', () => {
     await api('post', '/branch/prescriptions', doctorUser).send({
       consultationId,
       diagnosis: 'Perimenopause',
+      followupDate: '2099-12-31',
       items: [{ catalogItemId: progest }],
     });
 

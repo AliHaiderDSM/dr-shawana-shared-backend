@@ -13,6 +13,7 @@ import {
   catalogQuerySchema,
   createCatalogItemSchema,
   createPrescriptionSchema,
+  followUpListQuerySchema,
   prescriptionListQuerySchema,
   updateCatalogItemSchema,
   updatePrescriptionSchema,
@@ -73,6 +74,19 @@ prescriptionsRouter.get(
     const { items, meta } = await prescriptionsService.list(
       await viewerOf(req),
       validQuery(req, prescriptionListQuerySchema),
+    );
+    sendOk(res, items, meta);
+  },
+);
+
+prescriptionsRouter.get(
+  `${path}/follow-ups`,
+  requirePermission('prescriptions.view', 'appointments.view'),
+  validate({ query: followUpListQuerySchema }),
+  async (req, res) => {
+    const { items, meta } = await prescriptionsService.followUps(
+      await viewerOf(req),
+      validQuery(req, followUpListQuerySchema),
     );
     sendOk(res, items, meta);
   },

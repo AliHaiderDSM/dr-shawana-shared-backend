@@ -85,6 +85,7 @@ describe('patient app', () => {
           consultationId,
           date: '2026-09-01',
           diagnosis: 'Perimenopause',
+          followupDate: '2026-10-01',
           notes: { blood: 'Internal note' },
           planTreatment: '<p>Start BHRT</p>',
           items: [{ name: 'Vitamin D', category: 'skin_care', dose: '1 daily' }],
@@ -529,6 +530,7 @@ describe('patient app', () => {
       consultationId,
       date: '2026-11-01',
       diagnosis: 'Iron deficiency',
+      followupDate: '2026-12-01',
       items: [
         { name: 'Collagen', category: 'supplement', dose: '10 g daily' },
         { name: 'Ferrous sulphate', category: 'medicine', dose: 'Once daily' },

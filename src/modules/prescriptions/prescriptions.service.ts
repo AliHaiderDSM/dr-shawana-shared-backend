@@ -6,7 +6,7 @@ import { repo, withTransaction } from '../../database/transaction';
 import { Branch } from '../branches/branch.entity';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
-import { escapeLike, paginate } from '../../lib/pagination';
+import { escapeLike, pageMeta, paginate } from '../../lib/pagination';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { today } from '../../lib/validation';
 import { auditService } from '../audit/audit.service';
@@ -27,6 +27,7 @@ import {
   type CatalogQuery,
   type CreateCatalogItemInput,
   type CreatePrescriptionInput,
+  type FollowUpListQuery,
   type PrescriptionItemInput,
   type PrescriptionListQuery,
   type UpdateCatalogItemInput,
@@ -254,8 +255,7 @@ async function buildPrintResponse(rx: Prescription) {
   const doctor = rx.doctor;
   const company = await companyService.get().catch(() => null);
   const signatureUrl = doctor?.signaturePath
-    ? ((await createSignedUrl(BUCKETS.doctorSignatures, doctor.signaturePath).catch(() => null))?.url ??
-      null)
+    ? ((await createSignedUrl(BUCKETS.doctorSignatures, doctor.signaturePath).catch(() => null))?.url ?? null)
     : null;
   const dto = toPrescriptionDto(rx);
   const sections = PRESCRIPTION_CATEGORIES.map((category) => {
@@ -289,7 +289,101 @@ async function buildPrintResponse(rx: Prescription) {
   };
 }
 
+function assertFollowupAfter(date: string, followupDate: string | null | undefined) {
+  if (followupDate && followupDate < date) {
+    throw AppError.badRequest('The follow up date cannot be before the prescription date', {
+      followupDate: 'The follow up date cannot be before the prescription date',
+    });
+  }
+}
+
+const FOLLOW_UP_SORT: Record<string, string> = {
+  followupDate: 'l.followup_date ASC, p.name ASC',
+  '-followupDate': 'l.followup_date DESC, p.name ASC',
+  date: 'l.date ASC, p.name ASC',
+  '-date': 'l.date DESC, p.name ASC',
+};
+
 export const prescriptionsService = {
+  async followUps(viewer: Viewer, query: FollowUpListQuery) {
+    const params: unknown[] = [viewer.branchId];
+    const add = (value: unknown) => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+    const own = viewer.doctorId ? `AND rx.doctor_id = ${add(viewer.doctorId)}` : '';
+    const where = ['l.followup_date IS NOT NULL'];
+    if (query.from) where.push(`l.followup_date >= ${add(query.from)}::date`);
+    if (query.to) where.push(`l.followup_date <= ${add(query.to)}::date`);
+    if (query.doctorId) where.push(`l.doctor_id = ${add(query.doctorId)}`);
+    if (query.state === 'booked') where.push('n.id IS NOT NULL');
+    if (query.state === 'not_booked') where.push('n.id IS NULL');
+    if (query.search) {
+      const term = add(`%${escapeLike(query.search)}%`);
+      const phone = add(phoneLike(query.search));
+      where.push(
+        `(p.name ILIKE ${term} OR p.phone ILIKE ${term} OR p.phone_normalized LIKE ${phone} OR p.patient_no::text = ${add(query.search.replace(/^#/, ''))})`,
+      );
+    }
+    const from = `
+      FROM (SELECT DISTINCT ON (rx.patient_id) rx.id, rx.prescription_no, rx.consultation_id, rx.patient_id,
+                   rx.doctor_id, rx.date, rx.followup_date
+              FROM prescriptions rx
+             WHERE rx.branch_id = $1 AND rx.deleted_at IS NULL ${own}
+             ORDER BY rx.patient_id, rx.date DESC, rx.created_at DESC) l
+      JOIN patients p ON p.id = l.patient_id
+      JOIN doctors d ON d.id = l.doctor_id
+      LEFT JOIN LATERAL (SELECT a.id, a.date, a.time_from, a.status FROM appointments a
+                          WHERE a.patient_id = l.patient_id AND a.branch_id = $1 AND a.deleted_at IS NULL
+                            AND a.status <> 'cancelled' AND a.date > l.date
+                          ORDER BY a.date, a.time_from LIMIT 1) n ON true
+      WHERE ${where.join(' AND ')}`;
+    const [counted] = (await AppDataSource.query(`SELECT COUNT(*)::int AS count ${from}`, params)) as {
+      count: number;
+    }[];
+    const count = counted?.count ?? 0;
+    const limit = add(query.pageSize);
+    const offset = add((query.page - 1) * query.pageSize);
+    const rows = (await AppDataSource.query(
+      `SELECT l.id, l.prescription_no AS "prescriptionNo", l.consultation_id AS "consultationId",
+              to_char(l.date, 'YYYY-MM-DD') AS date, to_char(l.followup_date, 'YYYY-MM-DD') AS "followupDate",
+              p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone, p.city,
+              d.id AS "doctorId", d.display_name AS "doctorName",
+              n.id AS "nextId", to_char(n.date, 'YYYY-MM-DD') AS "nextDate", to_char(n.time_from, 'HH24:MI') AS "nextTime",
+              n.status::text AS "nextStatus"
+       ${from}
+       ORDER BY ${FOLLOW_UP_SORT[query.sort] ?? FOLLOW_UP_SORT.followupDate}
+       LIMIT ${limit} OFFSET ${offset}`,
+      params,
+    )) as Record<string, string | number | null>[];
+    return {
+      items: rows.map((r) => ({
+        prescriptionId: String(r.id),
+        prescriptionNo: Number(r.prescriptionNo),
+        consultationId: r.consultationId === null ? null : String(r.consultationId),
+        date: String(r.date),
+        followupDate: String(r.followupDate),
+        patient: {
+          id: String(r.patientId),
+          patientNo: Number(r.patientNo),
+          name: String(r.patientName),
+          phone: String(r.phone),
+          city: r.city === null ? null : String(r.city),
+        },
+        doctor: { id: String(r.doctorId), name: String(r.doctorName) },
+        nextAppointment: r.nextId
+          ? {
+              id: String(r.nextId),
+              date: String(r.nextDate),
+              timeFrom: String(r.nextTime),
+              status: String(r.nextStatus),
+            }
+          : null,
+      })),
+      meta: pageMeta(query, count),
+    };
+  },
+
   async list(viewer: Viewer, query: PrescriptionListQuery) {
     const qb = scoped(viewer).leftJoinAndSelect('rx.items', 'item', 'item.deletedAt IS NULL');
     if (query.patientId) qb.andWhere('rx.patientId = :patientId', { patientId: query.patientId });
@@ -361,6 +455,7 @@ export const prescriptionsService = {
   async create(actor: Actor, viewer: Viewer, input: CreatePrescriptionInput) {
     return withTransaction(async (em) => {
       const { patientId, doctorId, visitDate } = await resolveParties(viewer, input, em);
+      assertFollowupAfter(input.date ?? visitDate ?? today(), input.followupDate);
       const rx = await prescriptions.create(
         viewer.branchId,
         actor.userId,
@@ -372,7 +467,7 @@ export const prescriptionsService = {
           diagnosis: input.diagnosis,
           notes: input.notes,
           planTreatment: input.planTreatment ?? null,
-          followupDate: input.followupDate ?? null,
+          followupDate: input.followupDate,
           templateVersion: 'current',
         },
         em,
@@ -399,6 +494,9 @@ export const prescriptionsService = {
       const rx = await getPrescription(viewer, id, em);
       const before = toPrescriptionDto(rx);
       const { items: newItems, ...fields } = input;
+      if (fields.date || fields.followupDate) {
+        assertFollowupAfter(fields.date ?? rx.date, fields.followupDate ?? rx.followupDate);
+      }
       if (newItems) {
         for (const old of rx.items ?? []) await items.softDelete(old, actor.userId, em);
         await insertItems(em, actor, viewer.branchId, id, newItems);
