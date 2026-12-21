@@ -233,11 +233,20 @@ describe('consultations and clinical records', () => {
       expect(saved.status).toBe(400);
       const ok = await section(
         'follow_up',
-        { pgic: 'much_improved', majorComplaint: 'Less flushing' },
+        {
+          pgic: 'much_improved',
+          majorComplaint: 'Less flushing',
+          improvementCause: 'other',
+          improvementCauseOther: 'Diet change',
+        },
         doctorUser,
         followupConsultationId,
       );
       expect(ok.status).toBe(200);
+      expect(ok.body.data.section.data).toMatchObject({
+        improvementCause: 'other',
+        improvementCauseOther: 'Diet change',
+      });
       const detail = await api('get', `/branch/consultations/${followupConsultationId}`, doctorUser);
       expect(detail.body.data.sections.follow_up.data.majorComplaint).toBe('Less flushing');
 
@@ -300,14 +309,21 @@ describe('consultations and clinical records', () => {
       const assessment = await section('clinical_assessment', {
         menopauseStage: ['perimenopause'],
         complaints: ['vasomotor', 'musculoskeletal_disorder'],
-        treatmentPlan: ['start_bhrt', 'referred_to_specialist'],
-        clinicalStatus: ['unchanged_improved', 'stable'],
+        treatmentPlan: ['start_glp1', 'trt_dose_change', 'start_bhrt', 'referred_to_specialist'],
+        clinicalStatus: ['fully_adherent', 'stable_after_improvement', 'unchanged_improved', 'stable'],
+        diagnoses: ['aub', 'thickened_endometrium', 'other'],
+        diagnosesOther: 'Adenomyoma',
+        complaintsOther: 'Itching',
         bloodLevels: ['same_increased_results'],
         plan: 'Start estradiol',
       });
       expect(assessment.status).toBe(200);
       expect(assessment.body.data.section.data).toMatchObject({
-        clinicalStatus: ['unchanged_improved', 'stable'],
+        treatmentPlan: ['start_glp1', 'trt_dose_change', 'start_bhrt', 'referred_to_specialist'],
+        clinicalStatus: ['fully_adherent', 'stable_after_improvement', 'unchanged_improved', 'stable'],
+        diagnoses: ['aub', 'thickened_endometrium', 'other'],
+        diagnosesOther: 'Adenomyoma',
+        complaintsOther: null,
         bloodLevels: ['same_increased_results'],
       });
       expect((await section('clinical_assessment', { bloodLevels: ['higher'] })).status).toBe(400);

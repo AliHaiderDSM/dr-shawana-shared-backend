@@ -91,6 +91,7 @@ export const followUpSchema = z
     utiAntibiotics: yesNo,
     adverseEvent: yesNo,
     adverseEventDetails: text(),
+    improvementCauseOther: text(1000),
     adverseEventOther: text(),
     cervicalScreeningUpToDate: yesNo,
     breastScreeningUpToDate: yesNo,
@@ -112,7 +113,11 @@ export const followUpSchema = z
       'adverseEventDetails',
       'Please specify',
     );
-  });
+  })
+  .transform((v) => ({
+    ...v,
+    improvementCauseOther: v.improvementCause === 'other' ? v.improvementCauseOther : null,
+  }));
 
 export const MEDICAL_CONDITIONS = [
   'breast_cancer',
@@ -469,7 +474,23 @@ export const imagingResultsSchema = z.object({
 });
 
 export const TREATMENT_PLAN = [
+  'start_ert',
+  'stop_ert',
+  'ert_dose_change',
+  'start_trt',
+  'stop_trt',
+  'trt_dose_change',
+  'start_progesterone',
+  'stop_progesterone',
+  'progesterone_dose_change',
   'start_bhrt',
+  'stop_bhrt',
+  'start_vaginal',
+  'stop_vaginal',
+  'vaginal_dose_change',
+  'start_glp1',
+  'stop_glp1',
+  'glp1_dose_change',
   'continue_bhrt',
   'stop_therapy',
   'change_formulation',
@@ -479,44 +500,76 @@ export const TREATMENT_PLAN = [
   'referred_to_specialist',
 ] as const;
 
-export const clinicalAssessmentSchema = z.object({
-  menopauseStage: flags(['perimenopause', 'early_menopause', 'menopause', 'late_menopause', 'postmenopause']),
-  menopauseType: flags(['natural', 'surgical', 'induced', 'poi']),
-  diagnoses: flags([
-    'osteopenia',
-    'osteoporosis',
-    'pcos',
-    'pms_pmdd',
-    'endometriosis',
-    'adenomyosis',
-    'ovarian_cyst',
-  ]),
-  complaints: flags([
-    'vasomotor',
-    'gsm',
-    'musculoskeletal_disorder',
-    'hsdd',
-    'mood',
-    'sleep_disorder',
-    'cognitive',
-    'weight_metabolic',
-    'hair_loss',
-    'acne',
-    'other',
-  ]),
-  clinicalStatus: flags([
-    'improved',
-    'not_improved',
-    'unchanged_improved',
-    'unchanged_not_improved',
-    'stable',
-    'worsened',
-    'no_change',
-  ]),
-  bloodLevels: flags(['increased', 'not_increased', 'same_no_effect', 'same_increased_results']),
-  treatmentPlan: flags(TREATMENT_PLAN),
-  plan: text(50000),
-});
+const withOther = (picked: string[], other: string | null) => (picked.includes('other') ? other : null);
+
+export const clinicalAssessmentSchema = z
+  .object({
+    menopauseStage: flags([
+      'perimenopause',
+      'early_menopause',
+      'menopause',
+      'late_menopause',
+      'postmenopause',
+    ]),
+    menopauseType: flags(['natural', 'surgical', 'induced', 'poi']),
+    diagnoses: flags([
+      'osteopenia',
+      'osteoporosis',
+      'pcos',
+      'pms_pmdd',
+      'endometriosis',
+      'adenomyosis',
+      'ovarian_cyst',
+      'aub',
+      'dub',
+      'uterine_fibroids',
+      'endometrial_polyp',
+      'cervical_polyp',
+      'thickened_endometrium',
+      'other',
+    ]),
+    diagnosesOther: text(1000),
+    complaints: flags([
+      'vasomotor',
+      'gsm',
+      'musculoskeletal_disorder',
+      'hsdd',
+      'mood',
+      'sleep_disorder',
+      'cognitive',
+      'weight_metabolic',
+      'hair_loss',
+      'acne',
+      'other',
+    ]),
+    complaintsOther: text(1000),
+    clinicalStatus: flags([
+      'fully_adherent',
+      'partially_adherent',
+      'non_adherent',
+      'adherence_not_assessed',
+      'improved',
+      'partially_improved',
+      'not_improved',
+      'stable_after_improvement',
+      'deteriorated_after_improvement',
+      'deteriorated',
+      'fluctuating',
+      'unchanged_improved',
+      'unchanged_not_improved',
+      'stable',
+      'worsened',
+      'no_change',
+    ]),
+    bloodLevels: flags(['increased', 'not_increased', 'same_no_effect', 'same_increased_results']),
+    treatmentPlan: flags(TREATMENT_PLAN),
+    plan: text(50000),
+  })
+  .transform((v) => ({
+    ...v,
+    diagnosesOther: withOther(v.diagnoses, v.diagnosesOther),
+    complaintsOther: withOther(v.complaints, v.complaintsOther),
+  }));
 
 const requiredText = (max: number) => z.string().trim().min(1).max(max);
 
