@@ -113,6 +113,20 @@ registry.registerPath({
 
 registry.registerPath({
   ...docs,
+  method: 'delete',
+  path: '/branch/returns/{id}/items/{itemId}',
+  summary:
+    'Not received: take an item that never came back off the return (only before inspection). The sale keeps it as sold and stock does not change. A sale marked Returned becomes Delivered, because the customer kept part of it. Removing the last item deletes the return (204).',
+  request: { params: returnItemParamsSchema, query: branchQuerySchema },
+  responses: {
+    200: one('Updated'),
+    204: { description: 'The return had no other item and was deleted' },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
   method: 'put',
   path: '/branch/returns/{id}/refund',
   summary: 'Set or clear the refund of a return; refunds reduce the account balance',

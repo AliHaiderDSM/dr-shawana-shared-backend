@@ -334,6 +334,39 @@ async function insertReturn(
   return saved;
 }
 
+async function releaseLabels(manager: EntityManager, actor: Actor, record: SaleReturn, itemId: string) {
+  await inventoryItemsService.release(manager, actor, {
+    where: { saleReturnItemId: itemId },
+    from: ['returned'],
+    to: 'sold',
+    event: 'return_cancelled',
+    ref: { type: REFERENCE, id: record.id, label: record.returnNo },
+    clear: ['saleReturnItem'],
+  });
+}
+
+async function markPartlyKept(manager: EntityManager, actor: Actor, saleId: string) {
+  const sale = await repo(Sale, manager).findOneBy({ id: saleId });
+  if (!sale || sale.deliveryStatus !== 'returned') return;
+  const deliveredOn = sale.deliveredOn ?? today();
+  await repo(Sale, manager).update(
+    { id: saleId },
+    { deliveryStatus: 'delivered', deliveredOn, updatedBy: actor.userId },
+  );
+  await auditService.record(
+    {
+      actor,
+      branchId: sale.branchId,
+      action: 'delivery:delivered',
+      entity: 'sale',
+      entityId: sale.id,
+      before: { deliveryStatus: 'returned', deliveredOn: sale.deliveredOn },
+      after: { deliveryStatus: 'delivered', deliveredOn },
+    },
+    manager,
+  );
+}
+
 async function undoReturnedDelivery(manager: EntityManager, actor: Actor, saleId: string) {
   const sale = await repo(Sale, manager).findOneBy({ id: saleId });
   if (!sale || sale.deliveryStatus !== 'returned') return;
@@ -675,6 +708,42 @@ export const returnsService = {
     return created;
   },
 
+  async removeNotReceived(actor: Actor, branchId: string, id: string, itemId: string) {
+    return withTransaction(async (em) => {
+      const record = await getReturn(branchId, id, em);
+      if (record.branchId !== branchId)
+        throw AppError.forbidden('Only the branch that sold it changes a return');
+      const item = record.items?.find((i) => i.id === itemId);
+      if (!item) throw AppError.notFound('Return item');
+      if (item.disposition !== 'pending') {
+        throw AppError.conflict('This item has already been inspected, so it did come back');
+      }
+      if ((await replacementsService.countFor(em, record.id)) > 0) {
+        throw AppError.conflict('Delete the replacement of this return first');
+      }
+      await releaseLabels(em, actor, record, item.id);
+      await returnItems.softDelete(item, actor.userId, em);
+      const rest = (record.items ?? []).filter((i) => i.id !== item.id);
+      const removedItem = { itemId, productId: item.productId, qty: toQuantity(item.qty) };
+      if (rest.length === 0) {
+        await returns.softDelete(record, actor.userId, em);
+        await audit(actor, record, 'item:not_received', em, removedItem, { returnDeleted: true });
+        await undoReturnedDelivery(em, actor, record.saleId);
+        return null;
+      }
+      if (rest.every((i) => !OPEN_DISPOSITIONS.includes(i.disposition))) {
+        await repo(SaleReturn, em).update(
+          { id: record.id },
+          { status: 'completed', updatedBy: actor.userId },
+        );
+      }
+      await markPartlyKept(em, actor, record.saleId);
+      const saved = await getReturn(branchId, id, em);
+      await audit(actor, saved, 'item:not_received', em, removedItem, null);
+      return toReturnDto(saved);
+    });
+  },
+
   async hasReturns(manager: EntityManager, saleId: string) {
     return (await repo(SaleReturn, manager).count({ where: { saleId } })) > 0;
   },
@@ -868,16 +937,7 @@ export const returnsService = {
         );
       }
       const before = toReturnDto(record);
-      for (const item of record.items ?? []) {
-        await inventoryItemsService.release(em, actor, {
-          where: { saleReturnItemId: item.id },
-          from: ['returned'],
-          to: 'sold',
-          event: 'return_cancelled',
-          ref: { type: REFERENCE, id: record.id, label: record.returnNo },
-          clear: ['saleReturnItem'],
-        });
-      }
+      for (const item of record.items ?? []) await releaseLabels(em, actor, record, item.id);
       for (const item of record.items ?? []) await returnItems.softDelete(item, actor.userId, em);
       await returns.softDelete(record, actor.userId, em);
       await audit(actor, record, 'delete', em, before);

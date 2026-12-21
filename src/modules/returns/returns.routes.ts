@@ -146,6 +146,18 @@ returnsRouter.put(
   },
 );
 
+returnsRouter.delete(
+  `${path}/:id/items/:itemId`,
+  can('delete'),
+  validate({ params: returnItemParamsSchema }),
+  async (req, res) => {
+    const { id, itemId } = validParams(req, returnItemParamsSchema);
+    const saved = await returnsService.removeNotReceived(actorFrom(req), branchIdOf(req), id, itemId);
+    if (saved) sendOk(res, saved);
+    else sendNoContent(res);
+  },
+);
+
 returnsRouter.delete(`${path}/:id`, can('delete'), byId, async (req, res) => {
   await returnsService.remove(actorFrom(req), branchIdOf(req), idOf(req));
   sendNoContent(res);

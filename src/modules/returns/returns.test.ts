@@ -360,4 +360,77 @@ describe('Sale returns and barcodes', () => {
     const done = (await api('get', '/branch/lab-returns?status=done', lab)).body.data;
     expect(done.map((i: { disposition: string }) => i.disposition).sort()).toEqual(['damaged', 'restocked']);
   });
+
+  it('takes an item that never came back off the return, and keeps the sale as delivered', async () => {
+    const sale = await api('post', '/branch/sales', frontDesk).send({
+      patient: { name: 'Rabia', phone: '923009990001', city: 'Lahore' },
+      saleType: 'office',
+      items: [
+        { productId: serum, qty: '1' },
+        { productId: toner, qty: '1' },
+      ],
+      payments: [{ method: 'cash', amount: '1', accountSheetId: cashSheet }],
+    });
+    expect(sale.status).toBe(201);
+    const soldId = sale.body.data.id as string;
+    const created = await api('post', '/branch/returns', frontDesk).send({
+      saleId: soldId,
+      reason: 'other',
+      note: 'Parcel came back',
+      items: [
+        { productId: serum, qty: '1' },
+        { productId: toner, qty: '1' },
+      ],
+    });
+    expect(created.status).toBe(201);
+    const ret = created.body.data;
+    const itemOf = (productId: string) =>
+      ret.items.find((i: { productId: string }) => i.productId === productId).id as string;
+    const notReceived = (itemId: string, who = admin) =>
+      api('delete', `/branch/returns/${ret.id}/items/${itemId}`, who);
+
+    await api('post', `/branch/returns/${ret.id}/items/${itemOf(serum)}/resolve`, admin).send({
+      disposition: 'restocked',
+    });
+    await AppDataSource.query(
+      `UPDATE sales SET sale_type = 'online', delivery_status = 'returned', delivered_on = NULL WHERE id = $1`,
+      [soldId],
+    );
+    const tonerStock = await stock(toner);
+    expect((await notReceived(itemOf(toner), frontDesk)).status).toBe(403);
+    expect((await notReceived(itemOf(serum))).status).toBe(409);
+    expect(
+      (await api('delete', `/branch/returns/${ret.id}/items/${itemOf(toner)}`, islamabadAdmin)).status,
+    ).toBe(404);
+
+    const kept = await notReceived(itemOf(toner));
+    expect(kept.status).toBe(200);
+    expect(kept.body.data).toMatchObject({ status: 'completed', totalQty: '1.000' });
+    expect(kept.body.data.items.map((i: { productId: string }) => i.productId)).toEqual([serum]);
+    expect(await stock(toner)).toBe(tonerStock);
+    const [after] = await AppDataSource.query(
+      `SELECT delivery_status AS status, delivered_on IS NOT NULL AS dated FROM sales WHERE id = $1`,
+      [soldId],
+    );
+    expect(after).toEqual({ status: 'delivered', dated: true });
+    const left = await api('get', `/branch/returns/sale/${soldId}/returnable`, admin);
+    expect(left.body.data.items.find((i: { productId: string }) => i.productId === toner)).toMatchObject({
+      returned: '0.000',
+      returnable: '1.000',
+    });
+
+    const only = await api('post', '/branch/returns', frontDesk).send({
+      saleId: soldId,
+      reason: 'other',
+      note: 'Wrong entry',
+      items: [{ productId: toner, qty: '1' }],
+    });
+    const gone = await api(
+      'delete',
+      `/branch/returns/${only.body.data.id}/items/${only.body.data.items[0].id}`,
+      admin,
+    );
+    expect(gone.status).toBe(204);
+    expect((await api('get', `/branch/returns/${only.body.data.id}`, admin)).status).toBe(404);
+  });
 });
