@@ -15,8 +15,8 @@ export function hasAllBranchAppointmentAccess(auth: Express.AuthContext | undefi
 
 const EVERY_BRANCH_SALE_ROLES: ReadonlySet<Role> = new Set(['warehouse_keeper', 'payment_approver']);
 
-export function seesEveryBranchSale(auth: Pick<Express.AuthContext, 'role'>): boolean {
-  return EVERY_BRANCH_SALE_ROLES.has(auth.role);
+export function seesEveryBranchSale(auth: Pick<Express.AuthContext, 'role' | 'canBookAllBranches'>): boolean {
+  return EVERY_BRANCH_SALE_ROLES.has(auth.role) || Boolean(auth.canBookAllBranches);
 }
 
 export function approvesEveryBranchSalePayment(auth: Pick<Express.AuthContext, 'role'>): boolean {

@@ -6,6 +6,7 @@ import { createApp } from '../../app';
 import { AppDataSource } from '../../database/data-source';
 import { closeOldOnlineOrders } from '../possoft-import/close-old-orders';
 import { AuditLog } from '../audit/audit-log.entity';
+import { StaffProfile } from '../staff/staff-profile.entity';
 import { BundleItem } from '../bundles/bundle-item.entity';
 import { Bundle } from '../bundles/bundle.entity';
 import { StockMovement } from '../inventory/stock-movement.entity';
@@ -1172,5 +1173,35 @@ describe('POS sales', () => {
     expect((await api('delete', `/branch/sales/${id}?${inBranch}`, keeper)).status).toBe(403);
     expect((await api('get', '/admin/branches', keeper)).status).toBe(403);
     expect((await api('get', '/admin/branches/options', frontDesk)).status).toBe(403);
+  });
+
+  it('lets staff with all-branches access view the sales of every branch but change none elsewhere', async () => {
+    const [lahore] = (await AppDataSource.query(`SELECT id FROM branches WHERE code = 'LHR'`)) as {
+      id: string;
+    }[];
+    const desk = await createStaff(fake, { role: 'sales', branchId: lahore!.id });
+    const plain = await createStaff(fake, { role: 'sales', branchId: lahore!.id });
+    await AppDataSource.getRepository(StaffProfile).update(desk.id, { canBookAllBranches: true });
+    const [moved] = (await AppDataSource.query(
+      `UPDATE sales SET branch_id = (SELECT id FROM branches WHERE code = 'ISB')
+        WHERE id = (SELECT id FROM sales WHERE deleted_at IS NULL ORDER BY created_at LIMIT 1)
+        RETURNING id, branch_id AS "branchId"`,
+    )) as [{ id: string; branchId: string }[], number];
+    const sale = moved[0]!;
+    const every = await api('get', '/branch/sales', owner);
+    const seen = await api('get', '/branch/sales', desk);
+    const own = await api('get', '/branch/sales', plain);
+    const inBranch = `branchId=${sale.branchId}`;
+    const { id } = sale;
+    expect((await api('get', `/branch/sales/${id}?${inBranch}`, desk)).status).toBe(200);
+    expect((await api('get', `/branch/sales/${id}?${inBranch}`, plain)).status).toBe(403);
+    expect((await api('delete', `/branch/sales/${id}?${inBranch}`, desk)).status).toBe(403);
+    expect((await api('patch', `/branch/sales/${id}?${inBranch}`, desk).send({ notes: 'x' })).status).toBe(
+      403,
+    );
+    await AppDataSource.query(`UPDATE sales SET branch_id = $1 WHERE id = $2`, [lahore!.id, id]);
+    expect(seen.status).toBe(200);
+    expect(seen.body.meta.total).toBe(every.body.meta.total);
+    expect(own.body.meta.total).toBe(every.body.meta.total - 1);
   });
 });
