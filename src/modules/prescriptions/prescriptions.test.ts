@@ -25,6 +25,7 @@ describe('prescriptions', () => {
   let otherDoctorUser: { id: string };
   let islamabadAdmin: { id: string };
   let superAdmin: { id: string };
+  let managerUser: { id: string };
   let doctorId: string;
   let otherDoctorId: string;
   let patientId: string;
@@ -46,6 +47,7 @@ describe('prescriptions', () => {
     doctorUser = await createStaff(fake, { role: 'doctor', branchId: lahore.id });
     otherDoctorUser = await createStaff(fake, { role: 'doctor', branchId: lahore.id });
     islamabadAdmin = await createStaff(fake, { role: 'branch_admin', branchId: islamabad.id });
+    managerUser = await createStaff(fake, { role: 'team_manager', branchId: lahore.id });
     superAdmin = await createStaff(fake, { role: 'super_admin', branchId: null });
     doctorId = (
       await api('post', '/branch/doctors', admin).send({
@@ -233,6 +235,26 @@ describe('prescriptions', () => {
       expect((await api('get', `/branch/prescriptions/${byAdmin.body.data.id}`, doctorUser)).status).toBe(
         404,
       );
+      const otherDoctorSlip = await api(
+        'get',
+        `/branch/prescriptions/${byAdmin.body.data.id}/print`,
+        doctorUser,
+      );
+      expect(otherDoctorSlip.status).toBe(200);
+      expect(otherDoctorSlip.body.data.prescription.diagnosis).toBe('Admin written');
+      expect(
+        (await api('get', `/branch/prescriptions/${byAdmin.body.data.id}/print`, managerUser)).status,
+      ).toBe(200);
+      expect(
+        (await api('get', `/branch/prescriptions/${byAdmin.body.data.id}/print`, islamabadAdmin)).status,
+      ).toBe(404);
+      expect(
+        (
+          await api('patch', `/branch/prescriptions/${byAdmin.body.data.id}`, doctorUser).send({
+            diagnosis: 'y',
+          })
+        ).status,
+      ).toBe(404);
       const own = await api('get', '/branch/prescriptions', doctorUser);
       expect(own.body.data.map((p: { id: string }) => p.id)).toEqual([prescriptionId]);
 

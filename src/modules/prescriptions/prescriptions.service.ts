@@ -128,6 +128,14 @@ async function getPrescriptionById(id: string) {
   return rx;
 }
 
+async function patientVisitedBranch(patientId: string, branchId: string) {
+  const rows = (await AppDataSource.query(
+    `SELECT 1 FROM appointments WHERE patient_id = $1 AND branch_id = $2 AND deleted_at IS NULL LIMIT 1`,
+    [patientId, branchId],
+  )) as unknown[];
+  return rows.length > 0;
+}
+
 async function getCatalogItem(branchId: string, id: string, manager?: EntityManager) {
   const item = await catalog.findById(branchId, id, manager);
   if (!item) throw AppError.notFound('Catalog item');
@@ -557,8 +565,11 @@ export const prescriptionsService = {
     });
   },
 
-  async print(viewer: Viewer, id: string) {
-    return buildPrintResponse(await getPrescription(viewer, id));
+  async print(branchId: string, id: string) {
+    const rx = await getPrescriptionById(id);
+    if (rx.branchId !== branchId && !(await patientVisitedBranch(rx.patientId, branchId)))
+      throw AppError.notFound('Prescription');
+    return buildPrintResponse(rx);
   },
 
   async printAllBranches(id: string) {

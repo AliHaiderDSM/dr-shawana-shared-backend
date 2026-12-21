@@ -131,9 +131,14 @@ prescriptionsRouter.get(`${path}/:id`, can('view'), byId, async (req, res) => {
   sendOk(res, await prescriptionsService.get(await viewerOf(req), idOf(req)));
 });
 
-prescriptionsRouter.get(`${path}/:id/print`, can('view'), byId, async (req, res) => {
-  sendOk(res, await prescriptionsService.print(await viewerOf(req), idOf(req)));
-});
+prescriptionsRouter.get(
+  `${path}/:id/print`,
+  requirePermission('prescriptions.view', 'consultations.view'),
+  byId,
+  async (req, res) => {
+    sendOk(res, await prescriptionsService.print(branchIdOf(req), idOf(req)));
+  },
+);
 
 prescriptionsRouter.patch(
   `${path}/:id`,

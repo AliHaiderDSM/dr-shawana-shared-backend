@@ -389,7 +389,8 @@ registry.registerPath({
   ...docs,
   method: 'get',
   path: '/branch/prescriptions/{id}/print',
-  summary: 'Data for the printed prescription, grouped in posSoft order, with a signed signature URL',
+  summary:
+    'Data for the printed prescription, grouped in posSoft order, with a signed signature URL. Read only: any doctor (not only the writer) and anyone with consultations.view can open it, for prescriptions of this branch or of a patient who visited this branch',
   request: byId,
   responses: { 200: one('Print data', printSchema), ...errorResponses },
 });
