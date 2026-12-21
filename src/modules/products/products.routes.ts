@@ -25,6 +25,7 @@ mountBranchCrud(productsRouter, {
   path,
   module: 'products',
   service: productsService,
+  readForOtherBranchBooking: true,
   schemas: { list: productListQuerySchema, create: createProductSchema, update: updateProductSchema },
   extraItemRoutes: (byId) => {
     productsRouter.get(

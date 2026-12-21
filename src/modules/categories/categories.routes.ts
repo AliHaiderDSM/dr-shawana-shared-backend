@@ -14,6 +14,7 @@ mountBranchCrud(categoriesRouter, {
   path,
   module: 'categories',
   service: categoriesService,
+  readForOtherBranchBooking: true,
   schemas: { list: categoryListQuerySchema, create: createCategorySchema, update: updateCategorySchema },
   extraItemRoutes: (byId) =>
     categoriesRouter.post(

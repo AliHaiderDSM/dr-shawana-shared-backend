@@ -65,6 +65,7 @@ export function mountBranchCrud<Q, C, U>(
     extraItemRoutes?: (byId: RequestHandler) => void;
     optionsAlsoFor?: Permission[];
     optionsForOtherBranchBooking?: boolean;
+    readForOtherBranchBooking?: boolean;
     skipList?: boolean;
   },
 ): void {
@@ -77,7 +78,13 @@ export function mountBranchCrud<Q, C, U>(
   router.use(
     path,
     authenticate,
-    branchScope({ otherBranchBooking: options.optionsForOtherBranchBooking ? optionsLookup : undefined }),
+    branchScope({
+      otherBranchBooking: options.readForOtherBranchBooking
+        ? (req) => req.method === 'GET'
+        : options.optionsForOtherBranchBooking
+          ? optionsLookup
+          : undefined,
+    }),
   );
   if (!options.skipList) router.get(path, can('view'), validate({ query: schemas.list }), controller.list);
   router.get(

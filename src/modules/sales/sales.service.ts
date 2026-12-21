@@ -241,7 +241,8 @@ async function getSale(branchId: string, id: string, manager?: EntityManager) {
 }
 
 function assertCanChange(actor: Actor, sale: Sale) {
-  if (OWN_ONLY_ROLES.has(actor.role) && sale.createdBy !== actor.userId) {
+  const otherBranchSale = Boolean(actor.canBookAllBranches) && sale.branchId !== actor.branchId;
+  if (OWN_ONLY_ROLES.has(actor.role) && !otherBranchSale && sale.createdBy !== actor.userId) {
     throw AppError.forbidden('You can only change sales you created');
   }
 }

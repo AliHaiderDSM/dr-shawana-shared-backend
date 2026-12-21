@@ -49,6 +49,7 @@ inventoryRouter.use(path, authenticate, (req, res, next) =>
       req.path === '/expiry-alerts' || req.path === '/write-offs' || req.path.startsWith('/items/serial/'),
     allowAllFor: (auth) =>
       auth.role === 'warehouse_keeper' && req.method === 'GET' && /^\/batches(\/[^/]+)?$/.test(req.path),
+    otherBranchBooking: (r) => r.method === 'GET' && /^\/(stock|items)(\/|$)/.test(r.path),
   })(req, res, next),
 );
 

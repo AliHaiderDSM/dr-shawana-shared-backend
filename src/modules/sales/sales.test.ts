@@ -1175,7 +1175,7 @@ describe('POS sales', () => {
     expect((await api('get', '/admin/branches/options', frontDesk)).status).toBe(403);
   });
 
-  it('lets staff with all-branches access view the sales of every branch but change none elsewhere', async () => {
+  it('lets staff with all-branches access view and edit the sales of every branch', async () => {
     const [lahore] = (await AppDataSource.query(`SELECT id FROM branches WHERE code = 'LHR'`)) as {
       id: string;
     }[];
@@ -1199,10 +1199,25 @@ describe('POS sales', () => {
     expect(withoutBranch.status).toBe(200);
     expect(withoutBranch.body.data.id).toBe(id);
     expect((await api('get', `/branch/sales/${id}`, plain)).status).toBe(404);
-    expect((await api('delete', `/branch/sales/${id}?${inBranch}`, desk)).status).toBe(403);
-    expect((await api('patch', `/branch/sales/${id}?${inBranch}`, desk).send({ notes: 'x' })).status).toBe(
+    expect((await api('delete', `/branch/sales/${id}?${inBranch}`, plain)).status).toBe(403);
+    expect((await api('patch', `/branch/sales/${id}?${inBranch}`, plain).send({ note: 'x' })).status).toBe(
       403,
     );
+    expect((await api('patch', `/branch/sales/${id}`, plain).send({ note: 'x' })).status).toBe(404);
+    const edited = await api('patch', `/branch/sales/${id}?${inBranch}`, desk).send({
+      note: 'Edited from Lahore',
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.note).toBe('Edited from Lahore');
+    const editedWithoutBranch = await api('patch', `/branch/sales/${id}`, desk).send({ note: 'Second edit' });
+    expect(editedWithoutBranch.status).toBe(200);
+    expect(editedWithoutBranch.body.data.note).toBe('Second edit');
+    for (const lookup of ['/branch/products', '/branch/categories/options', '/branch/inventory/stock']) {
+      const ownStatus = (await api('get', lookup, desk)).status;
+      expect([lookup, (await api('get', `${lookup}?${inBranch}`, desk)).status]).toEqual([lookup, ownStatus]);
+      expect([lookup, (await api('get', `${lookup}?${inBranch}`, plain)).status]).toEqual([lookup, 403]);
+    }
+    expect((await api('post', `/branch/sales?${inBranch}`, desk).send({})).status).toBe(403);
     await AppDataSource.query(`UPDATE sales SET branch_id = $1 WHERE id = $2`, [lahore!.id, id]);
     expect(seen.status).toBe(200);
     expect(seen.body.meta.total).toBe(every.body.meta.total);

@@ -50,14 +50,22 @@ const byPayment = validate({ params: salePaymentParamsSchema });
 const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermission(`sales.${action}`);
 const paymentOf = (req: Request) => validParams(req, salePaymentParamsSchema);
 
+const POS_LOOKUPS = new Set(['/doctors', '/online-catalog']);
+
+const changesOtherBranchSale = (req: Request) =>
+  SALE_ID.test(req.path) || (req.method === 'GET' && POS_LOOKUPS.has(req.path));
+
 async function saleBranchOf(req: Request) {
   const id = SALE_ID.exec(req.path)?.[1];
-  if (!id || !req.auth || !seesEveryBranchSale(req.auth)) return null;
-  const [sale] = (await AppDataSource.query('SELECT branch_id AS "branchId" FROM sales WHERE id = $1', [
-    id,
-  ])) as {
-    branchId: string;
-  }[];
+  if (!id || !req.auth) return null;
+  const reading = req.method === 'GET' && seesEveryBranchSale(req.auth);
+  if (!reading && !req.auth.canBookAllBranches) return null;
+  const [sale] = (await AppDataSource.query(
+    `SELECT s.branch_id AS "branchId"
+       FROM sales s JOIN branches b ON b.id = s.branch_id
+      WHERE s.id = $1 AND ($2 OR (b.kind::text = 'branch' AND b.status::text = 'active' AND b.deleted_at IS NULL))`,
+    [id, reading],
+  )) as { branchId: string }[];
   return sale?.branchId ?? null;
 }
 
@@ -69,6 +77,7 @@ salesRouter.use(path, authenticate, (req, res, next) =>
       req.method === 'GET' && ALL_BRANCH_PATHS.has(req.path) && seesEveryBranchSale(auth),
     readOtherBranchFor: (auth) => isCrossBranchReportRole(auth) || seesEveryBranchSale(auth),
     branchOfRecord: saleBranchOf,
+    otherBranchBooking: changesOtherBranchSale,
     changeOtherBranchFor: (auth, { method, path: subPath }) =>
       method === 'POST' && APPROVE_PATH.test(subPath) && approvesEveryBranchSalePayment(auth),
   })(req, res, next),

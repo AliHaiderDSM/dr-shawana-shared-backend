@@ -86,12 +86,7 @@ export function branchScope(options: BranchScopeOptions = {}): RequestHandler {
         next();
       }, next);
     }
-    if (
-      requested === undefined &&
-      req.method === 'GET' &&
-      options.branchOfRecord &&
-      options.readOtherBranchFor?.(auth)
-    ) {
+    if (requested === undefined && options.branchOfRecord) {
       const ownBranchId = auth.branchId;
       return void options.branchOfRecord(req).then((branchId) => {
         req.branchId = branchId ?? ownBranchId;
