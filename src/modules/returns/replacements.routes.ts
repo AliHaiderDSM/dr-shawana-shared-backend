@@ -17,6 +17,8 @@ import {
   replacementListQuerySchema,
   sendReplacementSchema,
 } from './replacements.schemas';
+import { seesEveryBranchSale } from '../../middleware/requireAllBranchAppointmentAccess';
+import { saleBranchOf } from '../sales/sale-branch';
 import { replacementsService } from './replacements.service';
 
 export const replacementsRouter = Router();
@@ -24,9 +26,18 @@ export const replacementsRouter = Router();
 const path = '/branch/replacements';
 const byId = validate({ params: idParamsSchema });
 const requester = requireRole(...REPLACEMENT_ROLES);
+const saleScope = branchScope({
+  otherBranchBooking: () => true,
+  readOtherBranchFor: seesEveryBranchSale,
+  branchOfRecord: saleBranchOf,
+});
 
 replacementsRouter.use(path, authenticate, (req, res, next) =>
-  branchScope({ allowAllForSuperAdmin: req.method === 'GET' })(req, res, next),
+  branchScope({
+    allowAllForSuperAdmin: req.method === 'GET',
+    otherBranchBooking: (r) => r.method === 'GET',
+    readOtherBranchFor: seesEveryBranchSale,
+  })(req, res, next),
 );
 
 replacementsRouter.get(
@@ -81,7 +92,7 @@ replacementsRouter.delete(`${path}/:id`, requester, byId, async (req, res) => {
 replacementsRouter.get(
   '/branch/sales/:id/replaceable',
   authenticate,
-  branchScope(),
+  saleScope,
   requirePermission('returns.view'),
   byId,
   async (req, res) => {
@@ -92,7 +103,7 @@ replacementsRouter.get(
 replacementsRouter.post(
   '/branch/sales/:id/replacements',
   authenticate,
-  branchScope(),
+  saleScope,
   requester,
   idempotent('replacement-create'),
   byId,

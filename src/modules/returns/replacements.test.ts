@@ -337,4 +337,40 @@ describe('Replacements with and without a return', () => {
     );
     expect((await api('get', `/branch/replacements/${another.body.data.id}`)).status).toBe(404);
   });
+
+  it('lets all-branches staff replace from a sale of another branch', async () => {
+    const everyBranch = await createStaff(fake, { role: 'branch_admin', branchId: ownerBranch });
+    const plain = await createStaff(fake, { role: 'branch_admin', branchId: ownerBranch });
+    await AppDataSource.query('UPDATE staff_profiles SET can_book_all_branches = true WHERE id = $1', [
+      everyBranch.id,
+    ]);
+    const [islamabad] = (await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISB'`)) as {
+      id: string;
+    }[];
+    await AppDataSource.query('UPDATE sales SET branch_id = $1 WHERE id = $2', [islamabad!.id, saleId]);
+    const inBranch = `branchId=${islamabad!.id}`;
+    try {
+      for (const path of [
+        `/branch/sales/${saleId}/replaceable?${inBranch}`,
+        `/branch/sales/${saleId}/replaceable`,
+      ]) {
+        const res = await api('get', path, everyBranch);
+        expect([path, res.status]).toEqual([path, 200]);
+        expect(res.body.data.saleId).toBe(saleId);
+      }
+      const list = await api('get', `/branch/replacements?saleId=${saleId}&${inBranch}`, everyBranch);
+      expect(list.status).toBe(200);
+      expect((await api('get', `/branch/sales/${saleId}/replaceable?${inBranch}`, plain)).status).toBe(403);
+      expect((await api('get', `/branch/sales/${saleId}/replaceable`, plain)).status).toBe(404);
+      expect((await api('get', `/branch/replacements?saleId=${saleId}&${inBranch}`, plain)).status).toBe(403);
+      const sent = await api('post', `/branch/sales/${saleId}/replacements`, everyBranch).send({
+        reason: 'damaged',
+        note: 'Photo on WhatsApp',
+        items: [{ productId: serum, qty: '999' }],
+      });
+      expect(sent.status).toBe(422);
+    } finally {
+      await AppDataSource.query('UPDATE sales SET branch_id = $1 WHERE id = $2', [ownerBranch, saleId]);
+    }
+  });
 });

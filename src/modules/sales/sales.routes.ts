@@ -1,5 +1,4 @@
 import { Router, type Request } from 'express';
-import { AppDataSource } from '../../database/data-source';
 import { idempotent } from '../../middleware/idempotency';
 import { actorFrom } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
@@ -37,6 +36,7 @@ import {
   updateSalePaymentSchema,
   updateSaleSchema,
 } from './sales.schemas';
+import { SALE_ID, saleBranchOf } from './sale-branch';
 import { salesService } from './sales.service';
 
 export const salesRouter = Router();
@@ -44,7 +44,6 @@ export const salesRouter = Router();
 const path = '/branch/sales';
 const ALL_BRANCH_PATHS = new Set(['/', '/cities', '/batches']);
 const APPROVE_PATH = /^\/[^/]+\/payments\/approve$/;
-const SALE_ID = /^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i;
 const byId = validate({ params: idParamsSchema });
 const byPayment = validate({ params: salePaymentParamsSchema });
 const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermission(`sales.${action}`);
@@ -54,20 +53,6 @@ const POS_LOOKUPS = new Set(['/doctors', '/online-catalog']);
 
 const changesOtherBranchSale = (req: Request) =>
   SALE_ID.test(req.path) || (req.method === 'GET' && POS_LOOKUPS.has(req.path));
-
-async function saleBranchOf(req: Request) {
-  const id = SALE_ID.exec(req.path)?.[1];
-  if (!id || !req.auth) return null;
-  const reading = req.method === 'GET' && seesEveryBranchSale(req.auth);
-  if (!reading && !req.auth.canBookAllBranches) return null;
-  const [sale] = (await AppDataSource.query(
-    `SELECT s.branch_id AS "branchId"
-       FROM sales s JOIN branches b ON b.id = s.branch_id
-      WHERE s.id = $1 AND ($2 OR (b.kind::text = 'branch' AND b.status::text = 'active' AND b.deleted_at IS NULL))`,
-    [id, reading],
-  )) as { branchId: string }[];
-  return sale?.branchId ?? null;
-}
 
 salesRouter.use(path, authenticate, (req, res, next) =>
   branchScope({
