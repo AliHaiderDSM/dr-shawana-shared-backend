@@ -2,6 +2,7 @@ import request from 'supertest';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
 import { createApp } from '../../app';
+import { region } from '../../config/region';
 import { AppDataSource } from '../../database/data-source';
 import { catalogService } from '../prescriptions/prescriptions.service';
 
@@ -420,6 +421,7 @@ describe('accounts, expenses, reports and dashboard', () => {
         'Serum',
         'Qty',
         'Price',
+        ...(region.clinic ? ['Labels'] : []),
         'Total Qty',
         'Total Amount',
         'Discount',
