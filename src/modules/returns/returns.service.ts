@@ -334,6 +334,26 @@ async function insertReturn(
   return saved;
 }
 
+async function undoReturnedDelivery(manager: EntityManager, actor: Actor, saleId: string) {
+  const sale = await repo(Sale, manager).findOneBy({ id: saleId });
+  if (!sale || sale.deliveryStatus !== 'returned') return;
+  if ((await repo(SaleReturn, manager).count({ where: { saleId } })) > 0) return;
+  const deliveryStatus = sale.deliveredOn ? 'delivered' : 'dispatched';
+  await repo(Sale, manager).update({ id: saleId }, { deliveryStatus, updatedBy: actor.userId });
+  await auditService.record(
+    {
+      actor,
+      branchId: sale.branchId,
+      action: `delivery:${deliveryStatus}`,
+      entity: 'sale',
+      entityId: sale.id,
+      before: { deliveryStatus: 'returned' },
+      after: { deliveryStatus },
+    },
+    manager,
+  );
+}
+
 function assertDispatched(sale: Sale) {
   if (
     sale.saleType === 'online' &&
@@ -861,6 +881,7 @@ export const returnsService = {
       for (const item of record.items ?? []) await returnItems.softDelete(item, actor.userId, em);
       await returns.softDelete(record, actor.userId, em);
       await audit(actor, record, 'delete', em, before);
+      await undoReturnedDelivery(em, actor, record.saleId);
     });
   },
 };

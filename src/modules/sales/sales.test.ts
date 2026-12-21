@@ -420,7 +420,15 @@ describe('POS sales', () => {
     expect(await stock(serum)).toBe('8.000');
     const pending = await api('get', `/branch/returns?saleId=${onlineSaleId}`, admin);
     expect(pending.body.data).toHaveLength(1);
-    const deliveryReturn = pending.body.data[0];
+    const wrongReturn = pending.body.data[0];
+    expect((await api('delete', `/branch/returns/${wrongReturn.id}`, admin)).status).toBeLessThan(300);
+    const undone = await api('get', `/branch/sales/${onlineSaleId}`, admin);
+    expect(undone.body.data.deliveryStatus).toBe('delivered');
+    expect((await api('get', `/branch/returns?saleId=${onlineSaleId}`, admin)).body.data).toHaveLength(0);
+    await api('post', `/branch/sales/${onlineSaleId}/delivery`, admin).send({ status: 'returned' });
+    const again = await api('get', `/branch/returns?saleId=${onlineSaleId}`, admin);
+    expect(again.body.data).toHaveLength(1);
+    const deliveryReturn = again.body.data[0];
     expect(deliveryReturn).toMatchObject({
       status: 'pending',
       reason: 'customer_refused',
