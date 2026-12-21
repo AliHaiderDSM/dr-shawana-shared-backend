@@ -297,6 +297,15 @@ function assertFollowupAfter(date: string, followupDate: string | null | undefin
   }
 }
 
+const latestBasicInfo = (field: 'occupation' | 'husbandOccupation') => `
+  SELECT trim(cs.data->>'${field}') AS occupation
+    FROM consultation_sections cs
+    JOIN consultations c ON c.id = cs.consultation_id AND c.deleted_at IS NULL
+   WHERE c.patient_id = l.patient_id AND c.branch_id = $1 AND cs.deleted_at IS NULL
+     AND cs.section_key = 'basic_info' AND COALESCE(trim(cs.data->>'${field}'), '') <> ''
+   ORDER BY c.created_at DESC
+   LIMIT 1`;
+
 const FOLLOW_UP_SORT: Record<string, string> = {
   followupDate: 'l.followup_date ASC, p.name ASC',
   '-followupDate': 'l.followup_date DESC, p.name ASC',
@@ -316,8 +325,12 @@ export const prescriptionsService = {
     if (query.from) where.push(`l.followup_date >= ${add(query.from)}::date`);
     if (query.to) where.push(`l.followup_date <= ${add(query.to)}::date`);
     if (query.doctorId) where.push(`l.doctor_id = ${add(query.doctorId)}`);
-    if (query.state === 'booked') where.push('n.id IS NOT NULL');
     if (query.state === 'not_booked') where.push('n.id IS NULL');
+    if (query.state === 'booked') where.push("n.id IS NOT NULL AND n.status <> 'completed'");
+    if (query.state === 'done') where.push("n.status = 'completed'");
+    if (query.city) where.push(`p.city ILIKE ${add(`%${escapeLike(query.city)}%`)}`);
+    if (query.occupation) where.push(`lower(o.occupation) = lower(${add(query.occupation)})`);
+    if (query.husbandOccupation) where.push(`lower(h.occupation) = lower(${add(query.husbandOccupation)})`);
     if (query.search) {
       const term = add(`%${escapeLike(query.search)}%`);
       const phone = add(phoneLike(query.search));
@@ -337,6 +350,8 @@ export const prescriptionsService = {
                           WHERE a.patient_id = l.patient_id AND a.branch_id = $1 AND a.deleted_at IS NULL
                             AND a.status <> 'cancelled' AND a.date > l.date
                           ORDER BY a.date, a.time_from LIMIT 1) n ON true
+      LEFT JOIN LATERAL (${latestBasicInfo('occupation')}) o ON true
+      LEFT JOIN LATERAL (${latestBasicInfo('husbandOccupation')}) h ON true
       WHERE ${where.join(' AND ')}`;
     const [counted] = (await AppDataSource.query(`SELECT COUNT(*)::int AS count ${from}`, params)) as {
       count: number;
@@ -348,6 +363,7 @@ export const prescriptionsService = {
       `SELECT l.id, l.prescription_no AS "prescriptionNo", l.consultation_id AS "consultationId",
               to_char(l.date, 'YYYY-MM-DD') AS date, to_char(l.followup_date, 'YYYY-MM-DD') AS "followupDate",
               p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone, p.city,
+              o.occupation, h.occupation AS "husbandOccupation",
               d.id AS "doctorId", d.display_name AS "doctorName",
               n.id AS "nextId", to_char(n.date, 'YYYY-MM-DD') AS "nextDate", to_char(n.time_from, 'HH24:MI') AS "nextTime",
               n.status::text AS "nextStatus"
@@ -369,7 +385,10 @@ export const prescriptionsService = {
           name: String(r.patientName),
           phone: String(r.phone),
           city: r.city === null ? null : String(r.city),
+          occupation: r.occupation === null ? null : String(r.occupation),
+          husbandOccupation: r.husbandOccupation === null ? null : String(r.husbandOccupation),
         },
+        followUpDone: r.nextStatus === 'completed',
         doctor: { id: String(r.doctorId), name: String(r.doctorName) },
         nextAppointment: r.nextId
           ? {

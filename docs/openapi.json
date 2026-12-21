@@ -16232,6 +16232,19 @@
                   "string",
                   "null"
                 ]
+              },
+              "occupation": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "From the latest basic information that has one"
+              },
+              "husbandOccupation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -16239,8 +16252,14 @@
               "patientNo",
               "name",
               "phone",
-              "city"
+              "city",
+              "occupation",
+              "husbandOccupation"
             ]
+          },
+          "followUpDone": {
+            "type": "boolean",
+            "description": "The next appointment after the prescription is completed"
           },
           "doctor": {
             "type": "object",
@@ -16295,6 +16314,7 @@
           "date",
           "followupDate",
           "patient",
+          "followUpDone",
           "doctor",
           "nextAppointment"
         ]
@@ -59843,14 +59863,48 @@
             "schema": {
               "type": "string",
               "enum": [
+                "not_booked",
                 "booked",
-                "not_booked"
+                "done"
               ],
-              "description": "booked: the patient already has an appointment after the prescription; not_booked: not yet"
+              "description": "not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)"
             },
             "required": false,
-            "description": "booked: the patient already has an appointment after the prescription; not_booked: not yet",
+            "description": "not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)",
             "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Part of the patient city"
+            },
+            "required": false,
+            "description": "Part of the patient city",
+            "name": "city",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 150,
+              "description": "Occupation, any case"
+            },
+            "required": false,
+            "description": "Occupation, any case",
+            "name": "occupation",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 150,
+              "description": "Husband's occupation, any case"
+            },
+            "required": false,
+            "description": "Husband's occupation, any case",
+            "name": "husbandOccupation",
             "in": "query"
           },
           {

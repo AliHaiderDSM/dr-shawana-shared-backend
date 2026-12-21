@@ -108,15 +108,24 @@ export const updatePrescriptionSchema = registry.register(
   ).refine(followupAfterVisit, followupMessage),
 );
 
-export const FOLLOW_UP_STATES = ['booked', 'not_booked'] as const;
+export const FOLLOW_UP_STATES = ['not_booked', 'booked', 'done'] as const;
 
 export const followUpListQuerySchema = listQuerySchema(['followupDate', 'date'], 'followupDate').extend({
   from: dateInput.optional(),
   to: dateInput.optional(),
   doctorId: z.uuid().optional(),
   state: z.enum(FOLLOW_UP_STATES).optional().openapi({
-    description: 'booked: the patient already has an appointment after the prescription; not_booked: not yet',
+    description:
+      'not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)',
   }),
+  city: z.string().trim().max(100).optional().openapi({ description: 'Part of the patient city' }),
+  occupation: z.string().trim().max(150).optional().openapi({ description: 'Occupation, any case' }),
+  husbandOccupation: z
+    .string()
+    .trim()
+    .max(150)
+    .optional()
+    .openapi({ description: "Husband's occupation, any case" }),
 });
 
 export const followUpSchema = registry.register(
@@ -133,7 +142,15 @@ export const followUpSchema = registry.register(
       name: z.string(),
       phone: z.string(),
       city: z.string().nullable(),
+      occupation: z
+        .string()
+        .nullable()
+        .openapi({ description: 'From the latest basic information that has one' }),
+      husbandOccupation: z.string().nullable(),
     }),
+    followUpDone: z
+      .boolean()
+      .openapi({ description: 'The next appointment after the prescription is completed' }),
     doctor: z.object({ id: z.uuid(), name: z.string() }),
     nextAppointment: z
       .object({ id: z.uuid(), date: z.iso.date(), timeFrom: z.string(), status: z.string() })

@@ -1231,4 +1231,23 @@ describe('POS sales', () => {
     expect(seen.body.meta.total).toBe(every.body.meta.total);
     expect(own.body.meta.total).toBe(every.body.meta.total - 1);
   });
+
+  it('accepts an approved overall discount whose percent was rounded to two decimals', async () => {
+    const sale = (requestId: string, paid: string, phone: string) =>
+      api('post', '/branch/sales', admin).send({
+        patient: { name: 'Round Off', phone, city: 'Lahore' },
+        saleType: 'office',
+        autoDiscount: true,
+        discountRequestId: requestId,
+        items: [{ productId: serum, qty: '3' }],
+        payments: [{ method: 'cash', amount: paid, accountSheetId: cashSheet }],
+      });
+    const rounded = await overallApproval(admin, '3000', '33.33');
+    const res = await sale(rounded, '2000', '923331119991');
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ discountAmount: '1000.00', total: '2000.00' });
+    await api('delete', `/branch/sales/${res.body.data.id}`, admin);
+    const tooBig = await sale(await overallApproval(admin, '3000', '33.33'), '1990', '923331119992');
+    expect(tooBig.status).toBe(422);
+  });
 });

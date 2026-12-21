@@ -268,6 +268,7 @@ describe('prescriptions', () => {
           patient: { name: string };
           doctor: { id: string };
           nextAppointment: { date: string } | null;
+          followUpDone: boolean;
         }[];
       };
       const mine = await followUps(doctorUser);
@@ -299,6 +300,24 @@ describe('prescriptions', () => {
       expect((await followUps(doctorUser))[0]!.nextAppointment).toMatchObject({ date: '2026-09-20' });
       expect(await followUps(doctorUser, '?state=booked')).toHaveLength(1);
       expect(await followUps(doctorUser, '?state=not_booked')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?state=done')).toHaveLength(0);
+      await AppDataSource.query(`UPDATE appointments SET status = 'completed' WHERE id = $1`, [nextId]);
+      const done = await followUps(doctorUser, '?state=done');
+      expect(done).toHaveLength(1);
+      expect(done[0]).toMatchObject({ followUpDone: true });
+      expect(await followUps(doctorUser, '?state=booked')).toHaveLength(0);
+
+      await AppDataSource.query(
+        `INSERT INTO consultation_sections (branch_id, consultation_id, section_key, data)
+         SELECT branch_id, id, 'basic_info', $2::jsonb FROM consultations WHERE id = $1
+         ON CONFLICT DO NOTHING`,
+        [consultationId, JSON.stringify({ occupation: 'Teacher', husbandOccupation: 'Banker' })],
+      );
+      const withJobs = await followUps(doctorUser, '?occupation=teacher&husbandOccupation=BANKER&city=lah');
+      expect(withJobs).toHaveLength(1);
+      expect(withJobs[0]).toMatchObject({ patient: { occupation: 'Teacher', husbandOccupation: 'Banker' } });
+      expect(await followUps(doctorUser, '?occupation=Doctor')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?city=Karachi')).toHaveLength(0);
       await AppDataSource.query('DELETE FROM appointments WHERE id = $1', [nextId]);
     });
 

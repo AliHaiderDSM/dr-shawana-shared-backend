@@ -171,6 +171,15 @@ export interface DiscountedLine {
   discountRequestId?: string;
 }
 
+const PERCENT_ROUNDING = new Decimal('0.005');
+
+const approvedLimit = (request: { unitPrice: Decimal | string; discountPercent: Decimal | string }) =>
+  toMoney(
+    new Decimal(request.unitPrice)
+      .times(new Decimal(request.discountPercent).plus(PERCENT_ROUNDING))
+      .div(100),
+  );
+
 export const discountRequestsService = {
   async list(branchId: string | null, query: DiscountRequestListQuery) {
     const params: unknown[] = [];
@@ -458,7 +467,7 @@ export const discountRequestsService = {
         });
       }
       const allowed = toMoney(new Decimal(request.unitPrice).times(request.discountPercent).div(100));
-      if (discount.discountAmount.gt(allowed)) {
+      if (discount.discountAmount.gt(approvedLimit(request))) {
         throw AppError.unprocessable(
           `The approved overall discount is ${new Decimal(request.discountPercent).toFixed(2)}% (${allowed.toFixed(2)}). Ask again for a bigger discount.`,
           { field: 'discountPercent' },
@@ -519,7 +528,7 @@ export const discountRequestsService = {
         throw AppError.unprocessable(`The discount request was ${request.status}`, { field: 'fee' });
       }
       const allowed = toMoney(new Decimal(request.unitPrice).times(request.discountPercent).div(100));
-      if (discount.discountAmount.gt(allowed)) {
+      if (discount.discountAmount.gt(approvedLimit(request))) {
         throw AppError.unprocessable(
           `The approved discount is ${new Decimal(request.discountPercent).toFixed(2)}% (${allowed.toFixed(2)}). Ask again for a bigger discount.`,
           { field: 'fee' },
