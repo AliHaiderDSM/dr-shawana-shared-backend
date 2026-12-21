@@ -284,6 +284,10 @@ describe('prescriptions', () => {
       expect(all).toHaveLength(1);
       expect(all[0]).toMatchObject({ followupDate: '2099-12-31', doctor: { id: otherDoctorId } });
       expect(await followUps(admin, '?to=2030-01-01')).toHaveLength(0);
+      expect(await followUps(admin, '?state=upcoming')).toHaveLength(1);
+      expect(await followUps(admin, '?state=overdue')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?state=upcoming')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?state=overdue')).toHaveLength(1);
       expect(await followUps(admin, '?search=ayes')).toHaveLength(1);
       expect(await followUps(admin, '?search=nobody')).toHaveLength(0);
       expect(await followUps(islamabadAdmin)).toHaveLength(0);
@@ -300,6 +304,7 @@ describe('prescriptions', () => {
       expect((await followUps(doctorUser))[0]!.nextAppointment).toMatchObject({ date: '2026-09-20' });
       expect(await followUps(doctorUser, '?state=booked')).toHaveLength(1);
       expect(await followUps(doctorUser, '?state=not_booked')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?state=overdue')).toHaveLength(0);
       expect(await followUps(doctorUser, '?state=done')).toHaveLength(0);
       await AppDataSource.query(`UPDATE appointments SET status = 'completed' WHERE id = $1`, [nextId]);
       const done = await followUps(doctorUser, '?state=done');

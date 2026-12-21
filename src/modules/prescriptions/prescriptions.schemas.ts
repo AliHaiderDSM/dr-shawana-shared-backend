@@ -108,7 +108,7 @@ export const updatePrescriptionSchema = registry.register(
   ).refine(followupAfterVisit, followupMessage),
 );
 
-export const FOLLOW_UP_STATES = ['not_booked', 'booked', 'done'] as const;
+export const FOLLOW_UP_STATES = ['upcoming', 'overdue', 'not_booked', 'booked', 'done'] as const;
 
 export const followUpListQuerySchema = listQuerySchema(['followupDate', 'date'], 'followupDate').extend({
   from: dateInput.optional(),
@@ -116,7 +116,7 @@ export const followUpListQuerySchema = listQuerySchema(['followupDate', 'date'],
   doctorId: z.uuid().optional(),
   state: z.enum(FOLLOW_UP_STATES).optional().openapi({
     description:
-      'not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)',
+      'upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)',
   }),
   city: z.string().trim().max(100).optional().openapi({ description: 'Part of the patient city' }),
   occupation: z.string().trim().max(150).optional().openapi({ description: 'Occupation, any case' }),

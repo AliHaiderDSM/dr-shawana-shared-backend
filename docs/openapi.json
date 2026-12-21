@@ -59863,14 +59863,16 @@
             "schema": {
               "type": "string",
               "enum": [
+                "upcoming",
+                "overdue",
                 "not_booked",
                 "booked",
                 "done"
               ],
-              "description": "not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)"
+              "description": "upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)"
             },
             "required": false,
-            "description": "not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)",
+            "description": "upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)",
             "name": "state",
             "in": "query"
           },

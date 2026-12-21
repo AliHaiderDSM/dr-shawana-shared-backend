@@ -325,6 +325,8 @@ export const prescriptionsService = {
     if (query.from) where.push(`l.followup_date >= ${add(query.from)}::date`);
     if (query.to) where.push(`l.followup_date <= ${add(query.to)}::date`);
     if (query.doctorId) where.push(`l.doctor_id = ${add(query.doctorId)}`);
+    if (query.state === 'upcoming') where.push(`l.followup_date >= ${add(today())}::date`);
+    if (query.state === 'overdue') where.push(`l.followup_date < ${add(today())}::date AND n.id IS NULL`);
     if (query.state === 'not_booked') where.push('n.id IS NULL');
     if (query.state === 'booked') where.push("n.id IS NOT NULL AND n.status <> 'completed'");
     if (query.state === 'done') where.push("n.status = 'completed'");
