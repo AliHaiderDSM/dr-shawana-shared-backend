@@ -79,6 +79,37 @@ async function addProductFigures(rows: Row[], productId: string): Promise<string
   return String(product.name);
 }
 
+async function saleProductsSummary(rows: Row[], productId: string | undefined): Promise<Report> {
+  const lines = rows.length
+    ? await query(
+        `SELECT mode() WITHIN GROUP (ORDER BY trim(pr.name)) AS product, COUNT(DISTINCT si.sale_id)::int AS sales,
+                trim_scale(SUM(si.qty))::text AS units, SUM(si.line_total)::text AS amount
+           FROM sale_items si JOIN products pr ON pr.id = si.product_id
+          WHERE si.sale_id = ANY($1::uuid[]) AND si.deleted_at IS NULL
+            AND ($2::uuid IS NULL OR si.product_id IN (${productFamily('$2::uuid')}))
+          GROUP BY lower(trim(pr.name))
+          ORDER BY SUM(si.qty) DESC, lower(trim(pr.name))`,
+        [rows.map((r) => r.id), productId ?? null],
+      )
+    : [];
+  const units = lines.reduce((sum, line) => sum.plus(String(line.units)), new Decimal(0));
+  return {
+    title: 'Sale Products Report (product-wise)',
+    columns: [
+      { key: 'product', label: 'Product' },
+      { key: 'sales', label: 'Sales' },
+      { key: 'units', label: 'Units Sold' },
+      { key: 'amount', label: 'Amount' },
+    ],
+    rows: lines,
+    totals: {
+      sales: String(rows.length),
+      units: units.toString(),
+      ...sumBy(lines, ['amount']),
+    },
+  };
+}
+
 async function saleProductsByProduct(scope: ReportScope, rows: Row[]): Promise<Report> {
   const lines = rows.length
     ? await query(
@@ -649,6 +680,7 @@ export const reportsService = {
     rows.forEach((row, index) => {
       row.sr = rows.length - index;
     });
+    if (q.layout === 'summary') return saleProductsSummary(rows, q.productId);
     if (q.layout === 'products') return saleProductsByProduct(scope, rows);
     if (q.layout === 'lines') return saleProductsByLine(scope, rows);
     const chosen = q.productId ? await addProductFigures(rows, q.productId) : null;

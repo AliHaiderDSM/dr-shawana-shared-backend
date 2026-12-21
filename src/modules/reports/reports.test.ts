@@ -627,6 +627,25 @@ describe('accounts, expenses, reports and dashboard', () => {
       });
       const plain = (await report('sale-products', superAdmin)).body.data;
       expect(plain.columns.map((c: { key: string }) => c.key)).not.toContain('productQty');
+      const byProduct = (await report('sale-products', superAdmin, 'layout=summary')).body.data;
+      expect(byProduct.columns.map((c: { label: string }) => c.label)).toEqual([
+        'Product',
+        'Sales',
+        'Units Sold',
+        'Amount',
+      ]);
+      const unitsOf = (rows: { product: string; units: string; sales: number }[]) =>
+        Object.fromEntries(rows.map((r) => [r.product, [r.units, r.sales]]));
+      expect(unitsOf(byProduct.rows)).toEqual({ Serum: ['6', 3], Cream: ['5', 2], 'Serum old': ['2', 1] });
+      expect(Number(byProduct.totals.units)).toBe(Number(plain.totals.totalQty));
+      expect(byProduct.totals.sales).toBe(
+        String(
+          plain.rows.filter((r: { id?: string; saleType: string }) => r.saleType !== 'Replacement').length,
+        ),
+      );
+      const serumOnly = (await report('sale-products', superAdmin, `layout=summary&productId=${serum}`)).body
+        .data;
+      expect(unitsOf(serumOnly.rows)).toEqual({ Serum: ['6', 3], 'Serum old': ['2', 1] });
       await AppDataSource.query('DELETE FROM sale_items WHERE id = $1', [extra]);
 
       const doctorSales = await report('doctor-sales', superAdmin, `doctorId=${doctorId}&productId=${serum}`);
