@@ -302,6 +302,39 @@ describe('appointments and payments', () => {
     expect(tooLong.status).toBe(400);
   });
 
+  it('shows on every appointment list whether the patient uses the app', async () => {
+    const appOf = (body: { data: { patientId?: string; patient: { id: string; app: unknown } }[] }) =>
+      body.data.filter((a) => a.patient.id === patientId).map((a) => a.patient.app);
+    const before = await api('get', '/branch/appointments', admin);
+    expect(appOf(before.body)[0]).toEqual({ status: 'not_invited', lastLoginAt: null });
+
+    const lastLogin = new Date('2026-10-04T08:00:00.000Z');
+    await AppDataSource.query(
+      'INSERT INTO patient_accounts (patient_id, activated_at, last_login_at) VALUES ($1, $2, $2)',
+      [patientId, lastLogin],
+    );
+    const using = { status: 'active', lastLoginAt: lastLogin.toISOString() };
+    const results = await Promise.all([
+      api('get', '/branch/appointments', admin),
+      api('get', '/branch/appointments/calendar?from=2026-10-01&to=2026-10-31', admin),
+      api('get', '/admin/appointments', owner),
+      api('get', `/branch/appointments/${appointmentId}`, admin),
+    ]);
+    for (const res of results.slice(0, 3)) {
+      const seen = appOf(res.body);
+      expect(seen.length).toBeGreaterThan(0);
+      for (const app of seen) expect(app).toEqual(using);
+    }
+    expect(results[3].body.data.patient.app).toEqual(using);
+
+    await AppDataSource.query('UPDATE patient_accounts SET disabled_at = now() WHERE patient_id = $1', [
+      patientId,
+    ]);
+    const off = await api('get', `/branch/appointments/${appointmentId}`, admin);
+    expect(off.body.data.patient.app.status).toBe('disabled');
+    await AppDataSource.query('DELETE FROM patient_accounts WHERE patient_id = $1', [patientId]);
+  });
+
   it('lets super admin see appointments across all branches, and blocks other roles', async () => {
     const all = await api('get', '/admin/appointments', owner);
     expect(all.status).toBe(200);

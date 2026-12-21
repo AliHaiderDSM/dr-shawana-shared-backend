@@ -28,6 +28,7 @@ import {
   APPOINTMENT_STATUSES,
   VISIT_TYPES,
 } from './appointment.entity';
+import { APP_ACCESS_STATUSES } from '../patient-app/app-access';
 import { PAYMENT_METHODS } from './appointment-payment.entity';
 
 export const timeInput = z
@@ -36,6 +37,16 @@ export const timeInput = z
   .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Use HH:mm')
   .transform((v) => (v.length === 5 ? `${v}:00` : v))
   .openapi({ example: '10:30' });
+
+export const patientAppAccessSchema = registry.register(
+  'AppointmentPatientApp',
+  z
+    .object({
+      status: z.enum(APP_ACCESS_STATUSES),
+      lastLoginAt: z.iso.datetime().nullable(),
+    })
+    .openapi({ description: 'Whether the patient uses the patient app' }),
+);
 
 const paymentDate = dateInput.refine((d) => d <= today(), 'The payment date cannot be in the future');
 
@@ -359,6 +370,7 @@ const appointmentBase = {
       phone: z.string(),
       city: z.string(),
       bhrtStatus: z.string(),
+      app: patientAppAccessSchema,
     })
     .nullable(),
   patientCity: z.string().nullable(),
@@ -463,7 +475,12 @@ export const calendarEntrySchema = registry.register(
     status: z.enum(APPOINTMENT_STATUSES),
     mode: z.enum(APPOINTMENT_MODES),
     visitType: z.enum(VISIT_TYPES),
-    patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string() }),
+    patient: z.object({
+      id: z.uuid(),
+      patientNo: z.number().int(),
+      name: z.string(),
+      app: patientAppAccessSchema,
+    }),
     doctor: refSchema,
   }),
 );
@@ -539,6 +556,7 @@ export const appointmentOverviewSchema = registry.register(
         name: z.string(),
         phone: z.string(),
         city: z.string().nullable(),
+        app: patientAppAccessSchema,
       })
       .nullable(),
     doctor: z.object({ id: z.uuid(), name: z.string() }).nullable(),

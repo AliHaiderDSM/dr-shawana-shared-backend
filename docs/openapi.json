@@ -5916,6 +5916,32 @@
           "updatedAt"
         ]
       },
+      "AppointmentPatientApp": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "invited",
+              "disabled",
+              "not_invited"
+            ]
+          },
+          "lastLoginAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "lastLoginAt"
+        ],
+        "description": "Whether the patient uses the patient app"
+      },
       "AppointmentPaymentInput": {
         "type": "object",
         "properties": {
@@ -6568,6 +6594,9 @@
               },
               "bhrtStatus": {
                 "type": "string"
+              },
+              "app": {
+                "$ref": "#/components/schemas/AppointmentPatientApp"
               }
             },
             "required": [
@@ -6576,7 +6605,8 @@
               "name",
               "phone",
               "city",
-              "bhrtStatus"
+              "bhrtStatus",
+              "app"
             ]
           },
           "patientCity": {
@@ -6919,6 +6949,9 @@
               },
               "bhrtStatus": {
                 "type": "string"
+              },
+              "app": {
+                "$ref": "#/components/schemas/AppointmentPatientApp"
               }
             },
             "required": [
@@ -6927,7 +6960,8 @@
               "name",
               "phone",
               "city",
-              "bhrtStatus"
+              "bhrtStatus",
+              "app"
             ]
           },
           "patientCity": {
@@ -7325,12 +7359,16 @@
               },
               "name": {
                 "type": "string"
+              },
+              "app": {
+                "$ref": "#/components/schemas/AppointmentPatientApp"
               }
             },
             "required": [
               "id",
               "patientNo",
-              "name"
+              "name",
+              "app"
             ]
           },
           "doctor": {
@@ -7589,6 +7627,9 @@
                   "string",
                   "null"
                 ]
+              },
+              "app": {
+                "$ref": "#/components/schemas/AppointmentPatientApp"
               }
             },
             "required": [
@@ -7596,7 +7637,8 @@
               "patientNo",
               "name",
               "phone",
-              "city"
+              "city",
+              "app"
             ]
           },
           "doctor": {

@@ -1,3 +1,4 @@
+import { withAppAccess } from '../patient-app/app-access';
 import { branchFolder } from '../../lib/branch-folder';
 import { Decimal, toMoney } from '../../database/transformers';
 import {
@@ -194,8 +195,9 @@ async function loadDetail(viewer: Viewer, id: string, manager?: EntityManager) {
   const branch = await (manager ?? AppDataSource.manager)
     .getRepository(Branch)
     .findOneBy({ id: record.branchId });
+  const [withApp] = await withAppAccess([toAppointmentDto(record, paid)]);
   return {
-    ...toAppointmentDto(record, paid),
+    ...withApp,
     branch: branch
       ? {
           id: branch.id,
@@ -490,12 +492,14 @@ export const appointmentsService = {
       : [];
     const deleterName = new Map(deleters.map((d) => [d.id, d.name]));
     return {
-      items: items.map((i) => ({
-        ...toAppointmentDto(i, paid.get(i.id)),
-        createdByName: (i.createdBy ? creatorName.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
-        deletedAt: i.deletedAt ? new Date(i.deletedAt).toISOString() : null,
-        deletedByName: (i.deletedBy ? deleterName.get(i.deletedBy) : undefined) ?? null,
-      })),
+      items: await withAppAccess(
+        items.map((i) => ({
+          ...toAppointmentDto(i, paid.get(i.id)),
+          createdByName: (i.createdBy ? creatorName.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
+          deletedAt: i.deletedAt ? new Date(i.deletedAt).toISOString() : null,
+          deletedByName: (i.deletedBy ? deleterName.get(i.deletedBy) : undefined) ?? null,
+        })),
+      ),
       meta,
     };
   },
@@ -534,37 +538,40 @@ export const appointmentsService = {
       : [];
     const deleterName = new Map(deleters.map((d) => [d.id, d.name]));
     return {
-      items: items.map((a) => {
-        const branch = (a as Appointment & { branch?: Branch }).branch;
-        return {
-          id: a.id,
-          appointmentNo: a.appointmentNo,
-          repeatNo: a.repeatNo,
-          date: a.date,
-          timeFrom: a.timeFrom,
-          timeTo: a.timeTo,
-          status: a.status,
-          mode: a.mode,
-          visitType: a.visitType,
-          fee: toMoney(a.fee),
-          discountAmount: toMoney(a.discountAmount ?? 0),
-          createdAt: a.createdAt,
-          createdByName: (a.createdBy ? creatorName.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
-          deletedAt: a.deletedAt ? new Date(a.deletedAt).toISOString() : null,
-          deletedByName: (a.deletedBy ? deleterName.get(a.deletedBy) : undefined) ?? null,
-          patient: a.patient
-            ? {
-                id: a.patient.id,
-                patientNo: a.patient.patientNo,
-                name: a.patient.name,
-                phone: a.patient.phone,
-                city: a.patient.city,
-              }
-            : null,
-          doctor: a.doctor ? { id: a.doctor.id, name: a.doctor.displayName } : null,
-          branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
-        };
-      }),
+      items: await withAppAccess(
+        items.map((a) => {
+          const branch = (a as Appointment & { branch?: Branch }).branch;
+          return {
+            id: a.id,
+            appointmentNo: a.appointmentNo,
+            repeatNo: a.repeatNo,
+            date: a.date,
+            timeFrom: a.timeFrom,
+            timeTo: a.timeTo,
+            status: a.status,
+            mode: a.mode,
+            visitType: a.visitType,
+            fee: toMoney(a.fee),
+            discountAmount: toMoney(a.discountAmount ?? 0),
+            createdAt: a.createdAt,
+            createdByName:
+              (a.createdBy ? creatorName.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
+            deletedAt: a.deletedAt ? new Date(a.deletedAt).toISOString() : null,
+            deletedByName: (a.deletedBy ? deleterName.get(a.deletedBy) : undefined) ?? null,
+            patient: a.patient
+              ? {
+                  id: a.patient.id,
+                  patientNo: a.patient.patientNo,
+                  name: a.patient.name,
+                  phone: a.patient.phone,
+                  city: a.patient.city,
+                }
+              : null,
+            doctor: a.doctor ? { id: a.doctor.id, name: a.doctor.displayName } : null,
+            branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
+          };
+        }),
+      ),
       meta,
     };
   },
@@ -606,15 +613,18 @@ export const appointmentsService = {
       : [];
     const creatorName = new Map(creators.map((c) => [c.id, c.name]));
     return {
-      items: items.map((i) => {
-        const branch = (i as Appointment & { branch?: Branch }).branch;
-        return {
-          ...toAppointmentDto(i, paid.get(i.id)),
-          createdByName: (i.createdBy ? creatorName.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
-          bookedByMe: i.createdBy === booker.userId,
-          branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
-        };
-      }),
+      items: await withAppAccess(
+        items.map((i) => {
+          const branch = (i as Appointment & { branch?: Branch }).branch;
+          return {
+            ...toAppointmentDto(i, paid.get(i.id)),
+            createdByName:
+              (i.createdBy ? creatorName.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
+            bookedByMe: i.createdBy === booker.userId,
+            branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
+          };
+        }),
+      ),
       meta: pageMeta(query, total),
     };
   },
@@ -692,19 +702,21 @@ export const appointmentsService = {
     if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
     if (query.status) qb.andWhere('a.status = :status', { status: query.status });
     const rows = await qb.getMany();
-    return rows.map((a) => ({
-      id: a.id,
-      appointmentNo: a.appointmentNo,
-      repeatNo: a.repeatNo,
-      date: a.date,
-      timeFrom: a.timeFrom,
-      timeTo: a.timeTo,
-      status: a.status,
-      mode: a.mode,
-      visitType: a.visitType,
-      patient: { id: a.patientId, patientNo: a.patient?.patientNo ?? 0, name: a.patient?.name ?? '' },
-      doctor: { id: a.doctorId, name: a.doctor?.displayName ?? '' },
-    }));
+    return withAppAccess(
+      rows.map((a) => ({
+        id: a.id,
+        appointmentNo: a.appointmentNo,
+        repeatNo: a.repeatNo,
+        date: a.date,
+        timeFrom: a.timeFrom,
+        timeTo: a.timeTo,
+        status: a.status,
+        mode: a.mode,
+        visitType: a.visitType,
+        patient: { id: a.patientId, patientNo: a.patient?.patientNo ?? 0, name: a.patient?.name ?? '' },
+        doctor: { id: a.doctorId, name: a.doctor?.displayName ?? '' },
+      })),
+    );
   },
 
   async summary(viewer: Viewer, query: AppointmentSummaryQuery) {
