@@ -258,8 +258,14 @@ describe('consultations and clinical records', () => {
       const res = await section('imaging_results', {
         pelvicScan: { status: 'normal', year: '2024' },
         dexaScan: { status: 'abnormal', year: 2023, abnormalDetails: 'Low bone density' },
+        hormonalTrends: ['improved_then_declined', 'target_not_achieved'],
       });
       expect(res.status).toBe(200);
+      expect(res.body.data.section.data.hormonalTrends).toEqual([
+        'improved_then_declined',
+        'target_not_achieved',
+      ]);
+      expect((await section('imaging_results', { hormonalTrends: ['higher'] })).status).toBe(400);
       expect(res.body.data.section.data.pelvicScan).toMatchObject({ status: 'normal', year: 2024 });
       expect(res.body.data.section.data.dexaScan).toMatchObject({ year: 2023 });
       expect(res.body.data.section.data.mammogram).toMatchObject({ status: null, year: null });

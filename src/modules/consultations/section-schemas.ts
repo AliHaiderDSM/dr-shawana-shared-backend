@@ -471,6 +471,18 @@ export const imagingResultsSchema = z.object({
   dexaScan: scan,
   mammogram: scan,
   breastUltrasound: scan,
+  hormonalTrends: flags([
+    'levels_increased',
+    'levels_decreased',
+    'levels_unchanged',
+    'improved_stable',
+    'improved_then_declined',
+    'declined_then_improved',
+    'fluctuating',
+    'target_achieved',
+    'target_not_achieved',
+    'above_target',
+  ]),
 });
 
 export const TREATMENT_PLAN = [

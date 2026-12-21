@@ -13178,6 +13178,26 @@
               "date": null,
               "abnormalDetails": null
             }
+          },
+          "hormonalTrends": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "levels_increased",
+                "levels_decreased",
+                "levels_unchanged",
+                "improved_stable",
+                "improved_then_declined",
+                "declined_then_improved",
+                "fluctuating",
+                "target_achieved",
+                "target_not_achieved",
+                "above_target"
+              ]
+            },
+            "maxItems": 10,
+            "default": []
           }
         }
       },
