@@ -97,8 +97,8 @@ describe('Dispatch Department ships every online order from its own stock', () =
     ).body.data.id;
     isbCash = (
       await as(superAdmin, 'post', '/branch/account-sheets', isbId).send({
-        accountName: 'Cash',
-        accountCode: 'CASH',
+        accountName: 'Islamabad Cash',
+        accountCode: 'CASH-ISB',
         type: 'cash',
       })
     ).body.data.id;
