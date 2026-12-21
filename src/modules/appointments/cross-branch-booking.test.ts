@@ -3,6 +3,7 @@ import request from 'supertest';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
 import { createApp } from '../../app';
+import { StaffProfile } from '../staff/staff-profile.entity';
 
 const fake = installFakeSupabase();
 const app = createApp();
@@ -78,6 +79,18 @@ describe('booking appointments for other branches', () => {
     });
     expect(granted.status).toBe(200);
     expect(granted.body.data.canBookAllBranches).toBe(true);
+  });
+
+  it('drops the all-branches option from the session of staff who moved out of Lahore', async () => {
+    const mine = await api('get', '/auth/me', booker);
+    expect(mine.body.data.profile.canBookAllBranches).toBe(true);
+
+    const moved = await createStaff(fake, { role: 'doctor', branchId: islamabadId });
+    await AppDataSource.getRepository(StaffProfile).update(moved.id, { canBookAllBranches: true });
+    const session = await api('get', '/auth/me', moved);
+    expect(session.status).toBe(200);
+    expect(session.body.data.profile.canBookAllBranches).toBe(false);
+    expect((await api('get', '/admin/prescriptions', moved)).status).toBe(403);
   });
 
   it('lists the other branches to book for', async () => {

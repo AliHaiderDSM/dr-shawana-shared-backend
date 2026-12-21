@@ -44,7 +44,7 @@ async function toMe(profile: StaffProfile) {
     `SELECT id FROM branches WHERE kind::text = 'dispatch' AND deleted_at IS NULL LIMIT 1`,
   )) as { id: string }[];
   return {
-    profile: toStaffDto(profile),
+    profile: { ...toStaffDto(profile), canBookAllBranches: worksAcrossBranches(profile) },
     role: profile.role,
     branch: branch
       ? {
@@ -94,6 +94,10 @@ async function toSession(issued: IssuedRefresh, profile: StaffProfile) {
 
 export type StaffSession = Awaited<ReturnType<typeof toSession>>;
 
+function worksAcrossBranches(profile: StaffProfile) {
+  return profile.canBookAllBranches && profile.branch?.code === ALL_BRANCH_BOOKING_BRANCH_CODE;
+}
+
 const noMeta: SessionMeta = { device: null, ip: null };
 
 export const authService = {
@@ -107,8 +111,7 @@ export const authService = {
       branchId: post?.branchId ?? profile.branchId,
       worksInEveryBranch: post !== null,
       isSuperAdmin: profile.role === 'super_admin',
-      canBookAllBranches:
-        profile.canBookAllBranches && profile.branch?.code === ALL_BRANCH_BOOKING_BRANCH_CODE,
+      canBookAllBranches: worksAcrossBranches(profile),
       canBookAppointments: profile.canBookAppointments,
       sessionId,
     };
