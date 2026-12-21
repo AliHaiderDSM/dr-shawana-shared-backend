@@ -9936,6 +9936,83 @@
           "catalogItemIds"
         ]
       },
+      "DoctorPlanOptions": {
+        "type": "object",
+        "properties": {
+          "medicines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "dose": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "category",
+                "groupName",
+                "name",
+                "dose"
+              ]
+            }
+          },
+          "bloodWork": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "dose": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "category",
+                "groupName",
+                "name",
+                "dose"
+              ]
+            }
+          }
+        },
+        "required": [
+          "medicines",
+          "bloodWork"
+        ]
+      },
       "DoctorRemarks": {
         "type": "object",
         "properties": {
@@ -15432,6 +15509,10 @@
               "null"
             ]
           },
+          "editable": {
+            "type": "boolean",
+            "description": "The signed-in doctor wrote this plan and can change it with PUT /doctor/plans/{planId}"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -15445,6 +15526,10 @@
             "items": {
               "type": "object",
               "properties": {
+                "catalogItemId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
                 "name": {
                   "type": "string"
                 },
@@ -15459,6 +15544,7 @@
                 }
               },
               "required": [
+                "catalogItemId",
                 "name",
                 "dose",
                 "groupName"
@@ -15470,6 +15556,10 @@
             "items": {
               "type": "object",
               "properties": {
+                "catalogItemId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
                 "name": {
                   "type": "string"
                 },
@@ -15478,6 +15568,7 @@
                 }
               },
               "required": [
+                "catalogItemId",
                 "name",
                 "groupName"
               ]
@@ -15489,6 +15580,7 @@
           "date",
           "plan",
           "doctor",
+          "editable",
           "createdAt",
           "updatedAt",
           "medicines",
@@ -52701,8 +52793,13 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "data": {}
-                  }
+                    "data": {
+                      "$ref": "#/components/schemas/DoctorPlanOptions"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -56789,7 +56886,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Plans of treatment the doctors wrote in the doctor app for this patient in this branch, with medicines and blood tests, newest first",
+        "summary": "Plans of treatment the doctors wrote in the doctor app or the dashboard for this patient in this branch, with medicines and blood tests, newest first",
         "parameters": [
           {
             "schema": {

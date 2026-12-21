@@ -114,7 +114,7 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ## 2026-11-19 — Plans of treatment on the dashboard
 
-- `GET /branch/patients/{id}/treatment-plans` (`consultations.view`) lists the plans of treatment written in the doctor app for this patient in the current branch, with medicines, blood tests and created/updated times. Read only.
+- `GET /branch/patients/{id}/treatment-plans` (`consultations.view`) lists the plans of treatment written in the doctor app for this patient in the current branch, with medicines, blood tests (each with `catalogItemId`) and created/updated times. `editable` is true for the doctor who wrote the plan; the dashboard adds and edits plans through the same `/doctor/patients/{patientId}/plans` and `/doctor/plans/{planId}` routes as the doctor app.
 
 ## 2026-11-19 — Patient is told about plan changes
 

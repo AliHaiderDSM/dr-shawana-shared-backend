@@ -225,10 +225,20 @@ const treatmentPlanSchema = registry.register(
     date: z.string(),
     plan: z.string().nullable().openapi({ description: 'Plan of treatment as HTML' }),
     doctor: z.string().nullable(),
+    editable: z.boolean().openapi({
+      description: 'The signed-in doctor wrote this plan and can change it with PUT /doctor/plans/{planId}',
+    }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
-    medicines: z.array(z.object({ name: z.string(), dose: z.string().nullable(), groupName: z.string() })),
-    bloodWork: z.array(z.object({ name: z.string(), groupName: z.string() })),
+    medicines: z.array(
+      z.object({
+        catalogItemId: z.uuid(),
+        name: z.string(),
+        dose: z.string().nullable(),
+        groupName: z.string(),
+      }),
+    ),
+    bloodWork: z.array(z.object({ catalogItemId: z.uuid(), name: z.string(), groupName: z.string() })),
   }),
 );
 registry.registerPath({
@@ -236,7 +246,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/patients/{id}/treatment-plans',
   summary:
-    'Plans of treatment the doctors wrote in the doctor app for this patient in this branch, with medicines and blood tests, newest first',
+    'Plans of treatment the doctors wrote in the doctor app or the dashboard for this patient in this branch, with medicines and blood tests, newest first',
   request: byPatient,
   responses: { 200: ok('Plans of treatment', z.array(treatmentPlanSchema)), ...errorResponses },
 });

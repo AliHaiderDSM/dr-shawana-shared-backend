@@ -38,6 +38,17 @@ const treatmentPlanBody = registry.register(
     }),
   }),
 );
+const planOption = z.object({
+  id: z.uuid(),
+  category: z.string(),
+  groupName: z.string(),
+  name: z.string(),
+  dose: z.string().nullable(),
+});
+const planOptionsSchema = registry.register(
+  'DoctorPlanOptions',
+  z.object({ medicines: z.array(planOption), bloodWork: z.array(planOption) }),
+);
 const patientsQuery = z.object({
   search: z.string().trim().max(100).optional(),
   patientNo: z.coerce.number().int().positive().optional(),
@@ -167,13 +178,9 @@ doctorAppRouter.get('/doctor/appointment-tags', async (req, res) => {
 
 const tagParams = z.object({ tagId: z.uuid() });
 
-doctorAppRouter.get(
-  '/doctor/appointment-tags/:tagId',
-  validate({ params: tagParams }),
-  async (req, res) => {
-    sendOk(res, await doctorAppService.tagPatients(req.auth!.userId, validParams(req, tagParams).tagId));
-  },
-);
+doctorAppRouter.get('/doctor/appointment-tags/:tagId', validate({ params: tagParams }), async (req, res) => {
+  sendOk(res, await doctorAppService.tagPatients(req.auth!.userId, validParams(req, tagParams).tagId));
+});
 
 doctorAppRouter.patch(
   '/doctor/appointment-tags/:tagId',
@@ -208,9 +215,16 @@ const patientTagBody = registry.register(
 );
 const patientTagParams = z.object({ patientId: z.uuid(), tagId: z.uuid() });
 
-doctorAppRouter.get('/doctor/patients/:patientId/tags', validate({ params: patientParams }), async (req, res) => {
-  sendOk(res, await doctorAppService.patientTags(req.auth!.userId, validParams(req, patientParams).patientId));
-});
+doctorAppRouter.get(
+  '/doctor/patients/:patientId/tags',
+  validate({ params: patientParams }),
+  async (req, res) => {
+    sendOk(
+      res,
+      await doctorAppService.patientTags(req.auth!.userId, validParams(req, patientParams).patientId),
+    );
+  },
+);
 
 doctorAppRouter.post(
   '/doctor/patients/:patientId/tags',
@@ -523,7 +537,10 @@ registry.registerPath({
   path: '/doctor/plan-options',
   summary:
     'Active medicines (supplements, medicines, GLP, BHRT) and blood tests of the doctor’s branch that can be ticked on a plan of treatment',
-  responses: ok('Medicines and blood tests'),
+  responses: {
+    200: { description: 'Medicines and blood tests', ...jsonContent(dataEnvelope(planOptionsSchema)) },
+    ...errorResponses,
+  },
 });
 registry.registerPath({
   ...docs,

@@ -106,8 +106,7 @@ async function nameWithGemini(file: Express.Multer.File): Promise<string | null>
 
 export async function nameMedicalFiles(files: Express.Multer.File[]): Promise<(string | null)[]> {
   if (env.NODE_ENV === 'test') return files.map(() => null);
-  const provider =
-    env.AI_PROVIDER ?? (env.OPENAI_API_KEY ? 'openai' : env.GEMINI_API_KEY ? 'gemini' : null);
+  const provider = env.AI_PROVIDER ?? (env.OPENAI_API_KEY ? 'openai' : env.GEMINI_API_KEY ? 'gemini' : null);
   if (!provider) return files.map(() => null);
   if (provider === 'openai' && !env.OPENAI_API_KEY) return files.map(() => null);
   if (provider === 'gemini' && !env.GEMINI_API_KEY) return files.map(() => null);

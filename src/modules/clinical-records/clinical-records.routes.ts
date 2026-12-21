@@ -44,7 +44,7 @@ const canCreate = requirePermission('consultations.create');
 const canUpdate = requirePermission('consultations.update');
 
 clinicalRecordsRouter.get(`${base}/treatment-plans`, ...scoped, canView, byPatient, async (req, res) => {
-  sendOk(res, await treatmentPlansService.list(branchIdOf(req), idOf(req)));
+  sendOk(res, await treatmentPlansService.list(branchIdOf(req), idOf(req), actorFrom(req).userId));
 });
 
 clinicalRecordsRouter.get(`${base}/blood-work`, ...scoped, canView, byPatient, async (req, res) => {

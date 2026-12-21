@@ -385,6 +385,26 @@ describe('doctor app', () => {
     );
     expect(res.body.data[0]).not.toHaveProperty('items');
 
+    const editableFor = async (who: { id: string }) =>
+      (await staff('get', `/branch/patients/${patientId}/treatment-plans`, who)).body.data.map(
+        (p: { editable: boolean }) => p.editable,
+      ) as boolean[];
+    expect((await editableFor(doctorUser)).every(Boolean)).toBe(true);
+    expect((await editableFor(otherDoctorUser)).some(Boolean)).toBe(false);
+    expect((await editableFor(admin)).some(Boolean)).toBe(false);
+
+    const options = (await staff('get', '/doctor/plan-options', doctorUser)).body.data;
+    const created = await staff('post', `/doctor/patients/${patientId}/plans`, doctorUser).send({
+      plan: null,
+      catalogItemIds: [options.medicines[0].id, options.bloodWork[0].id],
+    });
+    const listed = await staff('get', `/branch/patients/${patientId}/treatment-plans`, doctorUser);
+    expect(listed.body.data.find((p: { id: string }) => p.id === created.body.data.id)).toMatchObject({
+      editable: true,
+      medicines: [{ catalogItemId: options.medicines[0].id, name: options.medicines[0].name }],
+      bloodWork: [{ catalogItemId: options.bloodWork[0].id, name: options.bloodWork[0].name }],
+    });
+
     const elsewhere = (await createBranch({ code: 'KH2' })).id;
     const otherAdmin = await createStaff(fake, { role: 'branch_admin', branchId: elsewhere });
     const other = await staff('get', `/branch/patients/${patientId}/treatment-plans`, otherAdmin);
