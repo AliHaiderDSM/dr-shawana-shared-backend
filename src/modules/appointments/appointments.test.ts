@@ -547,4 +547,29 @@ describe('appointments and payments', () => {
     );
     expect(unpaid.body.data).toMatchObject({ paymentStatus: 'unpaid', remainingAmount: '1500.00' });
   });
+
+  it('takes the new doctor fee when a new visit moves to another doctor', async () => {
+    await api('patch', `/branch/doctors/${doctorId}`, admin).send({ consultationFee: '7000' });
+    await api('patch', `/branch/doctors/${otherDoctorId}`, admin).send({ consultationFee: '28000' });
+    const fresh = await api('post', '/branch/appointments', frontDesk).send(
+      booking({ visitType: 'new', date: '2026-12-10', timeFrom: '20:15', timeTo: '21:00' }),
+    );
+    expect(fresh.body.data.fee).toBe('7000.00');
+    const path = `/branch/appointments/${fresh.body.data.id}`;
+
+    const moved = await api('patch', path, frontDesk).send({ doctorId: otherDoctorId, fee: '7000' });
+    expect(moved.status).toBe(200);
+    expect(moved.body.data).toMatchObject({ fee: '28000.00', remainingAmount: '28000.00' });
+    const timeOnly = await api('patch', path, frontDesk).send({ timeTo: '20:50' });
+    expect(timeOnly.body.data.fee).toBe('28000.00');
+
+    const followUp = await api('post', '/branch/appointments', frontDesk).send(
+      booking({ date: '2026-12-11', timeFrom: '20:15', timeTo: '21:00', fee: '2000' }),
+    );
+    const kept = await api('patch', `/branch/appointments/${followUp.body.data.id}`, frontDesk).send({
+      doctorId: otherDoctorId,
+      fee: '2000',
+    });
+    expect(kept.body.data.fee).toBe('2000.00');
+  });
 });

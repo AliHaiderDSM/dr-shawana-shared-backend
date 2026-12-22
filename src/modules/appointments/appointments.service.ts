@@ -903,6 +903,8 @@ export const appointmentsService = {
       }
 
       Object.assign(current, fields, slot, { updatedBy: actor.userId });
+      if (doctorId !== previousDoctorId && current.repeatNo === null && current.visitType !== 'followup')
+        current.fee = doctor.consultationFee;
       await appointments.save(current, em);
       await applyDiscount(em, actor, current, {
         discountAmount: current.repeatNo !== null ? '0' : discountAmount,
