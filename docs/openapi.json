@@ -13458,20 +13458,25 @@
                 "start_ert",
                 "stop_ert",
                 "ert_dose_change",
+                "continue_ert",
                 "start_trt",
                 "stop_trt",
                 "trt_dose_change",
+                "continue_trt",
                 "start_progesterone",
                 "stop_progesterone",
                 "progesterone_dose_change",
+                "continue_progesterone",
                 "start_bhrt",
                 "stop_bhrt",
                 "start_vaginal",
                 "stop_vaginal",
                 "vaginal_dose_change",
+                "continue_vaginal",
                 "start_glp1",
                 "stop_glp1",
                 "glp1_dose_change",
+                "continue_glp1",
                 "continue_bhrt",
                 "stop_therapy",
                 "change_formulation",
@@ -13481,7 +13486,7 @@
                 "referred_to_specialist"
               ]
             },
-            "maxItems": 24,
+            "maxItems": 29,
             "default": []
           },
           "plan": {
@@ -76422,7 +76427,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "The six most sold products by units in one day, month or year, by default the current one (all branches for the Super Admin without ?branchId=)",
+        "summary": "Most sold products by units: the top six of one day or of a day range (date to to), or every product of one month or year, by default the current one (all branches for the Super Admin without ?branchId=)",
         "parameters": [
           {
             "schema": {
@@ -76450,6 +76455,18 @@
             "required": false,
             "description": "A day in the day, month or year to show (default, and for a later date: today)",
             "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "With range=today: the last day of a date range that starts on `date` (a later date counts as today)"
+            },
+            "required": false,
+            "description": "With range=today: the last day of a date range that starts on `date` (a later date counts as today)",
+            "name": "to",
             "in": "query"
           },
           {

@@ -813,6 +813,13 @@ describe('accounts, expenses, reports and dashboard', () => {
         to: '2025-12-31',
       });
       expect((await top(admin, 'today&date=2999-01-01')).body.data.to).toBe(day);
+      const days = (await top(superAdmin, 'today&date=2026-09-01&to=2026-09-30')).body.data;
+      expect(days).toMatchObject({ from: '2026-09-01', to: '2026-09-30' });
+      expect(days.items[0]).toMatchObject({ product: 'Serum' });
+      expect((await top(admin, 'today&date=2026-09-30&to=2026-09-01')).body.data).toMatchObject({
+        from: '2026-09-01',
+        to: '2026-09-30',
+      });
       expect((await top(admin, 'week')).status).toBe(400);
       expect((await top(doctorUser, 'month')).status).toBe(403);
     });

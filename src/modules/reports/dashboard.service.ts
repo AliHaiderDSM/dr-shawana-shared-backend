@@ -65,8 +65,11 @@ const dayOrToday = (date: string | undefined) => {
   return date && date < day ? date : day;
 };
 
-function rangeAround(range: TopProductRange, date: string) {
-  if (range === 'today') return { from: date, to: date };
+function rangeAround(range: TopProductRange, date: string, until?: string) {
+  if (range === 'today') {
+    const end = until ? dayOrToday(until) : date;
+    return end < date ? { from: end, to: date } : { from: date, to: end };
+  }
   const [year, month] = date.split('-').map(Number) as [number, number];
   const end =
     range === 'year' ? `${year}-12-31` : new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
@@ -104,8 +107,8 @@ export const dashboardService = {
     };
   },
 
-  async topProducts(scope: ReportScope, range: TopProductRange, date?: string) {
-    const { from, to } = rangeAround(range, dayOrToday(date));
+  async topProducts(scope: ReportScope, range: TopProductRange, date?: string, until?: string) {
+    const { from, to } = rangeAround(range, dayOrToday(date), until);
     const rows = await many(
       `SELECT pr.name AS product, SUM(si.qty)::numeric(12,3)::text AS qty
          FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN products pr ON pr.id = si.product_id
@@ -113,8 +116,8 @@ export const dashboardService = {
           AND s.date BETWEEN $2 AND $3
         GROUP BY pr.name
         ORDER BY SUM(si.qty) DESC, pr.name
-        LIMIT 6`,
-      [scope.branchId, from, to],
+        LIMIT $4`,
+      [scope.branchId, from, to, range === 'today' ? 6 : null],
     );
     return { range, from, to, items: rows.map((r) => ({ product: r.product, qty: r.qty })) };
   },

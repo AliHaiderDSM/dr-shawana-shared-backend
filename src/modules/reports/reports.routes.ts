@@ -196,8 +196,8 @@ reportsRouter.get(
   requirePermission('sales.view'),
   validate({ query: topProductsQuerySchema }),
   async (req, res) => {
-    const { range, date } = validQuery(req, topProductsQuerySchema);
-    sendOk(res, await dashboardService.topProducts(await scopeOf(req), range, date));
+    const { range, date, to } = validQuery(req, topProductsQuerySchema);
+    sendOk(res, await dashboardService.topProducts(await scopeOf(req), range, date, to));
   },
 );
 

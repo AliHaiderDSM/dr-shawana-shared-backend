@@ -194,6 +194,10 @@ export const topProductsQuerySchema = z.object({
   date: dateInput.optional().openapi({
     description: 'A day in the day, month or year to show (default, and for a later date: today)',
   }),
+  to: dateInput.optional().openapi({
+    description:
+      'With range=today: the last day of a date range that starts on `date` (a later date counts as today)',
+  }),
   branchId: z.uuid().optional(),
 });
 
@@ -416,7 +420,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/dashboard/top-products',
   summary:
-    'The six most sold products by units in one day, month or year, by default the current one (all branches for the Super Admin without ?branchId=)',
+    'Most sold products by units: the top six of one day or of a day range (date to to), or every product of one month or year, by default the current one (all branches for the Super Admin without ?branchId=)',
   request: { query: topProductsQuerySchema },
   responses: {
     200: { description: 'Top products', ...jsonContent(dataEnvelope(z.record(z.string(), z.unknown()))) },
