@@ -55,6 +55,7 @@
     "fix:duplicate-accounts": "ts-node scripts/fix-duplicate-accounts.ts",
     "fix:product-names": "ts-node scripts/fix-product-names.ts",
     "fix:clinical-remarks": "ts-node scripts/fix-clinical-remarks.ts",
+    "settle:sale-remainders": "ts-node scripts/settle-sale-remainders.ts",
     "backfill:possoft-entered-by": "ts-node scripts/backfill-possoft-entered-by.ts"
   },
   "dependencies": {
