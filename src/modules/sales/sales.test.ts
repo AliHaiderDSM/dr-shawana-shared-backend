@@ -35,6 +35,7 @@ describe('POS sales', () => {
   let cashSheet: string;
   let bankSheet: string;
   let patientId: string;
+  let lahoreId: string;
   let saleId: string;
   let onlineSaleId: string;
 
@@ -56,6 +57,7 @@ describe('POS sales', () => {
 
   beforeAll(async () => {
     const lahore = await createBranch({ code: 'LHR', city: 'Lahore' });
+    lahoreId = lahore.id;
     const islamabad = await createBranch({ code: 'ISB', city: 'Islamabad' });
     admin = await createStaff(fake, { role: 'branch_admin', branchId: lahore.id });
     owner = await createStaff(fake, { role: 'super_admin', branchId: null });
@@ -572,6 +574,12 @@ describe('POS sales', () => {
 
   it('keeps roles and branches apart', async () => {
     expect((await api('get', '/branch/sales', pharmacy)).status).toBe(403);
+    const doctor = await createStaff(fake, { role: 'doctor', branchId: lahoreId });
+    const patientSales = await api('get', `/branch/sales?patientId=${patientId}`, doctor);
+    expect(patientSales.status).toBe(200);
+    expect(patientSales.body.data.map((s: { id: string }) => s.id)).toContain(saleId);
+    expect((await api('get', '/branch/sales', doctor)).status).toBe(403);
+    expect((await api('get', `/branch/sales/${saleId}`, doctor)).status).toBe(403);
     expect((await api('patch', `/branch/sales/${saleId}`, accountant).send({ note: 'x' })).status).toBe(403);
     expect((await api('get', `/branch/sales/${saleId}`, islamabadAdmin)).status).toBe(404);
     const foreign = await api('post', '/branch/sales', islamabadAdmin).send({

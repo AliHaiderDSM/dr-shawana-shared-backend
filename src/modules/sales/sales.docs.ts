@@ -86,7 +86,8 @@ registry.registerPath({
   ...docs,
   method: 'get',
   path: '/branch/sales',
-  summary: 'List sales (posSoft View Sale filters); meta.totals covers every matching sale',
+  summary:
+    "List sales (posSoft View Sale filters); meta.totals covers every matching sale. A doctor without sales.view may list one patient's sales with ?patientId=",
   request: { query: saleListQuerySchema },
   responses: {
     200: {

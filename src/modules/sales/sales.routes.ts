@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
 import { idempotent } from '../../middleware/idempotency';
 import { actorFrom } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
@@ -48,6 +48,10 @@ const byId = validate({ params: idParamsSchema });
 const byPayment = validate({ params: salePaymentParamsSchema });
 const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermission(`sales.${action}`);
 const paymentOf = (req: Request) => validParams(req, salePaymentParamsSchema);
+const viewOrDoctorForPatient: RequestHandler = (req, res, next) =>
+  req.auth?.role === 'doctor' && typeof req.query.patientId === 'string' && req.query.patientId.length > 0
+    ? next()
+    : can('view')(req, res, next);
 
 const POS_LOOKUPS = new Set(['/doctors', '/online-catalog']);
 
@@ -68,7 +72,7 @@ salesRouter.use(path, authenticate, (req, res, next) =>
   })(req, res, next),
 );
 
-salesRouter.get(path, can('view'), validate({ query: saleListQuerySchema }), async (req, res) => {
+salesRouter.get(path, viewOrDoctorForPatient, validate({ query: saleListQuerySchema }), async (req, res) => {
   const query = validQuery(req, saleListQuerySchema);
   if (query.deleted === 'true') {
     const actor = actorFrom(req);
