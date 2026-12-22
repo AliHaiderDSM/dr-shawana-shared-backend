@@ -34,7 +34,7 @@ const appointmentMoney = (entered: string) => `(
   SELECT COALESCE(SUM(y.amount), 0) FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
    WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND a.branch_id = br.id AND ${entered})`;
 
-const COUNTED_SALE = `s.deleted_at IS NULL AND s.payment_status = 'paid'
+const COUNTED_SALE = `s.deleted_at IS NULL AND s.payment_status IN ('paid', 'partial')
   AND (s.sale_type = 'office' OR s.delivery_status IN ('dispatched', 'delivered'))`;
 const COUNTED_PAYMENT = 'y.deleted_at IS NULL AND y.approved_at IS NOT NULL';
 

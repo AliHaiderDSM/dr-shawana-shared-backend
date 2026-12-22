@@ -846,6 +846,8 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect(await figures()).toEqual(office);
 
       await set("payment_status = 'partial'");
+      expect(await figures()).toEqual(office);
+      await set("payment_status = 'unpaid'");
       expect(await figures()).toEqual(none);
       await set("payment_status = 'paid', sale_type = 'online', delivery_status = 'pending'");
       expect(await figures()).toEqual(none);
