@@ -119,7 +119,9 @@ export const saleDocumentsService = {
         .leftJoinAndSelect('sale.items', 'item', 'item.deletedAt IS NULL')
         .leftJoinAndSelect('item.product', 'product'),
     )
-      .orderBy('sale.date', 'DESC')
+      .addSelect(PRINTED_NUMBER, 'printed_no')
+      .orderBy('printed_no', 'DESC')
+      .addOrderBy('sale.date', 'DESC')
       .addOrderBy('sale.createdAt', 'DESC')
       .addOrderBy('sale.id', 'ASC');
     const size = query.pageSize ?? DEFAULT_PAGE_SIZE;

@@ -531,6 +531,15 @@ describe('POS sales', () => {
     );
     expect(handedOver.body.data.slips).toHaveLength(1);
     expect(handedOver.body.data.slips[0].dispatchedOn).toBe(handedOver.body.data.slips[0].date);
+    const [second] = (await AppDataSource.query(
+      `SELECT date::text AS date FROM sales WHERE invoice_no = 'LHR-000002'`,
+    )) as { date: string }[];
+    await AppDataSource.query(`UPDATE sales SET date = '2026-01-02' WHERE invoice_no = 'LHR-000002'`);
+    const ordered = await api('get', '/branch/sales/delivery-slips?page=1&pageSize=10', deliveryPrint);
+    const byNumber = ordered.body.data.slips.map((slip: { invoiceNo: string }) => slip.invoiceNo);
+    expect(byNumber.length).toBeGreaterThan(1);
+    expect(byNumber).toEqual([...byNumber].sort().reverse());
+    await AppDataSource.query(`UPDATE sales SET date = $1 WHERE invoice_no = 'LHR-000002'`, [second!.date]);
     expect((await api('get', '/branch/sales', deliveryPrint)).status).toBe(403);
     expect((await api('get', '/branch/sales/delivery-slips', frontDesk)).status).toBe(403);
     const superAdmin = await createStaff(fake, { role: 'super_admin', branchId: null });
