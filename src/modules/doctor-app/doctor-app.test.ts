@@ -20,7 +20,7 @@ describe('doctor app', () => {
   let consultationId: string;
   let patientToken: string;
 
-  const staff = (method: 'get' | 'post' | 'put', path: string, who: { id: string }) =>
+  const staff = (method: 'get' | 'post' | 'put' | 'patch', path: string, who: { id: string }) =>
     request(app)[method](`/api/v1${path}`).set(bearer(who));
 
   beforeAll(async () => {
@@ -210,6 +210,61 @@ describe('doctor app', () => {
     await staff('put', path, doctorUser).send({ planTreatment: '   ' });
     const cleared = (await staff('get', `/doctor/patients/${patientId}`, doctorUser)).body.data;
     expect(cleared.prescriptions[0].planTreatment).toBeNull();
+    await request(app).delete(`/api/v1/branch/prescriptions/${prescriptionId}`).set(bearer(admin));
+  });
+
+  it('changes the follow up date from the app and records where it was changed', async () => {
+    const prescriptionId = (
+      await staff('post', '/branch/prescriptions', doctorUser).send({
+        consultationId,
+        diagnosis: 'Follow-up',
+        followupDate: '2099-12-30',
+      })
+    ).body.data.id;
+    const path = `/doctor/prescriptions/${prescriptionId}/follow-up`;
+    const first = (await staff('get', `/doctor/patients/${patientId}`, doctorUser)).body.data;
+    expect(first.prescriptions[0]).toMatchObject({ followupDate: '2099-12-30', followupChange: null });
+
+    expect((await staff('put', path, otherDoctorUser).send({ followupDate: '2099-11-01' })).status).toBe(404);
+    expect((await staff('put', path, frontDesk).send({ followupDate: '2099-11-01' })).status).toBe(403);
+    expect((await staff('put', path, doctorUser).send({ followupDate: 'soon' })).status).toBe(400);
+    expect((await staff('put', path, doctorUser).send({ followupDate: '2020-01-01' })).status).toBe(400);
+
+    const saved = await staff('put', path, doctorUser).send({ followupDate: '2099-11-01' });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toMatchObject({
+      prescriptionId,
+      followupDate: '2099-11-01',
+      followupChange: { via: 'app', at: expect.any(String), by: expect.any(String) },
+    });
+    const file = (await staff('get', `/doctor/patients/${patientId}`, doctorUser)).body.data;
+    expect(file.prescriptions[0]).toMatchObject({
+      followupDate: '2099-11-01',
+      followupChange: { via: 'app' },
+    });
+    const followUps = (await staff('get', '/branch/prescriptions/follow-ups', admin)).body.data;
+    expect(followUps).toEqual([
+      expect.objectContaining({
+        prescriptionId,
+        followupDate: '2099-11-01',
+        followupChange: expect.objectContaining({ via: 'app' }),
+      }),
+    ]);
+
+    await staff('patch', `/branch/prescriptions/${prescriptionId}`, doctorUser).send({
+      diagnosis: 'Same date',
+    });
+    expect(
+      (await staff('get', `/branch/prescriptions/${prescriptionId}`, doctorUser)).body.data.followupChange,
+    ).toMatchObject({ via: 'app' });
+
+    const fromDashboard = await staff('patch', `/branch/prescriptions/${prescriptionId}`, doctorUser).send({
+      followupDate: '2099-10-01',
+    });
+    expect(fromDashboard.body.data).toMatchObject({
+      followupDate: '2099-10-01',
+      followupChange: { via: 'dashboard', by: expect.any(String) },
+    });
     await request(app).delete(`/api/v1/branch/prescriptions/${prescriptionId}`).set(bearer(admin));
   });
 

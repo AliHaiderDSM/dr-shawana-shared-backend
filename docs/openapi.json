@@ -10045,6 +10045,19 @@
           "planTreatment"
         ]
       },
+      "DoctorFollowUpDate": {
+        "type": "object",
+        "properties": {
+          "followupDate": {
+            "type": "string",
+            "format": "date",
+            "description": "New follow up date; not before the prescription date"
+          }
+        },
+        "required": [
+          "followupDate"
+        ]
+      },
       "DoctorEducationalResources": {
         "type": "object",
         "properties": {
@@ -15895,6 +15908,39 @@
           "summary"
         ]
       },
+      "FollowupChange": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "via": {
+            "type": "string",
+            "enum": [
+              "dashboard",
+              "app"
+            ],
+            "description": "dashboard or app (the doctor app)"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the staff member who changed it"
+          }
+        },
+        "required": [
+          "via",
+          "at",
+          "by"
+        ],
+        "description": "Last change of the follow up date after the prescription was written; null if never changed"
+      },
       "CreatePrescriptionCatalogItem": {
         "type": "object",
         "properties": {
@@ -16308,6 +16354,9 @@
             "type": "string",
             "format": "date"
           },
+          "followupChange": {
+            "$ref": "#/components/schemas/FollowupChange"
+          },
           "patient": {
             "type": "object",
             "properties": {
@@ -16431,6 +16480,7 @@
           "consultationId",
           "date",
           "followupDate",
+          "followupChange",
           "patient",
           "followUpDone",
           "doctor",
@@ -16613,6 +16663,9 @@
             ],
             "format": "date"
           },
+          "followupChange": {
+            "$ref": "#/components/schemas/FollowupChange"
+          },
           "templateVersion": {
             "type": "string",
             "enum": [
@@ -16719,6 +16772,7 @@
           "notes",
           "planTreatment",
           "followupDate",
+          "followupChange",
           "templateVersion",
           "items",
           "createdBy",
@@ -16969,6 +17023,9 @@
                 ],
                 "format": "date"
               },
+              "followupChange": {
+                "$ref": "#/components/schemas/FollowupChange"
+              },
               "templateVersion": {
                 "type": "string",
                 "enum": [
@@ -17006,6 +17063,7 @@
               "notes",
               "planTreatment",
               "followupDate",
+              "followupChange",
               "templateVersion",
               "createdBy",
               "createdAt",
@@ -49687,6 +49745,85 @@
         }
       }
     },
+    "/branch/chats/{conversationId}": {
+      "delete": {
+        "tags": [
+          "Doctor chat"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Doctor only: delete the chat for the doctor (like WhatsApp). It leaves the chat list and its messages are hidden from the doctor; the patient keeps them. A new message brings the chat back with only the new messages.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted for the doctor"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/branch/chats/{conversationId}/messages/{messageId}/file": {
       "get": {
         "tags": [
@@ -51988,6 +52125,104 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DoctorPlanOfTreatment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/doctor/prescriptions/{prescriptionId}/follow-up": {
+      "put": {
+        "tags": [
+          "Doctor app"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change the follow up date of the doctor’s own prescription; the dashboard shows that it was changed from the app",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "prescriptionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoctorFollowUpDate"
               }
             }
           }

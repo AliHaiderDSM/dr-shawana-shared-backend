@@ -65,12 +65,9 @@ const message = registry.register(
       })
       .nullable()
       .openapi({ description: 'The quoted message when this one is a reply' }),
-    planId: z
-      .uuid()
-      .nullable()
-      .openapi({
-        description: 'Set when the doctor app added or changed a plan of treatment; open it in My plan',
-      }),
+    planId: z.uuid().nullable().openapi({
+      description: 'Set when the doctor app added or changed a plan of treatment; open it in My plan',
+    }),
     kind: z
       .enum(['record_upload'])
       .nullable()
@@ -191,6 +188,15 @@ registry.registerPath({
   summary: `Doctor only: reply to the patient, who gets a push notification. ${upload}`,
   request: { params: conversationParams },
   responses: { 201: { description: 'Sent', ...jsonContent(dataEnvelope(message)) }, ...errorResponses },
+});
+registry.registerPath({
+  ...doctorDocs,
+  method: 'delete',
+  path: '/branch/chats/{conversationId}',
+  summary:
+    'Doctor only: delete the chat for the doctor (like WhatsApp). It leaves the chat list and its messages are hidden from the doctor; the patient keeps them. A new message brings the chat back with only the new messages.',
+  request: { params: conversationParams },
+  responses: { 204: { description: 'Deleted for the doctor' }, ...errorResponses },
 });
 registry.registerPath({
   ...doctorDocs,
@@ -339,6 +345,17 @@ chatRouter.post(
         validBody(req, messageBody).durationMs ?? null,
       ),
     );
+  },
+);
+
+chatRouter.delete(
+  '/branch/chats/:conversationId',
+  authenticate,
+  doctorOnly,
+  validate({ params: conversationParams }),
+  async (req, res) => {
+    await doctorChat.clear(req.auth!.userId, validParams(req, conversationParams).conversationId);
+    sendNoContent(res);
   },
 );
 

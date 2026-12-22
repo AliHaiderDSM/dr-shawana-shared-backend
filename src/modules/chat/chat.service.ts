@@ -57,9 +57,15 @@ const toMessage = (m: MessageRow) => ({
   createdAt: m.createdAt.toISOString(),
 });
 
-async function messages(conversationId: string, before?: string) {
+export const VISIBLE_TO_DOCTOR = '(c.doctor_cleared_at IS NULL OR c.last_message_at > c.doctor_cleared_at)';
+
+async function messages(conversationId: string, before?: string, after?: Date | null) {
   const params: unknown[] = [conversationId];
   let where = 'm.conversation_id = $1';
+  if (after) {
+    params.push(after);
+    where += ` AND m.created_at > $${params.length}`;
+  }
   if (before) {
     params.push(before);
     where += ` AND m.created_at < $${params.length}`;
@@ -105,9 +111,10 @@ async function doctorOf(staffId: string) {
 async function doctorConversation(staffId: string, conversationId: string) {
   const doctorId = await doctorOf(staffId);
   const [row] = (await AppDataSource.query(
-    `SELECT c.id, c.patient_id AS "patientId" FROM chat_conversations c WHERE c.id = $1 AND c.doctor_id = $2`,
+    `SELECT c.id, c.patient_id AS "patientId", c.doctor_cleared_at AS "clearedAt"
+       FROM chat_conversations c WHERE c.id = $1 AND c.doctor_id = $2`,
     [conversationId, doctorId],
-  )) as { id: string; patientId: string }[];
+  )) as { id: string; patientId: string; clearedAt: Date | null }[];
   if (!row) throw AppError.notFound('Conversation');
   return { ...row, doctorId };
 }
@@ -365,7 +372,7 @@ export const doctorChat = {
       `SELECT c.id, p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone AS "patientPhone",
               c.last_message_at AS "lastMessageAt", c.last_message_preview AS "lastMessage", c.doctor_unread AS unread
          FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
-        WHERE c.doctor_id = $1 AND c.last_message_at IS NOT NULL
+        WHERE c.doctor_id = $1 AND c.last_message_at IS NOT NULL AND ${VISIBLE_TO_DOCTOR}
         ORDER BY c.last_message_at DESC`,
       [doctorId],
     )) as {
@@ -403,7 +410,15 @@ export const doctorChat = {
         conversation.id,
       ]);
     }
-    return messages(conversation.id, before);
+    return messages(conversation.id, before, conversation.clearedAt);
+  },
+
+  async clear(staffId: string, conversationId: string) {
+    const conversation = await doctorConversation(staffId, conversationId);
+    await AppDataSource.query(
+      `UPDATE chat_conversations SET doctor_cleared_at = now(), doctor_unread = 0 WHERE id = $1`,
+      [conversation.id],
+    );
   },
 
   async send(

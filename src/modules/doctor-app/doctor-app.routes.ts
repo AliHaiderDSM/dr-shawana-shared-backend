@@ -84,6 +84,14 @@ const planBody = registry.register(
       .openapi({ description: 'Plan of treatment as HTML (bold, italic, lists), the same as the dashboard' }),
   }),
 );
+const followUpBody = registry.register(
+  'DoctorFollowUpDate',
+  z.object({
+    followupDate: z.iso
+      .date()
+      .openapi({ description: 'New follow up date; not before the prescription date' }),
+  }),
+);
 const yesNoOrNull = z.enum(['yes', 'no']).nullable().optional();
 const educationalResourcesBody = registry.register(
   'DoctorEducationalResources',
@@ -372,6 +380,22 @@ doctorAppRouter.put(
   },
 );
 
+doctorAppRouter.put(
+  '/doctor/prescriptions/:prescriptionId/follow-up',
+  validate({ params: prescriptionParams, body: followUpBody }),
+  async (req, res) => {
+    sendOk(
+      res,
+      await doctorAppService.saveFollowUp(
+        actorFrom(req),
+        req.auth!.userId,
+        validParams(req, prescriptionParams).prescriptionId,
+        validBody(req, followUpBody).followupDate,
+      ),
+    );
+  },
+);
+
 doctorAppRouter.post('/doctor/push-token', validate({ body: pushTokenBody }), async (req, res) => {
   const { token, platform } = validBody(req, pushTokenBody);
   await doctorAppService.savePushToken(req.auth!.userId, token, platform ?? null);
@@ -462,6 +486,15 @@ registry.registerPath({
   summary:
     'Write the plan of treatment of the doctor’s own prescription; it shows on the printed prescription and in the patient app',
   request: { params: prescriptionParams, ...json(planBody) },
+  responses: ok('Saved'),
+});
+registry.registerPath({
+  ...docs,
+  method: 'put',
+  path: '/doctor/prescriptions/{prescriptionId}/follow-up',
+  summary:
+    'Change the follow up date of the doctor’s own prescription; the dashboard shows that it was changed from the app',
+  request: { params: prescriptionParams, ...json(followUpBody) },
   responses: ok('Saved'),
 });
 registry.registerPath({

@@ -3,7 +3,7 @@ import { planHowToUse } from '../treatment-plans/treatment-plans.service';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { sendExpoPush } from '../../lib/push';
-import { postPlanMessage } from '../chat/chat.service';
+import { postPlanMessage, VISIBLE_TO_DOCTOR } from '../chat/chat.service';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { today } from '../../lib/validation';
 import { authService } from '../auth/auth.service';
@@ -346,7 +346,7 @@ export const doctorAppService = {
       `SELECT c.id, p.id AS "patientId", p.name AS "patientName", c.last_message_preview AS "lastMessage",
               c.last_message_at AS "lastMessageAt", c.doctor_unread AS unread
          FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
-        WHERE c.doctor_id = $1 AND c.last_message_at IS NOT NULL
+        WHERE c.doctor_id = $1 AND c.last_message_at IS NOT NULL AND ${VISIBLE_TO_DOCTOR}
         ORDER BY c.last_message_at DESC
         LIMIT 5`,
       [doctor.id],
@@ -462,7 +462,8 @@ export const doctorAppService = {
               MIN(a.date) FILTER (WHERE a.date >= $2::date AND a.status = 'booked')::text AS "nextVisit",
               COUNT(a.id) FILTER (WHERE a.status <> 'cancelled')::int AS visits,
               c.id AS "conversationId", COALESCE(c.doctor_unread, 0)::int AS unread,
-              c.last_message_preview AS "lastMessage", c.last_message_at AS "lastMessageAt",
+              CASE WHEN ${VISIBLE_TO_DOCTOR} THEN c.last_message_preview END AS "lastMessage",
+              CASE WHEN ${VISIBLE_TO_DOCTOR} THEN c.last_message_at END AS "lastMessageAt",
               COALESCE(
                 (SELECT array_agg(t.color ORDER BY t.name)
                    FROM appointment_tag_links l
@@ -482,7 +483,9 @@ export const doctorAppService = {
          LEFT JOIN chat_conversations c ON c.patient_id = p.id AND c.doctor_id = $1
         WHERE p.deleted_at IS NULL AND (a.id IS NOT NULL OR c.id IS NOT NULL) ${filter}
         GROUP BY p.id, c.id
-        ORDER BY COALESCE(c.doctor_unread, 0) > 0 DESC, c.last_message_at DESC NULLS LAST, MAX(a.date) DESC NULLS LAST
+        ORDER BY COALESCE(c.doctor_unread, 0) > 0 DESC,
+                 CASE WHEN ${VISIBLE_TO_DOCTOR} THEN c.last_message_at END DESC NULLS LAST,
+                 MAX(a.date) DESC NULLS LAST
         LIMIT 300`,
       params,
     )) as {
@@ -553,12 +556,15 @@ export const doctorAppService = {
         AppDataSource.query(
           `SELECT p.id, p.prescription_no AS "prescriptionNo", p.date::text AS date, p.diagnosis,
                 p.followup_date::text AS "followupDate", p.plan_treatment AS "planTreatment",
+                p.followup_changed_at AS "followupChangedAt", p.followup_changed_via AS "followupChangedVia",
+                NULLIF(TRIM(CONCAT(fc.first_name, ' ', fc.last_name)), '') AS "followupChangedBy",
                 p.notes AS notes,
                 p.consultation_id AS "consultationId", d.display_name AS doctor, b.name AS branch,
                 (p.doctor_id = $2) AS editable
            FROM prescriptions p
            LEFT JOIN doctors d ON d.id = p.doctor_id
            LEFT JOIN branches b ON b.id = p.branch_id
+           LEFT JOIN staff_profiles fc ON fc.id = p.followup_changed_by
           WHERE p.patient_id = $1 AND p.deleted_at IS NULL
           ORDER BY p.date DESC, p.prescription_no DESC`,
           [patientId, doctor.id],
@@ -657,13 +663,19 @@ export const doctorAppService = {
         timeTo: String(a.timeTo).slice(0, 5),
         mine: a.mine === true,
       })),
-      prescriptions: (prescriptions as unknown as Record<string, unknown>[]).map((p) => ({
-        ...p,
-        editable: p.editable === true,
-        items: (items as unknown as Record<string, unknown>[])
-          .filter((i) => i.prescriptionId === p.id)
-          .map(({ prescriptionId: _id, ...i }) => i),
-      })),
+      prescriptions: (prescriptions as unknown as Record<string, unknown>[]).map(
+        ({ followupChangedAt, followupChangedVia, followupChangedBy, ...p }) => ({
+          ...p,
+          followupChange:
+            followupChangedVia && followupChangedAt
+              ? { via: followupChangedVia, at: iso(followupChangedAt as Date), by: followupChangedBy ?? null }
+              : null,
+          editable: p.editable === true,
+          items: (items as unknown as Record<string, unknown>[])
+            .filter((i) => i.prescriptionId === p.id)
+            .map(({ prescriptionId: _id, ...i }) => i),
+        }),
+      ),
       plans: plans.map((t) => ({
         ...t,
         items: (t.items as TreatmentPlanItem[]).map((i) => ({
@@ -831,6 +843,24 @@ export const doctorAppService = {
       { planTreatment: plan },
     );
     return { prescriptionId, planTreatment: plan };
+  },
+
+  async saveFollowUp(actor: Actor, staffId: string, prescriptionId: string, followupDate: string) {
+    const doctor = await doctorOf(staffId);
+    const [prescription] = (await AppDataSource.query(
+      `SELECT branch_id AS "branchId" FROM prescriptions
+        WHERE id = $1 AND doctor_id = $2 AND deleted_at IS NULL`,
+      [prescriptionId, doctor.id],
+    )) as { branchId: string }[];
+    if (!prescription) throw AppError.notFound('Prescription');
+    const saved = await prescriptionsService.update(
+      actor,
+      { branchId: prescription.branchId, doctorId: doctor.id },
+      prescriptionId,
+      { followupDate },
+      'app',
+    );
+    return { prescriptionId, followupDate: saved.followupDate, followupChange: saved.followupChange };
   },
 
   async planOptions(staffId: string) {

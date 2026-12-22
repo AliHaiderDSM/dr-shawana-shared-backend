@@ -1,4 +1,4 @@
-import { Column, Entity, Generated, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Check, Column, Entity, Generated, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BranchScopedEntity } from '../../database/branch-scoped.entity';
 import { Consultation } from '../consultations/consultation.entity';
 import { Doctor } from '../doctors/doctor.entity';
@@ -7,6 +7,9 @@ import { PrescriptionItem } from './prescription-item.entity';
 
 export const TEMPLATE_VERSIONS = ['current', 'previous'] as const;
 export type TemplateVersion = (typeof TEMPLATE_VERSIONS)[number];
+
+export const FOLLOWUP_CHANGE_SOURCES = ['dashboard', 'app'] as const;
+export type FollowupChangeSource = (typeof FOLLOWUP_CHANGE_SOURCES)[number];
 
 export interface PrescriptionNotes {
   blood?: string | null;
@@ -17,6 +20,10 @@ export interface PrescriptionNotes {
 }
 
 @Entity('prescriptions')
+@Check(
+  'CHK_prescriptions_followup_changed_via',
+  `"followup_changed_via" IS NULL OR "followup_changed_via" IN ('dashboard', 'app')`,
+)
 @Index('UQ_prescriptions_number', ['prescriptionNo'], { unique: true })
 export class Prescription extends BranchScopedEntity {
   @Column({ name: 'prescription_no', type: 'integer' })
@@ -62,6 +69,15 @@ export class Prescription extends BranchScopedEntity {
 
   @Column({ name: 'followup_date', type: 'date', nullable: true })
   followupDate: string | null;
+
+  @Column({ name: 'followup_changed_at', type: 'timestamptz', nullable: true })
+  followupChangedAt: Date | null;
+
+  @Column({ name: 'followup_changed_by', type: 'uuid', nullable: true })
+  followupChangedBy: string | null;
+
+  @Column({ name: 'followup_changed_via', type: 'varchar', length: 16, nullable: true })
+  followupChangedVia: FollowupChangeSource | null;
 
   @Column({
     name: 'template_version',

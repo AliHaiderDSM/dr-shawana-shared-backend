@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Follow up date from the app, and deleting a chat (2026-12-22)
+
+- Migration `FollowupChangeAndChatClear`: `prescriptions.followup_changed_at / _by / _via` (`dashboard` or `app`) and `chat_conversations.doctor_cleared_at`.
+- Changing `followupDate` on an existing prescription records who changed it, when, and from where. The dashboard (`PATCH /branch/prescriptions/:id`) counts as `dashboard`; the doctor app's `PUT /doctor/prescriptions/:id/follow-up` (own prescriptions only, not before the prescription date) counts as `app`. Prescriptions, follow-up rows and the doctor's patient file return `followupChange`.
+- `DELETE /branch/chats/:conversationId` (doctor only) deletes the chat for the doctor, like WhatsApp: it leaves the chat list, the home and the patient row's last message, and its messages are hidden from the doctor. The patient keeps every message and no file is removed. A new message brings the chat back with only the new messages.
+
 
 ## posSoft raw-material import (2026-11-24)
 

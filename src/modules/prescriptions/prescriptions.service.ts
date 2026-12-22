@@ -21,8 +21,9 @@ import {
   PrescriptionCatalogItem,
   type PrescriptionCategory,
 } from './prescription-catalog-item.entity';
+import { StaffProfile } from '../staff/staff-profile.entity';
 import { PrescriptionItem } from './prescription-item.entity';
-import { Prescription, type PrescriptionNotes } from './prescription.entity';
+import { Prescription, type FollowupChangeSource, type PrescriptionNotes } from './prescription.entity';
 import {
   type CatalogQuery,
   type CreateCatalogItemInput,
@@ -72,7 +73,28 @@ const toItemDto = (i: PrescriptionItem) => ({
   sortOrder: i.sortOrder,
 });
 
-function toPrescriptionDto(rx: Prescription) {
+type LoadedPrescription = Prescription & { followupChanger?: StaffProfile | null };
+
+const staffName = (staff: StaffProfile | null | undefined) =>
+  staff ? `${staff.firstName} ${staff.lastName}`.trim() || null : null;
+
+function followupChange(rx: LoadedPrescription) {
+  if (!rx.followupChangedVia || !rx.followupChangedAt) return null;
+  return {
+    via: rx.followupChangedVia,
+    at: new Date(rx.followupChangedAt).toISOString(),
+    by: staffName(rx.followupChanger),
+  };
+}
+
+const FOLLOWUP_CHANGER = [
+  'rx.followupChanger',
+  StaffProfile,
+  'followupChanger',
+  'followupChanger.id = rx.followup_changed_by',
+] as const;
+
+function toPrescriptionDto(rx: LoadedPrescription) {
   return {
     id: rx.id,
     prescriptionNo: rx.prescriptionNo,
@@ -89,6 +111,7 @@ function toPrescriptionDto(rx: Prescription) {
     notes: rx.notes,
     planTreatment: rx.planTreatment,
     followupDate: rx.followupDate,
+    followupChange: followupChange(rx),
     templateVersion: rx.templateVersion,
     items: [...(rx.items ?? [])].sort((a, b) => a.sortOrder - b.sortOrder).map(toItemDto),
     createdBy: rx.createdBy,
@@ -101,7 +124,8 @@ function scoped(viewer: Viewer, manager?: EntityManager) {
   const qb = prescriptions
     .query(viewer.branchId, manager)
     .leftJoinAndSelect('rx.patient', 'patient')
-    .leftJoinAndSelect('rx.doctor', 'doctor');
+    .leftJoinAndSelect('rx.doctor', 'doctor')
+    .leftJoinAndMapOne(...FOLLOWUP_CHANGER);
   if (viewer.doctorId) qb.andWhere('rx.doctorId = :viewerDoctorId', { viewerDoctorId: viewer.doctorId });
   return qb;
 }
@@ -121,6 +145,7 @@ async function getPrescriptionById(id: string) {
     .leftJoinAndSelect('rx.patient', 'patient')
     .leftJoinAndSelect('rx.doctor', 'doctor')
     .leftJoinAndSelect('rx.items', 'item', 'item.deletedAt IS NULL')
+    .leftJoinAndMapOne(...FOLLOWUP_CHANGER)
     .where('rx.id = :id', { id })
     .andWhere('rx.deleted_at IS NULL')
     .getOne();
@@ -355,7 +380,8 @@ export const prescriptionsService = {
     }
     const from = `
       FROM (SELECT DISTINCT ON (rx.patient_id) rx.id, rx.prescription_no, rx.consultation_id, rx.patient_id,
-                   rx.branch_id, rx.doctor_id, rx.date, rx.followup_date
+                   rx.branch_id, rx.doctor_id, rx.date, rx.followup_date, rx.followup_changed_at,
+                   rx.followup_changed_by, rx.followup_changed_via
               FROM prescriptions rx
              WHERE ($1::uuid IS NULL OR rx.branch_id = $1::uuid) AND rx.deleted_at IS NULL ${own}
              ORDER BY rx.patient_id, rx.date DESC, rx.created_at DESC) l
@@ -366,6 +392,7 @@ export const prescriptionsService = {
                           WHERE a.patient_id = l.patient_id AND a.branch_id = l.branch_id AND a.deleted_at IS NULL
                             AND a.status <> 'cancelled' AND a.date > l.date
                           ORDER BY a.date, a.time_from LIMIT 1) n ON true
+      LEFT JOIN staff_profiles fc ON fc.id = l.followup_changed_by
       LEFT JOIN LATERAL (${latestBasicInfo('occupation')}) o ON true
       LEFT JOIN LATERAL (${latestBasicInfo('husbandOccupation')}) h ON true
       WHERE ${where.join(' AND ')}`;
@@ -378,6 +405,8 @@ export const prescriptionsService = {
     const rows = (await AppDataSource.query(
       `SELECT l.id, l.prescription_no AS "prescriptionNo", l.consultation_id AS "consultationId",
               to_char(l.date, 'YYYY-MM-DD') AS date, to_char(l.followup_date, 'YYYY-MM-DD') AS "followupDate",
+              l.followup_changed_at AS "followupChangedAt", l.followup_changed_via AS "followupChangedVia",
+              NULLIF(TRIM(CONCAT(fc.first_name, ' ', fc.last_name)), '') AS "followupChangedBy",
               p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone, p.city,
               o.occupation, h.occupation AS "husbandOccupation",
               d.id AS "doctorId", d.display_name AS "doctorName",
@@ -388,7 +417,7 @@ export const prescriptionsService = {
        ORDER BY ${FOLLOW_UP_SORT[query.sort] ?? FOLLOW_UP_SORT.followupDate}
        LIMIT ${limit} OFFSET ${offset}`,
       params,
-    )) as Record<string, string | number | null>[];
+    )) as Record<string, string | number | Date | null>[];
     return {
       items: rows.map((r) => ({
         prescriptionId: String(r.id),
@@ -396,6 +425,14 @@ export const prescriptionsService = {
         consultationId: r.consultationId === null ? null : String(r.consultationId),
         date: String(r.date),
         followupDate: String(r.followupDate),
+        followupChange:
+          r.followupChangedVia && r.followupChangedAt
+            ? {
+                via: r.followupChangedVia as FollowupChangeSource,
+                at: new Date(r.followupChangedAt).toISOString(),
+                by: r.followupChangedBy === null ? null : String(r.followupChangedBy),
+              }
+            : null,
         patient: {
           id: String(r.patientId),
           patientNo: Number(r.patientNo),
@@ -454,6 +491,7 @@ export const prescriptionsService = {
       .leftJoinAndSelect('rx.doctor', 'doctor')
       .leftJoinAndSelect('rx.items', 'item', 'item.deletedAt IS NULL')
       .leftJoinAndMapOne('rx.branch', Branch, 'branch', 'branch.id = rx.branch_id')
+      .leftJoinAndMapOne(...FOLLOWUP_CHANGER)
       .where('rx.deleted_at IS NULL');
     if (query.branchId) qb.andWhere('rx.branch_id = :branchId', { branchId: query.branchId });
     if (query.patientId) qb.andWhere('rx.patientId = :patientId', { patientId: query.patientId });
@@ -526,7 +564,13 @@ export const prescriptionsService = {
     });
   },
 
-  async update(actor: Actor, viewer: Viewer, id: string, input: UpdatePrescriptionInput) {
+  async update(
+    actor: Actor,
+    viewer: Viewer,
+    id: string,
+    input: UpdatePrescriptionInput,
+    via: FollowupChangeSource = 'dashboard',
+  ) {
     return withTransaction(async (em) => {
       const rx = await getPrescription(viewer, id, em);
       const before = toPrescriptionDto(rx);
@@ -538,7 +582,16 @@ export const prescriptionsService = {
         for (const old of rx.items ?? []) await items.softDelete(old, actor.userId, em);
         await insertItems(em, actor, viewer.branchId, id, newItems);
       }
+      const followupMoved = fields.followupDate !== undefined && fields.followupDate !== rx.followupDate;
       Object.assign(rx, fields, { updatedBy: actor.userId });
+      if (followupMoved) {
+        Object.assign(rx, {
+          followupChangedAt: new Date(),
+          followupChangedBy: actor.userId,
+          followupChangedVia: via,
+        });
+      }
+      delete (rx as LoadedPrescription).followupChanger;
       delete rx.items;
       delete rx.patient;
       delete rx.doctor;

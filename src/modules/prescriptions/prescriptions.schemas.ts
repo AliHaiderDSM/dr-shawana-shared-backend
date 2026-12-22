@@ -12,7 +12,22 @@ import { securedDocs } from '../../lib/openapi-crud';
 import { listQuerySchema } from '../../lib/pagination';
 import { atLeastOneField, dateInput, optionalText, optionalUuid, requiredText } from '../../lib/validation';
 import { PRESCRIPTION_CATEGORIES } from './prescription-catalog-item.entity';
-import { TEMPLATE_VERSIONS } from './prescription.entity';
+import { FOLLOWUP_CHANGE_SOURCES, TEMPLATE_VERSIONS } from './prescription.entity';
+
+export const followupChangeSchema = registry.register(
+  'FollowupChange',
+  z
+    .object({
+      via: z.enum(FOLLOWUP_CHANGE_SOURCES).openapi({ description: 'dashboard or app (the doctor app)' }),
+      at: z.iso.datetime(),
+      by: z.string().nullable().openapi({ description: 'Name of the staff member who changed it' }),
+    })
+    .nullable()
+    .openapi({
+      description:
+        'Last change of the follow up date after the prescription was written; null if never changed',
+    }),
+);
 
 const catalogFields = z.object({
   category: z.enum(PRESCRIPTION_CATEGORIES),
@@ -136,6 +151,7 @@ export const followUpSchema = registry.register(
     consultationId: z.uuid().nullable(),
     date: z.iso.date().openapi({ description: 'Date of the prescription (the visit)' }),
     followupDate: z.iso.date(),
+    followupChange: followupChangeSchema,
     patient: z.object({
       id: z.uuid(),
       patientNo: z.number().int(),
@@ -236,6 +252,7 @@ export const prescriptionSchema = registry.register(
     notes: z.record(z.string(), z.string().nullable()),
     planTreatment: z.string().nullable(),
     followupDate: z.iso.date().nullable(),
+    followupChange: followupChangeSchema,
     templateVersion: z.enum(TEMPLATE_VERSIONS),
     items: z.array(itemSchema),
     createdBy: z.uuid().nullable(),
