@@ -309,10 +309,15 @@ const latestBasicInfo = (field: 'occupation' | 'husbandOccupation') => `
   SELECT trim(cs.data->>'${field}') AS occupation
     FROM consultation_sections cs
     JOIN consultations c ON c.id = cs.consultation_id AND c.deleted_at IS NULL
-   WHERE c.patient_id = l.patient_id AND c.branch_id = $1 AND cs.deleted_at IS NULL
+   WHERE c.patient_id = l.patient_id AND c.branch_id = l.branch_id AND cs.deleted_at IS NULL
      AND cs.section_key = 'basic_info' AND COALESCE(trim(cs.data->>'${field}'), '') <> ''
    ORDER BY c.created_at DESC
    LIMIT 1`;
+
+interface FollowUpViewer {
+  branchId: string | null;
+  doctorId: string | null;
+}
 
 const FOLLOW_UP_SORT: Record<string, string> = {
   followupDate: 'l.followup_date ASC, p.name ASC',
@@ -322,7 +327,7 @@ const FOLLOW_UP_SORT: Record<string, string> = {
 };
 
 export const prescriptionsService = {
-  async followUps(viewer: Viewer, query: FollowUpListQuery) {
+  async followUps(viewer: FollowUpViewer, query: FollowUpListQuery) {
     const params: unknown[] = [viewer.branchId];
     const add = (value: unknown) => {
       params.push(value);
@@ -350,14 +355,15 @@ export const prescriptionsService = {
     }
     const from = `
       FROM (SELECT DISTINCT ON (rx.patient_id) rx.id, rx.prescription_no, rx.consultation_id, rx.patient_id,
-                   rx.doctor_id, rx.date, rx.followup_date
+                   rx.branch_id, rx.doctor_id, rx.date, rx.followup_date
               FROM prescriptions rx
-             WHERE rx.branch_id = $1 AND rx.deleted_at IS NULL ${own}
+             WHERE ($1::uuid IS NULL OR rx.branch_id = $1::uuid) AND rx.deleted_at IS NULL ${own}
              ORDER BY rx.patient_id, rx.date DESC, rx.created_at DESC) l
       JOIN patients p ON p.id = l.patient_id
       JOIN doctors d ON d.id = l.doctor_id
+      JOIN branches b ON b.id = l.branch_id
       LEFT JOIN LATERAL (SELECT a.id, a.date, a.time_from, a.status FROM appointments a
-                          WHERE a.patient_id = l.patient_id AND a.branch_id = $1 AND a.deleted_at IS NULL
+                          WHERE a.patient_id = l.patient_id AND a.branch_id = l.branch_id AND a.deleted_at IS NULL
                             AND a.status <> 'cancelled' AND a.date > l.date
                           ORDER BY a.date, a.time_from LIMIT 1) n ON true
       LEFT JOIN LATERAL (${latestBasicInfo('occupation')}) o ON true
@@ -375,6 +381,7 @@ export const prescriptionsService = {
               p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone, p.city,
               o.occupation, h.occupation AS "husbandOccupation",
               d.id AS "doctorId", d.display_name AS "doctorName",
+              b.id AS "branchId", b.code AS "branchCode", b.name AS "branchName",
               n.id AS "nextId", to_char(n.date, 'YYYY-MM-DD') AS "nextDate", to_char(n.time_from, 'HH24:MI') AS "nextTime",
               n.status::text AS "nextStatus"
        ${from}
@@ -400,6 +407,7 @@ export const prescriptionsService = {
         },
         followUpDone: r.nextStatus === 'completed',
         doctor: { id: String(r.doctorId), name: String(r.doctorName) },
+        branch: { id: String(r.branchId), code: String(r.branchCode), name: String(r.branchName) },
         nextAppointment: r.nextId
           ? {
               id: String(r.nextId),

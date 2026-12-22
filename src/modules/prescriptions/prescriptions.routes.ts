@@ -29,6 +29,22 @@ const can = (action: 'view' | 'create' | 'update' | 'delete') => requirePermissi
 const branchAdmin = requireRole('branch_admin');
 const viewerOf = (req: Request) => doctorsService.viewer(actorFrom(req), branchIdOf(req));
 
+prescriptionsRouter.get(
+  `${path}/follow-ups`,
+  authenticate,
+  branchScope({ allowAllForSuperAdmin: true, otherBranchBooking: () => true }),
+  requirePermission('prescriptions.view', 'appointments.view'),
+  validate({ query: followUpListQuerySchema }),
+  async (req, res) => {
+    const viewer = req.branchId ? await viewerOf(req) : { branchId: null, doctorId: null };
+    const { items, meta } = await prescriptionsService.followUps(
+      viewer,
+      validQuery(req, followUpListQuerySchema),
+    );
+    sendOk(res, items, meta);
+  },
+);
+
 prescriptionsRouter.use(catalogPath, authenticate, branchScope({ otherBranchBooking: () => true }));
 prescriptionsRouter.use(path, authenticate, branchScope({ otherBranchBooking: () => true }));
 
@@ -74,19 +90,6 @@ prescriptionsRouter.get(
     const { items, meta } = await prescriptionsService.list(
       await viewerOf(req),
       validQuery(req, prescriptionListQuerySchema),
-    );
-    sendOk(res, items, meta);
-  },
-);
-
-prescriptionsRouter.get(
-  `${path}/follow-ups`,
-  requirePermission('prescriptions.view', 'appointments.view'),
-  validate({ query: followUpListQuerySchema }),
-  async (req, res) => {
-    const { items, meta } = await prescriptionsService.followUps(
-      await viewerOf(req),
-      validQuery(req, followUpListQuerySchema),
     );
     sendOk(res, items, meta);
   },

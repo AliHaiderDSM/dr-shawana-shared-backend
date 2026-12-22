@@ -152,11 +152,15 @@ export const followUpSchema = registry.register(
       .boolean()
       .openapi({ description: 'The next appointment after the prescription is completed' }),
     doctor: z.object({ id: z.uuid(), name: z.string() }),
+    branch: z
+      .object({ id: z.uuid(), code: z.string(), name: z.string() })
+      .openapi({ description: 'Branch of the prescription' }),
     nextAppointment: z
       .object({ id: z.uuid(), date: z.iso.date(), timeFrom: z.string(), status: z.string() })
       .nullable()
       .openapi({
-        description: 'First appointment of the patient in this branch after the prescription, if any',
+        description:
+          'First appointment of the patient in the prescription branch after the prescription, if any',
       }),
   }),
 );
@@ -335,7 +339,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/prescriptions/follow-ups',
   summary:
-    'Follow-up patients: the latest prescription of each patient with its follow up date, oldest date first, and whether the next appointment is booked (doctors see only their own)',
+    'Follow-up patients: the latest prescription of each patient with its follow up date, oldest date first, and whether the next appointment is booked (doctors see only their own; a super admin without branchId sees every branch)',
   request: { query: followUpListQuerySchema.extend({ branchId: z.uuid().optional() }) },
   responses: {
     200: { description: 'Page', ...jsonContent(pageEnvelope(followUpSchema)) },

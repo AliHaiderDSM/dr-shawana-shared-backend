@@ -24,6 +24,8 @@ describe('prescriptions', () => {
   let doctorUser: { id: string };
   let otherDoctorUser: { id: string };
   let islamabadAdmin: { id: string };
+  let lahoreId: string;
+  let islamabadId: string;
   let superAdmin: { id: string };
   let managerUser: { id: string };
   let doctorId: string;
@@ -40,6 +42,8 @@ describe('prescriptions', () => {
   beforeAll(async () => {
     const lahore = await createBranch({ code: 'LHR' });
     const islamabad = await createBranch({ code: 'ISB' });
+    lahoreId = lahore.id;
+    islamabadId = islamabad.id;
     await catalogService.seedBranch(lahore.id);
     await catalogService.seedBranch(islamabad.id);
     admin = await createStaff(fake, { role: 'branch_admin', branchId: lahore.id });
@@ -289,6 +293,7 @@ describe('prescriptions', () => {
           followupDate: string;
           patient: { name: string };
           doctor: { id: string };
+          branch: { id: string; code: string };
           nextAppointment: { date: string } | null;
           followUpDone: boolean;
         }[];
@@ -313,6 +318,12 @@ describe('prescriptions', () => {
       expect(await followUps(admin, '?search=ayes')).toHaveLength(1);
       expect(await followUps(admin, '?search=nobody')).toHaveLength(0);
       expect(await followUps(islamabadAdmin)).toHaveLength(0);
+      const everyBranch = await followUps(superAdmin);
+      expect(everyBranch).toHaveLength(1);
+      expect(everyBranch[0]).toMatchObject({ branch: { id: lahoreId, code: 'LHR' } });
+      expect(await followUps(superAdmin, `?branchId=${lahoreId}`)).toHaveLength(1);
+      expect(await followUps(superAdmin, `?branchId=${islamabadId}`)).toHaveLength(0);
+      expect((await api('get', '/branch/prescriptions', superAdmin)).status).toBe(400);
 
       const [{ appointmentId }] = await AppDataSource.query(
         'SELECT appointment_id AS "appointmentId" FROM consultations WHERE id = $1',

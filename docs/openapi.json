@@ -16369,6 +16369,27 @@
               "name"
             ]
           },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "name"
+            ],
+            "description": "Branch of the prescription"
+          },
           "nextAppointment": {
             "type": [
               "object",
@@ -16396,7 +16417,7 @@
               "timeFrom",
               "status"
             ],
-            "description": "First appointment of the patient in this branch after the prescription, if any"
+            "description": "First appointment of the patient in the prescription branch after the prescription, if any"
           }
         },
         "required": [
@@ -16408,6 +16429,7 @@
           "patient",
           "followUpDone",
           "doctor",
+          "branch",
           "nextAppointment"
         ]
       },
@@ -59880,7 +59902,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Follow-up patients: the latest prescription of each patient with its follow up date, oldest date first, and whether the next appointment is booked (doctors see only their own)",
+        "summary": "Follow-up patients: the latest prescription of each patient with its follow up date, oldest date first, and whether the next appointment is booked (doctors see only their own; a super admin without branchId sees every branch)",
         "parameters": [
           {
             "schema": {
