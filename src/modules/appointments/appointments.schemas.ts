@@ -670,6 +670,7 @@ registry.registerPath({
               branchId: z.uuid(),
               branchCode: z.string(),
               visiting: z.boolean(),
+              consultationFee: z.string().openapi({ description: 'Fee of a new visit with this doctor' }),
             }),
           ),
         ),

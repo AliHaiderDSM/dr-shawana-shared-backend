@@ -40634,6 +40634,10 @@
                           },
                           "visiting": {
                             "type": "boolean"
+                          },
+                          "consultationFee": {
+                            "type": "string",
+                            "description": "Fee of a new visit with this doctor"
                           }
                         },
                         "required": [
@@ -40641,7 +40645,8 @@
                           "name",
                           "branchId",
                           "branchCode",
-                          "visiting"
+                          "visiting",
+                          "consultationFee"
                         ]
                       }
                     }
