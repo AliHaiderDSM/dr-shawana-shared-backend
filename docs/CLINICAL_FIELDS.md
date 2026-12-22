@@ -434,6 +434,7 @@ Each ticked checkbox becomes a row: `catalog_item_id`, `name`, `dose`, `instruct
 | supplement | Vitamin B12 (Methylcobalamin)                 | 1000mcg orally once daily, before breakfast   | `pres_VitaminB122`    |
 | medicine   | Spironolactone                                | 50 mg once daily by mouth                     | `pres_Spironolactone` |
 | medicine   | TXA                                           | —                                             | `pres_TXA`            |
+| supplement | E Metabolism                                  | —                                             | `pres_eMetabolism` (new, not in posSoft) |
 | glp        | Inj. Tirzepatide (Triza Trim / Tirzee) 2.5 mg | SC once weekly                                | `pres_Tirzee2mg`      |
 | glp        | Inj. Tirzepatide 5 mg                         | SC once weekly                                | `pres_Tirzee5mg`      |
 | glp        | Inj. Tirzepatide 7.5 mg                       | SC once weekly                                | `pres_Tirzee7mg`      |

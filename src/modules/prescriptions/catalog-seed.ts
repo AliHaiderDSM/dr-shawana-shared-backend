@@ -201,7 +201,13 @@ const current: CatalogSeedItem[] = [
     ['pres_Spironolactone', 'Spironolactone', '50 mg once daily by mouth'],
     ['pres_TXA', 'TXA'],
   ]),
-  ...group('supplement', 'Supplements')([['pres_curcumin', 'Curcumin', 'one tab. 500mg twice a day']]),
+  ...group(
+    'supplement',
+    'Supplements',
+  )([
+    ['pres_curcumin', 'Curcumin', 'one tab. 500mg twice a day'],
+    ['pres_eMetabolism', 'E Metabolism'],
+  ]),
   ...group(
     'glp',
     "GLP's",
