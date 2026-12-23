@@ -22,6 +22,14 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Video consultations through Google Meet (2026-12-23)
+
+- Migration `ChatMeetings`: table `chat_meetings` (conversation, `starts_at`, `ends_at`, `status` scheduled/cancelled, Google `space_name`, `meeting_uri`, created/cancelled by; RLS on) and `chat_messages.meeting_id`; message `kind` now also allows `meeting`.
+- The doctor schedules a video consultation from the patient chat (`POST /branch/chats/:conversationId/meetings`). The backend creates a Google Meet space through the clinic Google account (`src/lib/google-meet.ts`, Meet REST API `spaces.create`, `accessType: OPEN` so the patient enters without knocking), saves it, posts a meeting card in the chat and sends the patient a push. Moving (`PUT`) keeps the same link and posts a new card; cancelling (`DELETE`) ends a running call and posts a card. Every card shows the meeting as it is now.
+- The link is never in a message. The patient and the doctor get it from the join endpoints, which check that the meeting belongs to their chat, is not cancelled and is inside the window (15 minutes before the start to 30 minutes after the end). Create, move, cancel and every join are written to `audit_logs` (entity `chat_meeting`).
+- Setup: `GOOGLE_MEET_CLIENT_ID`, `GOOGLE_MEET_CLIENT_SECRET`, `GOOGLE_MEET_REFRESH_TOKEN` (refresh token of the clinic Google account from the OAuth Playground, scopes `meetings.space.created` and `meetings.space.settings`). Without them scheduling answers 422. While the Google app is in Testing mode the refresh token lasts 7 days.
+- Test: `chat-meetings.test.ts` (Google is faked).
+
 ## Follow up date from the app, and deleting a chat (2026-12-22)
 
 - Migration `FollowupChangeAndChatClear`: `prescriptions.followup_changed_at / _by / _via` (`dashboard` or `app`) and `chat_conversations.doctor_cleared_at`.

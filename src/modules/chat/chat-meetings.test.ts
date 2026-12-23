@@ -1,0 +1,213 @@
+import request from 'supertest';
+import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
+import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
+import { createApp } from '../../app';
+import { AppDataSource } from '../../database/data-source';
+import { googleMeet } from '../../lib/google-meet';
+
+const fake = installFakeSupabase();
+const app = createApp();
+
+const MEET_URL = 'https://meet.google.com/abc-defg-hij';
+const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+describe('video consultations in the chat', () => {
+  let frontDesk: { id: string };
+  let doctorUser: { id: string };
+  let otherDoctorUser: { id: string };
+  let doctorId: string;
+  let otherDoctorId: string;
+  let token: string;
+  let conversationId: string;
+
+  const staff = (method: 'get' | 'post' | 'put' | 'delete', path: string, who: { id: string }) =>
+    request(app)[method](`/api/v1${path}`).set(bearer(who));
+  const patient = (method: 'get' | 'post', path: string) =>
+    request(app)
+      [method](`/api/v1${path}`)
+      .set({ Authorization: `Bearer ${token}` });
+  const meetings = `/branch/chats/:id/meetings`;
+  const doctorPath = (suffix = '') => `${meetings.replace(':id', conversationId)}${suffix}`;
+
+  beforeAll(async () => {
+    const branchId = (await createBranch({ code: 'LHV' })).id;
+    const admin = await createStaff(fake, { role: 'branch_admin', branchId });
+    frontDesk = await createStaff(fake, { role: 'front_desk', branchId });
+    doctorUser = await createStaff(fake, { role: 'doctor', branchId });
+    otherDoctorUser = await createStaff(fake, { role: 'doctor', branchId });
+    doctorId = (
+      await staff('post', '/branch/doctors', admin).send({
+        staffId: doctorUser.id,
+        displayName: 'Dr. Shawana',
+      })
+    ).body.data.id;
+    otherDoctorId = (
+      await staff('post', '/branch/doctors', admin).send({
+        staffId: otherDoctorUser.id,
+        displayName: 'Dr. Other',
+      })
+    ).body.data.id;
+    const patientId = (
+      await staff('post', '/branch/patients', frontDesk).send({
+        name: 'Najla',
+        phone: '923005550091',
+        city: 'Lahore',
+      })
+    ).body.data.id;
+    await staff('post', '/branch/appointments', frontDesk).send({
+      patientId,
+      doctorId,
+      date: '2026-09-01',
+      timeFrom: '10:00',
+      timeTo: '10:30',
+      mode: 'online',
+      visitType: 'new',
+    });
+    const { code } = (await staff('post', `/branch/patients/${patientId}/app-access/code`, frontDesk)).body
+      .data;
+    token = (await request(app).post('/api/v1/patient/auth/login').send({ phone: '03005550091', code })).body
+      .data.accessToken;
+    await patient('post', `/patient/chats/${doctorId}/messages`).send({ body: 'Can we talk online?' });
+    conversationId = (await staff('get', '/branch/chats', doctorUser)).body.data[0].id;
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('answers that video meetings are not set up while Google is not connected', async () => {
+    const res = await staff('post', doctorPath(), doctorUser).send({
+      startsAt: inMinutes(60),
+      durationMinutes: 30,
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.error.message).toMatch(/not set up/);
+    const rows = (await AppDataSource.query(`SELECT count(*)::int AS count FROM chat_meetings`)) as {
+      count: number;
+    }[];
+    expect(rows[0]?.count).toBe(0);
+  });
+
+  it('lets only the doctor of the chat schedule, with a valid time and length', async () => {
+    const create = jest
+      .spyOn(googleMeet, 'createSpace')
+      .mockResolvedValue({ name: 'spaces/abc', meetingUri: MEET_URL });
+    const body = { startsAt: inMinutes(60), durationMinutes: 30 };
+    expect((await staff('post', doctorPath(), frontDesk).send(body)).status).toBe(403);
+    expect((await staff('post', doctorPath(), otherDoctorUser).send(body)).status).toBe(404);
+    expect(
+      (await staff('post', doctorPath(), doctorUser).send({ ...body, startsAt: inMinutes(-60) })).status,
+    ).toBe(400);
+    expect(
+      (await staff('post', doctorPath(), doctorUser).send({ ...body, durationMinutes: 20 })).status,
+    ).toBe(400);
+    expect(
+      (await staff('post', doctorPath(), doctorUser).send({ ...body, startsAt: '2026-12-24 17:00' })).status,
+    ).toBe(400);
+    expect(create).not.toHaveBeenCalled();
+
+    const res = await staff('post', doctorPath(), doctorUser).send(body);
+    expect(res.status).toBe(201);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(res.body.data).toMatchObject({
+      sender: 'doctor',
+      kind: 'meeting',
+      body: expect.stringMatching(/^Video consultation on /),
+      meeting: { status: 'scheduled', startsAt: expect.any(String), endsAt: expect.any(String) },
+    });
+    const meeting = res.body.data.meeting;
+    expect(new Date(meeting.endsAt).getTime() - new Date(meeting.startsAt).getTime()).toBe(30 * 60_000);
+    expect(JSON.stringify(res.body)).not.toContain('meet.google.com');
+
+    const thread = await patient('get', `/patient/chats/${doctorId}/messages`);
+    const card = thread.body.data.items.find((m: { id: string }) => m.id === res.body.data.id);
+    expect(card).toMatchObject({ kind: 'meeting', meeting: { id: meeting.id, status: 'scheduled' } });
+    expect(JSON.stringify(thread.body)).not.toContain('meet.google.com');
+  });
+
+  it('gives the link only to this patient and doctor, inside the time window', async () => {
+    jest.spyOn(googleMeet, 'createSpace').mockResolvedValue({ name: 'spaces/soon', meetingUri: MEET_URL });
+    const soon = (
+      await staff('post', doctorPath(), doctorUser).send({ startsAt: inMinutes(10), durationMinutes: 15 })
+    ).body.data.meeting.id;
+    const later = (
+      await staff('post', doctorPath(), doctorUser).send({
+        startsAt: inMinutes(2 * 24 * 60),
+        durationMinutes: 30,
+      })
+    ).body.data.meeting.id;
+
+    const joined = await patient('post', `/patient/chats/${doctorId}/meetings/${soon}/join`);
+    expect(joined.status).toBe(200);
+    expect(joined.body.data.url).toBe(MEET_URL);
+    expect((await patient('post', `/patient/chats/${otherDoctorId}/meetings/${soon}/join`)).status).toBe(404);
+    expect((await staff('post', doctorPath(`/${soon}/join`), doctorUser)).body.data.url).toBe(MEET_URL);
+    expect((await staff('post', doctorPath(`/${soon}/join`), otherDoctorUser)).status).toBe(404);
+    expect((await staff('post', doctorPath(`/${soon}/join`), frontDesk)).status).toBe(403);
+
+    const early = await patient('post', `/patient/chats/${doctorId}/meetings/${later}/join`);
+    expect(early.status).toBe(409);
+    expect(early.body.error.details.joinOpensAt).toEqual(expect.any(String));
+
+    const audit = (await AppDataSource.query(
+      `SELECT after->>'side' AS side FROM audit_logs WHERE entity = 'chat_meeting' AND action = 'join' AND entity_id = $1`,
+      [soon],
+    )) as { side: string }[];
+    expect(audit.map((a) => a.side).sort()).toEqual(['doctor', 'patient']);
+  });
+
+  it('moves a meeting to another time and cancels it for good', async () => {
+    jest.spyOn(googleMeet, 'createSpace').mockResolvedValue({ name: 'spaces/move', meetingUri: MEET_URL });
+    const end = jest.spyOn(googleMeet, 'endConference').mockResolvedValue();
+    const first = (
+      await staff('post', doctorPath(), doctorUser).send({
+        startsAt: inMinutes(3 * 24 * 60),
+        durationMinutes: 45,
+      })
+    ).body.data;
+    const id = first.meeting.id;
+
+    expect(
+      (
+        await staff('put', doctorPath(`/${id}`), otherDoctorUser).send({
+          startsAt: inMinutes(5),
+          durationMinutes: 30,
+        })
+      ).status,
+    ).toBe(404);
+    const moved = await staff('put', doctorPath(`/${id}`), doctorUser).send({
+      startsAt: inMinutes(5),
+      durationMinutes: 30,
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body.data).toMatchObject({
+      kind: 'meeting',
+      body: expect.stringMatching(/^Video consultation moved to /),
+    });
+    expect((await patient('post', `/patient/chats/${doctorId}/meetings/${id}/join`)).status).toBe(200);
+
+    const cancelled = await staff('delete', doctorPath(`/${id}`), doctorUser);
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.data).toMatchObject({ meeting: { id, status: 'cancelled' } });
+    expect(end).toHaveBeenCalledWith('spaces/move');
+
+    expect((await patient('post', `/patient/chats/${doctorId}/meetings/${id}/join`)).status).toBe(409);
+    expect((await staff('post', doctorPath(`/${id}/join`), doctorUser)).status).toBe(409);
+    expect((await staff('delete', doctorPath(`/${id}`), doctorUser)).status).toBe(409);
+    expect(
+      (
+        await staff('put', doctorPath(`/${id}`), doctorUser).send({
+          startsAt: inMinutes(30),
+          durationMinutes: 30,
+        })
+      ).status,
+    ).toBe(409);
+
+    const thread = await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser);
+    const original = thread.body.data.items.find((m: { id: string }) => m.id === first.id);
+    expect(original.meeting.status).toBe('cancelled');
+    const actions = (await AppDataSource.query(
+      `SELECT action FROM audit_logs WHERE entity = 'chat_meeting' AND entity_id = $1 ORDER BY created_at`,
+      [id],
+    )) as { action: string }[];
+    expect(actions.map((a) => a.action)).toEqual(['create', 'update', 'join', 'cancel']);
+  });
+});

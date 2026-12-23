@@ -27,15 +27,44 @@ interface MessageRow {
   replyFileType: string | null;
   planId: string | null;
   kind: string | null;
+  meetingId: string | null;
+  meetingStartsAt: Date | null;
+  meetingEndsAt: Date | null;
+  meetingStatus: string | null;
 }
 
-export type MessageKind = 'record_upload';
+export type MessageKind = 'record_upload' | 'meeting';
+
+export const MEETING_OPENS_BEFORE_MS = 15 * 60_000;
+export const MEETING_CLOSES_AFTER_MS = 30 * 60_000;
 
 const MESSAGE_SELECT = `SELECT m.id, m.sender, m.body, m.file_name AS "fileName", m.file_type AS "fileType",
   m.file_size AS "fileSize", m.duration_ms AS "durationMs", m.created_at AS "createdAt", r.id AS "replyId", r.sender AS "replySender",
   LEFT(r.body, 200) AS "replyBody", r.file_name AS "replyFileName", r.file_type AS "replyFileType",
-  m.treatment_plan_id AS "planId", m.kind AS "kind"
-  FROM chat_messages m LEFT JOIN chat_messages r ON r.id = m.reply_to_id`;
+  m.treatment_plan_id AS "planId", m.kind AS "kind", mt.id AS "meetingId", mt.starts_at AS "meetingStartsAt",
+  mt.ends_at AS "meetingEndsAt", mt.status AS "meetingStatus"
+  FROM chat_messages m LEFT JOIN chat_messages r ON r.id = m.reply_to_id
+  LEFT JOIN chat_meetings mt ON mt.id = m.meeting_id`;
+
+export function meetingWindow(startsAt: Date, endsAt: Date) {
+  return {
+    opensAt: new Date(startsAt.getTime() - MEETING_OPENS_BEFORE_MS),
+    closesAt: new Date(endsAt.getTime() + MEETING_CLOSES_AFTER_MS),
+  };
+}
+
+function toMeeting(m: MessageRow) {
+  if (!m.meetingId || !m.meetingStartsAt || !m.meetingEndsAt) return null;
+  const { opensAt, closesAt } = meetingWindow(m.meetingStartsAt, m.meetingEndsAt);
+  return {
+    id: m.meetingId,
+    startsAt: m.meetingStartsAt.toISOString(),
+    endsAt: m.meetingEndsAt.toISOString(),
+    status: m.meetingStatus === 'cancelled' ? ('cancelled' as const) : ('scheduled' as const),
+    joinOpensAt: opensAt.toISOString(),
+    joinClosesAt: closesAt.toISOString(),
+  };
+}
 
 const toMessage = (m: MessageRow) => ({
   id: m.id,
@@ -54,6 +83,7 @@ const toMessage = (m: MessageRow) => ({
     : null,
   planId: m.planId ?? null,
   kind: (m.kind as MessageKind | null) ?? null,
+  meeting: toMeeting(m),
   createdAt: m.createdAt.toISOString(),
 });
 
@@ -80,7 +110,7 @@ async function messages(conversationId: string, before?: string, after?: Date | 
   };
 }
 
-async function patientHasDoctor(patientId: string, doctorId: string) {
+export async function patientHasDoctor(patientId: string, doctorId: string) {
   const [row] = (await AppDataSource.query(
     `SELECT 1 FROM appointments a JOIN doctors d ON d.id = a.doctor_id AND d.deleted_at IS NULL
       WHERE a.patient_id = $1 AND a.doctor_id = $2 AND a.deleted_at IS NULL LIMIT 1`,
@@ -108,7 +138,7 @@ async function doctorOf(staffId: string) {
   return row.id;
 }
 
-async function doctorConversation(staffId: string, conversationId: string) {
+export async function doctorConversation(staffId: string, conversationId: string) {
   const doctorId = await doctorOf(staffId);
   const [row] = (await AppDataSource.query(
     `SELECT c.id, c.patient_id AS "patientId", c.doctor_cleared_at AS "clearedAt"
@@ -129,7 +159,7 @@ function preview(body: string | null, fileName: string | null, fileType: string 
   return `📎 ${fileName ?? 'File'}`.slice(0, 200);
 }
 
-async function send(
+export async function send(
   conversationId: string,
   sender: Sender,
   staffId: string | null,
@@ -139,6 +169,7 @@ async function send(
   durationMs: number | null = null,
   planId: string | null = null,
   kind: MessageKind | null = null,
+  meetingId: string | null = null,
 ) {
   const text = body?.trim() || null;
   if (!text && !file) throw AppError.badRequest('Write a message or attach a file');
@@ -164,8 +195,8 @@ async function send(
   try {
     const row = await withTransaction(async (em) => {
       const [created] = (await em.query(
-        `INSERT INTO chat_messages (conversation_id, sender, sender_staff_id, body, file_path, file_name, file_type, file_size, reply_to_id, duration_ms, treatment_plan_id, kind)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        `INSERT INTO chat_messages (conversation_id, sender, sender_staff_id, body, file_path, file_name, file_type, file_size, reply_to_id, duration_ms, treatment_plan_id, kind, meeting_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          RETURNING id`,
         [
           conversationId,
@@ -180,6 +211,7 @@ async function send(
           file && isVoice(file.mimetype) ? durationMs : null,
           planId,
           kind,
+          meetingId,
         ],
       )) as { id: string }[];
       await em.query(
@@ -365,6 +397,21 @@ export async function postPatientNotice(patientId: string, text: string) {
   }
 }
 
+export async function notifyPatient(patientId: string, doctorId: string, body: string) {
+  const tokens = (await AppDataSource.query(`SELECT token FROM patient_push_tokens WHERE patient_id = $1`, [
+    patientId,
+  ])) as { token: string }[];
+  const [doctor] = (await AppDataSource.query(`SELECT display_name AS name FROM doctors WHERE id = $1`, [
+    doctorId,
+  ])) as { name: string }[];
+  const gone = await sendExpoPush(
+    tokens.map((t) => t.token),
+    { title: doctor?.name ?? 'DSM Clinic', body, data: { type: 'chat', doctorId } },
+  );
+  if (gone.length)
+    await AppDataSource.query(`DELETE FROM patient_push_tokens WHERE token = ANY($1::text[])`, [gone]);
+}
+
 export const doctorChat = {
   async conversations(staffId: string) {
     const doctorId = await doctorOf(staffId);
@@ -432,24 +479,13 @@ export const doctorChat = {
     const conversation = await doctorConversation(staffId, conversationId);
     const message = await send(conversation.id, 'doctor', staffId, body, file, replyToId, durationMs);
     await realtime.publish('patient', conversation.patientId, 'message', { doctorId: conversation.doctorId });
-    const tokens = (await AppDataSource.query(`SELECT token FROM patient_push_tokens WHERE patient_id = $1`, [
+    await notifyPatient(
       conversation.patientId,
-    ])) as { token: string }[];
-    const [doctor] = (await AppDataSource.query(`SELECT display_name AS name FROM doctors WHERE id = $1`, [
       conversation.doctorId,
-    ])) as { name: string }[];
-    const gone = await sendExpoPush(
-      tokens.map((t) => t.token),
-      {
-        title: doctor?.name ?? 'DSM Clinic',
-        body: file?.mimetype.startsWith('audio/')
-          ? 'Sent you a voice message.'
-          : 'You have a new message from your doctor.',
-        data: { type: 'chat', doctorId: conversation.doctorId },
-      },
+      file?.mimetype.startsWith('audio/')
+        ? 'Sent you a voice message.'
+        : 'You have a new message from your doctor.',
     );
-    if (gone.length)
-      await AppDataSource.query(`DELETE FROM patient_push_tokens WHERE token = ANY($1::text[])`, [gone]);
     return message;
   },
 

@@ -12,9 +12,11 @@ import {
 import { registry } from '../../lib/openapi';
 import { securedDocs } from '../../lib/openapi-crud';
 import { doctorChatUpload, patientChatUpload } from '../../lib/upload';
+import { actorFrom } from '../../lib/actor';
 import { authenticate } from '../../middleware/auth';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
 import { authenticatePatient, patientOf } from '../patient-app/patient-auth';
+import { chatMeetings, MEETING_DURATIONS } from './chat-meetings.service';
 import { doctorChat, patientChat } from './chat.service';
 import { limiter } from '../../lib/rate-limit';
 
@@ -22,6 +24,32 @@ const doctorParams = z.object({ doctorId: z.uuid() });
 const conversationParams = z.object({ conversationId: z.uuid() });
 const doctorFileParams = doctorParams.extend({ messageId: z.uuid() });
 const conversationFileParams = conversationParams.extend({ messageId: z.uuid() });
+const doctorMeetingParams = doctorParams.extend({ meetingId: z.uuid() });
+const conversationMeetingParams = conversationParams.extend({ meetingId: z.uuid() });
+const meetingTimeBody = registry.register(
+  'ChatMeetingTime',
+  z.object({
+    startsAt: z.iso
+      .datetime({ offset: true })
+      .openapi({ description: 'Start time with its offset, e.g. 2026-12-24T17:00:00+05:00' }),
+    durationMinutes: z
+      .number()
+      .int()
+      .refine((m) => (MEETING_DURATIONS as readonly number[]).includes(m), 'Choose 15, 30, 45 or 60 minutes')
+      .openapi({ description: 'Length of the consultation: 15, 30, 45 or 60 minutes', example: 30 }),
+  }),
+);
+const meetingLink = registry.register(
+  'ChatMeetingLink',
+  z.object({
+    url: z
+      .string()
+      .openapi({ description: 'Google Meet link. Open it right away; do not store or share it.' }),
+    startsAt: z.string(),
+    endsAt: z.string(),
+    joinClosesAt: z.string(),
+  }),
+);
 const pageQuery = z.object({ before: z.iso.datetime({ offset: true }).optional() });
 const messageBody = z.object({
   body: z.string().trim().max(4000).optional(),
@@ -68,10 +96,24 @@ const message = registry.register(
     planId: z.uuid().nullable().openapi({
       description: 'Set when the doctor app added or changed a plan of treatment; open it in My plan',
     }),
-    kind: z
-      .enum(['record_upload'])
+    kind: z.enum(['record_upload', 'meeting']).nullable().openapi({
+      description:
+        'record_upload: the patient uploaded medical records (opens their records). meeting: a video consultation card (see meeting).',
+    }),
+    meeting: z
+      .object({
+        id: z.uuid(),
+        startsAt: z.string(),
+        endsAt: z.string(),
+        status: z.enum(['scheduled', 'cancelled']),
+        joinOpensAt: z.string().openapi({ description: '15 minutes before the start' }),
+        joinClosesAt: z.string().openapi({ description: '30 minutes after the end' }),
+      })
       .nullable()
-      .openapi({ description: 'Set when the patient uploaded medical records; opens their records' }),
+      .openapi({
+        description:
+          'The video consultation as it is now (a later change shows on every card of it). Join through the join endpoint; the link is never in the message.',
+      }),
     createdAt: z.string(),
   }),
 );
@@ -199,6 +241,59 @@ registry.registerPath({
   responses: { 204: { description: 'Deleted for the doctor' }, ...errorResponses },
 });
 registry.registerPath({
+  ...patientDocs,
+  method: 'post',
+  path: '/patient/chats/{doctorId}/meetings/{meetingId}/join',
+  summary:
+    'Google Meet link of a video consultation in this chat. Open from 15 minutes before the start until 30 minutes after the end; 409 before, after or when cancelled.',
+  request: { params: doctorMeetingParams },
+  responses: ok('Meeting link', meetingLink),
+});
+registry.registerPath({
+  ...doctorDocs,
+  method: 'post',
+  path: '/branch/chats/{conversationId}/meetings',
+  summary:
+    'Doctor only: schedule a video consultation. Creates a Google Meet link, posts a meeting card in the chat and notifies the patient. 422 when Google Meet is not set up, 502 when Google fails.',
+  request: {
+    params: conversationParams,
+    body: { content: { 'application/json': { schema: meetingTimeBody } } },
+  },
+  responses: {
+    201: { description: 'Meeting card', ...jsonContent(dataEnvelope(message)) },
+    ...errorResponses,
+  },
+});
+registry.registerPath({
+  ...doctorDocs,
+  method: 'put',
+  path: '/branch/chats/{conversationId}/meetings/{meetingId}',
+  summary:
+    'Doctor only: move a video consultation to another time. Same link; posts a new card and notifies the patient. 409 when cancelled or ended.',
+  request: {
+    params: conversationMeetingParams,
+    body: { content: { 'application/json': { schema: meetingTimeBody } } },
+  },
+  responses: ok('New meeting card', message),
+});
+registry.registerPath({
+  ...doctorDocs,
+  method: 'delete',
+  path: '/branch/chats/{conversationId}/meetings/{meetingId}',
+  summary:
+    'Doctor only: cancel a video consultation. Nobody can get the link afterwards; posts a card and notifies the patient. 409 when already cancelled or ended.',
+  request: { params: conversationMeetingParams },
+  responses: ok('Cancellation card', message),
+});
+registry.registerPath({
+  ...doctorDocs,
+  method: 'post',
+  path: '/branch/chats/{conversationId}/meetings/{meetingId}/join',
+  summary: 'Doctor only: Google Meet link of a video consultation, in the same time window as the patient.',
+  request: { params: conversationMeetingParams },
+  responses: ok('Meeting link', meetingLink),
+});
+registry.registerPath({
   ...doctorDocs,
   method: 'get',
   path: '/branch/chats/{conversationId}/messages/{messageId}/file',
@@ -211,6 +306,12 @@ const messageLimiter = limiter('chat-messages', {
   windowMs: 15 * 60_000,
   limit: 60,
   message: 'Too many messages. Try again later.',
+});
+
+const meetingLimiter = limiter('chat-meetings', {
+  windowMs: 15 * 60_000,
+  limit: 30,
+  message: 'Too many meeting requests. Try again later.',
 });
 
 const doctorOnly: RequestHandler = (req, _res, next) =>
@@ -290,6 +391,21 @@ chatRouter.get(
 );
 
 chatRouter.post(
+  '/patient/chats/:doctorId/meetings/:meetingId/join',
+  authenticatePatient,
+  meetingLimiter,
+  validate({ params: doctorMeetingParams }),
+  async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { doctorId, meetingId } = validParams(req, doctorMeetingParams);
+    sendOk(
+      res,
+      await chatMeetings.patientJoin(patientOf(req).patientId, doctorId, meetingId, req.ip ?? null),
+    );
+  },
+);
+
+chatRouter.post(
   '/patient/push-token',
   authenticatePatient,
   validate({ body: pushTokenBody }),
@@ -356,6 +472,66 @@ chatRouter.delete(
   async (req, res) => {
     await doctorChat.clear(req.auth!.userId, validParams(req, conversationParams).conversationId);
     sendNoContent(res);
+  },
+);
+
+chatRouter.post(
+  '/branch/chats/:conversationId/meetings',
+  authenticate,
+  doctorOnly,
+  meetingLimiter,
+  validate({ params: conversationParams, body: meetingTimeBody }),
+  async (req, res) => {
+    const { conversationId } = validParams(req, conversationParams);
+    sendCreated(
+      res,
+      await chatMeetings.schedule(actorFrom(req), conversationId, validBody(req, meetingTimeBody)),
+    );
+  },
+);
+
+chatRouter.put(
+  '/branch/chats/:conversationId/meetings/:meetingId',
+  authenticate,
+  doctorOnly,
+  meetingLimiter,
+  validate({ params: conversationMeetingParams, body: meetingTimeBody }),
+  async (req, res) => {
+    const { conversationId, meetingId } = validParams(req, conversationMeetingParams);
+    sendOk(
+      res,
+      await chatMeetings.reschedule(
+        actorFrom(req),
+        conversationId,
+        meetingId,
+        validBody(req, meetingTimeBody),
+      ),
+    );
+  },
+);
+
+chatRouter.delete(
+  '/branch/chats/:conversationId/meetings/:meetingId',
+  authenticate,
+  doctorOnly,
+  meetingLimiter,
+  validate({ params: conversationMeetingParams }),
+  async (req, res) => {
+    const { conversationId, meetingId } = validParams(req, conversationMeetingParams);
+    sendOk(res, await chatMeetings.cancel(actorFrom(req), conversationId, meetingId));
+  },
+);
+
+chatRouter.post(
+  '/branch/chats/:conversationId/meetings/:meetingId/join',
+  authenticate,
+  doctorOnly,
+  meetingLimiter,
+  validate({ params: conversationMeetingParams }),
+  async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { conversationId, meetingId } = validParams(req, conversationMeetingParams);
+    sendOk(res, await chatMeetings.doctorJoin(actorFrom(req), conversationId, meetingId));
   },
 );
 

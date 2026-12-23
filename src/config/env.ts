@@ -95,6 +95,10 @@ const envSchema = z
       .regex(/^v\d+\.\d+$/, 'must look like v24.0')
       .default('v24.0'),
 
+    GOOGLE_MEET_CLIENT_ID: z.string().trim().min(1).optional(),
+    GOOGLE_MEET_CLIENT_SECRET: z.string().trim().min(1).optional(),
+    GOOGLE_MEET_REFRESH_TOKEN: z.string().trim().min(1).optional(),
+
     WEB_PUSH_PUBLIC_KEY: z.string().optional(),
     WEB_PUSH_PRIVATE_KEY: z.string().optional(),
     WEB_PUSH_SUBJECT: z.string().optional(),
