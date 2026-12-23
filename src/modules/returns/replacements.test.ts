@@ -373,4 +373,72 @@ describe('Replacements with and without a return', () => {
       await AppDataSource.query('UPDATE sales SET branch_id = $1 WHERE id = $2', [ownerBranch, saleId]);
     }
   });
+
+  it('sends the labelled twin when an old sale holds the unlabelled copy of the same product', async () => {
+    const categoryId = (await catalog('/branch/categories', { name: 'Hormones' })).body.data.id;
+    const product = async (name: string) =>
+      (await catalog('/branch/products', { name, categoryId, salePrice: '5000' })).body.data.id as string;
+    const origin = await product('Estradiol origin');
+    const imported = await product('Estradiol 1.0');
+    const labelled = await product('Estradiol 1.0 labelled');
+    await AppDataSource.query('UPDATE products SET origin_product_id = $1 WHERE id = ANY($2)', [
+      origin,
+      [imported, labelled],
+    ]);
+    await catalog(`/branch/products/${imported}/purchases`, {
+      date: '2026-08-01',
+      quantity: '3',
+      unitPrice: '3000',
+    });
+    expect(
+      (
+        await api('post', '/branch/stock-ins').send({
+          date: '2026-09-01',
+          items: [
+            {
+              productId: labelled,
+              qty: '2',
+              unitCost: '3000',
+              batch: 'E-1',
+              expiryDate: '2028-09-01',
+              labels: 'generate',
+            },
+          ],
+        })
+      ).status,
+    ).toBe(201);
+    const labels = (
+      (await api('get', `/branch/inventory/items?pageSize=100&productId=${labelled}`)).body.data as {
+        serial: string;
+      }[]
+    )
+      .map((p) => p.serial)
+      .sort();
+    const oldSale = await api('post', '/branch/sales', frontDesk).send({
+      patientId,
+      date: '2026-10-02',
+      saleType: 'office',
+      items: [{ productId: imported, qty: '1' }],
+      payments: [{ method: 'cash', amount: '5000', accountSheetId: cashSheet }],
+    });
+    expect(oldSale.status).toBe(201);
+    const created = await api('post', `/branch/sales/${oldSale.body.data.id}/replacements`).send({
+      reason: 'other',
+      note: 'Expiry issue',
+      items: [{ productId: imported, qty: '1' }],
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    expect((await api('post', `/admin/replacements/${id}/approve`, owner).send({})).status).toBe(200);
+
+    const importedBefore = await stockOf(imported);
+    const unscanned = await api('post', `/branch/replacements/${id}/send`).send({});
+    expect(unscanned.status).toBe(422);
+    expect(unscanned.body.error.details.labels[0]).toMatchObject({ productId: labelled, required: '1' });
+    const sent = await api('post', `/branch/replacements/${id}/send`).send({ serials: [labels[0]] });
+    expect(sent.status).toBe(200);
+    expect(sent.body.data).toMatchObject({ status: 'sent', serials: [labels[0]] });
+    expect(await stockOf(imported)).toBe(importedBefore);
+    expect(Number(await stockOf(labelled))).toBe(1);
+  });
 });

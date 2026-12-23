@@ -22,6 +22,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Replacements of old sales with labelled stock (2026-12-23)
+
+- A posSoft-imported sale can hold an unlabelled copy of a product while the branch stock and its DSM labels sit on a labelled copy with the same `origin_product_id` (for example two "Estradiol 1.0" in Multan). Sending a replacement now uses that labelled copy (`labelledTwins` in `src/modules/sales/fulfilment.ts`) when there is exactly one, so its labels are accepted and its stock goes down. Test: `replacements.test.ts`.
+
 ## Video consultations through Google Meet (2026-12-23)
 
 - Migration `ChatMeetings`: table `chat_meetings` (conversation, `starts_at`, `ends_at`, `status` scheduled/cancelled, Google `space_name`, `meeting_uri`, created/cancelled by; RLS on) and `chat_messages.meeting_id`; message `kind` now also allows `meeting`.

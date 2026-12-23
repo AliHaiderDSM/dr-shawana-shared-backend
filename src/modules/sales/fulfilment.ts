@@ -54,6 +54,26 @@ export async function stockProducts(
   return new Map(rows.map((r) => [r.saleProductId, r.stockProductId as string]));
 }
 
+export async function labelledTwins(
+  manager: EntityManager,
+  branchId: string,
+  productIds: string[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(productIds)];
+  if (ids.length === 0) return new Map();
+  const rows: { productId: string; twinId: string }[] = await manager.query(
+    `SELECT p.id AS "productId", (array_agg(t.id))[1] AS "twinId"
+       FROM products p
+       JOIN products t ON t.branch_id = p.branch_id AND t.id <> p.id AND t.deleted_at IS NULL
+            AND t.track_serials AND t.origin_product_id = p.origin_product_id
+      WHERE p.id = ANY($2) AND p.branch_id = $1 AND NOT p.track_serials AND p.origin_product_id IS NOT NULL
+      GROUP BY p.id
+     HAVING count(*) = 1`,
+    [branchId, ids],
+  );
+  return new Map(rows.map((r) => [r.productId, r.twinId]));
+}
+
 export function mapQuantities<T>(wanted: Map<string, T>, map: Map<string, string>, add: (a: T, b: T) => T) {
   const out = new Map<string, T>();
   for (const [productId, qty] of wanted) {

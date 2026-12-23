@@ -14,7 +14,7 @@ import { auditService } from '../audit/audit.service';
 import { inventoryItemsService, normalizeSerials } from '../inventory/inventory-items.service';
 import { stockLedger } from '../inventory/stock-ledger';
 import { Sale } from '../sales/sale.entity';
-import { mapQuantities, stockBranchOf, stockProducts } from '../sales/fulfilment';
+import { labelledTwins, mapQuantities, stockBranchOf, stockProducts } from '../sales/fulfilment';
 import {
   type CreateDirectReplacementInput,
   type CreateReplacementInput,
@@ -198,10 +198,14 @@ async function postStock(
   date: string,
 ) {
   const stockBranch = stockBranchOf(sale);
-  const map = await stockProducts(
+  const saleToStock = await stockProducts(
     manager,
     sale,
     items.map((i) => i.productId),
+  );
+  const twins = await labelledTwins(manager, stockBranch, [...saleToStock.values()]);
+  const map = new Map(
+    [...saleToStock].map(([saleProduct, stock]) => [saleProduct, twins.get(stock) ?? stock]),
   );
   const wanted = mapQuantities(new Map(items.map((i) => [i.productId, i.qty])), map, (a, b) => a.plus(b));
   const tracked = await inventoryItemsService.trackedProducts(manager, stockBranch, [...wanted.keys()]);
