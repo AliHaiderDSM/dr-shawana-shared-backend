@@ -1,4 +1,6 @@
+import { type EntityManager } from 'typeorm';
 import { AppDataSource } from '../../database/data-source';
+import { withTransaction } from '../../database/transaction';
 import { region } from '../../config/region';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
@@ -9,6 +11,7 @@ import {
   conversationFor,
   doctorConversation,
   doctorOf,
+  MEETING_CLOSES_AFTER_MS,
   meetingWindow,
   notifyPatient,
   patientHasDoctor,
@@ -148,10 +151,11 @@ async function onlineAppointment(doctorId: string, appointmentId: string) {
   return row;
 }
 
-async function liveAppointmentMeeting(appointmentId: string) {
-  const rows = (await AppDataSource.query(
-    `${MEETING_SELECT} WHERE appointment_id = $1 AND status = 'scheduled' ORDER BY created_at DESC LIMIT 1`,
-    [appointmentId],
+async function liveAppointmentMeeting(em: EntityManager, appointmentId: string, conversationId: string) {
+  const rows = (await em.query(
+    `${MEETING_SELECT} WHERE appointment_id = $1 AND conversation_id = $2 AND status = 'scheduled'
+      ORDER BY created_at DESC LIMIT 1`,
+    [appointmentId, conversationId],
   )) as MeetingRow[];
   const meeting = rows[0];
   if (!meeting) return null;
@@ -171,25 +175,27 @@ export const chatMeetings = {
   async appointmentJoin(actor: Actor, appointmentId: string) {
     const doctorId = await doctorOf(actor.userId);
     const appointment = await onlineAppointment(doctorId, appointmentId);
-    let meeting = await liveAppointmentMeeting(appointment.id);
-    if (!meeting) {
-      const conversation = {
-        id: await conversationFor(appointment.patientId, doctorId),
-        patientId: appointment.patientId,
-        doctorId,
-      };
+    const conversation = {
+      id: await conversationFor(appointment.patientId, doctorId),
+      patientId: appointment.patientId,
+      doctorId,
+    };
+    const { meeting, created } = await withTransaction(async (em) => {
+      await em.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`chat_meeting:${appointment.id}`]);
+      const live = await liveAppointmentMeeting(em, appointment.id, conversation.id);
+      if (live) return { meeting: live, created: false };
       const startsAt = new Date();
       const endsAt = new Date(
         startsAt.getTime() + Math.max(appointment.minutes, SHORTEST_APPOINTMENT_MINUTES) * 60_000,
       );
       const space = await googleMeet.createSpace();
-      const [created] = (await AppDataSource.query(
+      const [row] = (await em.query(
         `INSERT INTO chat_meetings (conversation_id, appointment_id, starts_at, ends_at, space_name, meeting_uri, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
         [conversation.id, appointment.id, startsAt, endsAt, space.name, space.meetingUri, actor.userId],
       )) as { id: string }[];
-      meeting = {
-        id: created!.id,
+      const fresh: MeetingRow = {
+        id: row!.id,
         conversationId: conversation.id,
         startsAt,
         endsAt,
@@ -197,21 +203,26 @@ export const chatMeetings = {
         spaceName: space.name,
         meetingUri: space.meetingUri,
       };
-      await auditService.record({
-        actor,
-        branchId: appointment.branchId,
-        action: 'create',
-        entity: 'chat_meeting',
-        entityId: meeting.id,
-        after: { conversationId: conversation.id, appointmentId: appointment.id, startsAt, endsAt },
-      });
+      await auditService.record(
+        {
+          actor,
+          branchId: appointment.branchId,
+          action: 'create',
+          entity: 'chat_meeting',
+          entityId: fresh.id,
+          after: { conversationId: conversation.id, appointmentId: appointment.id, startsAt, endsAt },
+        },
+        em,
+      );
+      return { meeting: fresh, created: true };
+    });
+    if (created)
       await announce(
         conversation,
         actor.userId,
         meeting.id,
         'Your doctor has started the video consultation. Tap Join to enter.',
       );
-    }
     await auditService.record({
       actor,
       branchId: appointment.branchId,
@@ -221,6 +232,35 @@ export const chatMeetings = {
       after: { side: 'doctor', appointmentId: appointment.id },
     });
     return linkOf(meeting);
+  },
+
+  async closeForAppointment(em: EntityManager, actor: Actor, branchId: string, appointmentId: string) {
+    const closed = (await em.query(
+      `WITH closed AS (
+         UPDATE chat_meetings SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2, updated_at = now()
+          WHERE appointment_id = $1 AND status = 'scheduled' AND ends_at > now() - $3 * interval '1 millisecond'
+          RETURNING id, space_name AS "spaceName")
+       SELECT id, "spaceName" FROM closed`,
+      [appointmentId, actor.userId, MEETING_CLOSES_AFTER_MS],
+    )) as { id: string; spaceName: string }[];
+    for (const meeting of closed)
+      await auditService.record(
+        {
+          actor,
+          branchId,
+          action: 'cancel',
+          entity: 'chat_meeting',
+          entityId: meeting.id,
+          before: { status: 'scheduled' },
+          after: { status: 'cancelled', appointmentId },
+        },
+        em,
+      );
+    return closed.map((meeting) => meeting.spaceName);
+  },
+
+  async endSpaces(spaceNames: string[]) {
+    await Promise.all(spaceNames.map((name) => googleMeet.endConference(name)));
   },
 
   async schedule(actor: Actor, conversationId: string, input: MeetingTimeInput) {

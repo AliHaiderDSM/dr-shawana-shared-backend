@@ -22,6 +22,13 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Google Meet audit fixes (2026-12-23)
+
+- A meeting started from an appointment is closed (status `cancelled`, running call ended, `audit_logs` cancel row) when that appointment is cancelled, deleted, or changed to another patient, doctor, date or to a physical visit. The patient can no longer get its link, and the doctor's next join makes a new one.
+- The appointment join takes a per-appointment advisory lock, so two joins at the same moment (double click, app and dashboard) make one Google space and one chat card. It also reuses a meeting only from the current patient and doctor chat.
+- `spaces.create` answers are accepted only when `meetingUri` starts with `https://meet.google.com/`.
+- Test: `chat-meetings.test.ts` (same-moment joins, cancel, change to physical, delete).
+
 ## Join the video meeting of an online appointment (2026-12-23)
 
 - Migration `AppointmentMeetings`: `chat_meetings.appointment_id` (FK appointments, set null on delete, index).
@@ -44,7 +51,7 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 - Migration `ChatMeetings`: table `chat_meetings` (conversation, `starts_at`, `ends_at`, `status` scheduled/cancelled, Google `space_name`, `meeting_uri`, created/cancelled by; RLS on) and `chat_messages.meeting_id`; message `kind` now also allows `meeting`.
 - The doctor schedules a video consultation from the patient chat (`POST /branch/chats/:conversationId/meetings`). The backend creates a Google Meet space through the clinic Google account (`src/lib/google-meet.ts`, Meet REST API `spaces.create`, `accessType: OPEN` so the patient enters without knocking), saves it, posts a meeting card in the chat and sends the patient a push. Moving (`PUT`) keeps the same link and posts a new card; cancelling (`DELETE`) ends a running call and posts a card. Every card shows the meeting as it is now.
 - The link is never in a message. The patient and the doctor get it from the join endpoints, which check that the meeting belongs to their chat, is not cancelled and is inside the window (15 minutes before the start to 30 minutes after the end). Create, move, cancel and every join are written to `audit_logs` (entity `chat_meeting`).
-- Setup: `GOOGLE_MEET_CLIENT_ID`, `GOOGLE_MEET_CLIENT_SECRET`, `GOOGLE_MEET_REFRESH_TOKEN` (refresh token of the clinic Google account from the OAuth Playground, scopes `meetings.space.created` and `meetings.space.settings`). Without them scheduling answers 422. While the Google app is in Testing mode the refresh token lasts 7 days.
+- Setup: `GOOGLE_MEET_CLIENT_ID`, `GOOGLE_MEET_CLIENT_SECRET`, `GOOGLE_MEET_REFRESH_TOKEN` (refresh token of the clinic Google account from the OAuth Playground, scope `meetings.space.created`; it covers create and end, so `meetings.space.settings` is not needed). Without them scheduling answers 422. While the Google app is in Testing mode the refresh token lasts 7 days.
 - Test: `chat-meetings.test.ts` (Google is faked).
 
 ## Follow up date from the app, and deleting a chat (2026-12-22)

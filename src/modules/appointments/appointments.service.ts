@@ -19,6 +19,7 @@ import { applyListQuery, escapeLike, pageMeta } from '../../lib/pagination';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { CLINIC_TIME_ZONE } from '../../lib/validation';
 import { auditService } from '../audit/audit.service';
+import { chatMeetings } from '../chat/chat-meetings.service';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
 import { medicalRecordsService, uploadMedicalFiles } from '../clinical-records/clinical-records.service';
 import { discountRequestsService } from '../discount-requests/discount-requests.service';
@@ -854,9 +855,11 @@ export const appointmentsService = {
   },
 
   async update(actor: Actor, viewer: Viewer, id: string, input: UpdateAppointmentInput) {
-    return withTransaction(async (em) => {
+    let closedSpaces: string[] = [];
+    const updated = await withTransaction(async (em) => {
       const current = await getAppointmentRecord(viewer, id, em);
       const previousDoctorId = current.doctorId;
+      const previous = { patientId: current.patientId, date: current.date };
       const {
         branchId: targetBranchId,
         paymentAccounts,
@@ -933,6 +936,14 @@ export const appointmentsService = {
         );
       }
 
+      if (
+        current.patientId !== previous.patientId ||
+        doctorId !== previousDoctorId ||
+        slot.date !== previous.date ||
+        mode !== 'online'
+      )
+        closedSpaces = await chatMeetings.closeForAppointment(em, actor, current.branchId, id);
+
       const viewerAfter = movingBranch ? { ...viewer, branchId: targetBranchId } : viewer;
       const after = await loadDetail(viewerAfter, id, em);
       await auditService.record(
@@ -949,6 +960,8 @@ export const appointmentsService = {
       );
       return after;
     });
+    await chatMeetings.endSpaces(closedSpaces);
+    return updated;
   },
 
   async branchAccounts(branchId: string) {
@@ -974,7 +987,8 @@ export const appointmentsService = {
       `${await branchFolder(viewer.branchId)}/appointments/${id}`,
       files,
     );
-    return withUploads(uploaded, () =>
+    let closedSpaces: string[] = [];
+    const detail = await withUploads(uploaded, () =>
       withTransaction(async (em) => {
         const record = await getAppointmentRecord(viewer, id, em);
         if (
@@ -991,6 +1005,8 @@ export const appointmentsService = {
         record.updatedBy = actor.userId;
         await appointments.save(record, em);
         await saveAttachments(em, actor, viewer.branchId, id, uploaded);
+        if (record.status === 'cancelled')
+          closedSpaces = await chatMeetings.closeForAppointment(em, actor, viewer.branchId, id);
         await auditService.record(
           {
             actor,
@@ -1006,10 +1022,12 @@ export const appointmentsService = {
         return loadDetail(viewer, id, em);
       }),
     );
+    await chatMeetings.endSpaces(closedSpaces);
+    return detail;
   },
 
   async remove(actor: Actor, viewer: Viewer, id: string) {
-    await withTransaction(async (em) => {
+    const closedSpaces = await withTransaction(async (em) => {
       const before = await loadDetail(viewer, id, em);
       const record = await getAppointmentRecord(viewer, id, em);
       const [repeats] = (await em.query(
@@ -1021,11 +1039,14 @@ export const appointmentsService = {
       await appointmentRefundsService.removeAllFor(actor, viewer.branchId, id, em);
       await appointmentPaymentsService.removeAllFor(actor, viewer.branchId, id, em);
       await appointments.softDelete(record, actor.userId, em);
+      const spaces = await chatMeetings.closeForAppointment(em, actor, viewer.branchId, id);
       await auditService.record(
         { actor, branchId: viewer.branchId, action: 'delete', entity: 'appointment', entityId: id, before },
         em,
       );
+      return spaces;
     });
+    await chatMeetings.endSpaces(closedSpaces);
   },
 
   async attachmentUrl(viewer: Viewer, id: string, attachmentId: string) {

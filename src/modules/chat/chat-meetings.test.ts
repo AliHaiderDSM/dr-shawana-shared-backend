@@ -12,6 +12,7 @@ const MEET_URL = 'https://meet.google.com/abc-defg-hij';
 const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 
 describe('video consultations in the chat', () => {
+  let admin: { id: string };
   let frontDesk: { id: string };
   let doctorUser: { id: string };
   let otherDoctorUser: { id: string };
@@ -20,7 +21,7 @@ describe('video consultations in the chat', () => {
   let token: string;
   let conversationId: string;
 
-  const staff = (method: 'get' | 'post' | 'put' | 'delete', path: string, who: { id: string }) =>
+  const staff = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, who: { id: string }) =>
     request(app)[method](`/api/v1${path}`).set(bearer(who));
   const patient = (method: 'get' | 'post', path: string) =>
     request(app)
@@ -31,7 +32,7 @@ describe('video consultations in the chat', () => {
 
   beforeAll(async () => {
     const branchId = (await createBranch({ code: 'LHV' })).id;
-    const admin = await createStaff(fake, { role: 'branch_admin', branchId });
+    admin = await createStaff(fake, { role: 'branch_admin', branchId });
     frontDesk = await createStaff(fake, { role: 'front_desk', branchId });
     doctorUser = await createStaff(fake, { role: 'doctor', branchId });
     otherDoctorUser = await createStaff(fake, { role: 'doctor', branchId });
@@ -265,5 +266,71 @@ describe('video consultations in the chat', () => {
     expect((await patient('post', `/patient/chats/${doctorId}/meetings/${meeting!.id}/join`)).status).toBe(
       200,
     );
+  });
+
+  it('creates one meeting for joins at the same moment and closes it when the appointment changes', async () => {
+    const create = jest
+      .spyOn(googleMeet, 'createSpace')
+      .mockResolvedValue({ name: 'spaces/race', meetingUri: MEET_URL });
+    const end = jest.spyOn(googleMeet, 'endConference').mockResolvedValue();
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+    const [row] = (await AppDataSource.query(
+      `SELECT patient_id AS "patientId" FROM chat_conversations WHERE id = $1`,
+      [conversationId],
+    )) as { patientId: string }[];
+    const book = async (timeFrom: string, timeTo: string) =>
+      (
+        await staff('post', '/branch/appointments', frontDesk).send({
+          patientId: row!.patientId,
+          doctorId,
+          date: today,
+          timeFrom,
+          timeTo,
+          mode: 'online',
+          visitType: 'followup',
+        })
+      ).body.data.id as string;
+    const join = (id: string) => staff('post', `/branch/chats/appointments/${id}/join`, doctorUser);
+    const meetingOf = async (appointmentId: string) =>
+      (await AppDataSource.query(`SELECT id, status FROM chat_meetings WHERE appointment_id = $1`, [
+        appointmentId,
+      ])) as { id: string; status: string }[];
+
+    const cancelled = await book('20:00', '20:30');
+    const both = await Promise.all([join(cancelled), join(cancelled), join(cancelled)]);
+    expect(both.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(create).toHaveBeenCalledTimes(1);
+    const [meeting] = await meetingOf(cancelled);
+    expect(await meetingOf(cancelled)).toHaveLength(1);
+
+    expect(
+      (await staff('post', `/branch/appointments/${cancelled}/status`, admin).send({ status: 'cancelled' }))
+        .status,
+    ).toBe(200);
+    expect(end).toHaveBeenCalledWith('spaces/race');
+    expect((await meetingOf(cancelled))[0]!.status).toBe('cancelled');
+    expect((await patient('post', `/patient/chats/${doctorId}/meetings/${meeting!.id}/join`)).status).toBe(
+      409,
+    );
+    expect((await join(cancelled)).status).toBe(409);
+
+    const madePhysical = await book('19:00', '19:30');
+    expect((await join(madePhysical)).status).toBe(200);
+    expect(
+      (await staff('patch', `/branch/appointments/${madePhysical}`, admin).send({ mode: 'physical' })).status,
+    ).toBe(200);
+    expect((await meetingOf(madePhysical))[0]!.status).toBe('cancelled');
+
+    const deleted = await book('18:00', '18:30');
+    expect((await join(deleted)).status).toBe(200);
+    expect((await staff('delete', `/branch/appointments/${deleted}`, admin)).status).toBe(204);
+    expect((await meetingOf(deleted))[0]!.status).toBe('cancelled');
+
+    const closedAudit = (await AppDataSource.query(
+      `SELECT count(*)::int AS count FROM audit_logs WHERE entity = 'chat_meeting' AND action = 'cancel'
+         AND after->>'appointmentId' IN ($1, $2, $3)`,
+      [cancelled, madePhysical, deleted],
+    )) as { count: number }[];
+    expect(closedAudit[0]!.count).toBe(3);
   });
 });

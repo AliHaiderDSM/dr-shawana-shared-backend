@@ -5,6 +5,7 @@ import { logger } from './logger';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const MEET_API = 'https://meet.googleapis.com/v2';
 const TIMEOUT_MS = 10_000;
+const MEET_LINK_PREFIX = 'https://meet.google.com/';
 
 export interface MeetSpace {
   name: string;
@@ -95,7 +96,7 @@ export const googleMeet = {
       name?: string;
       meetingUri?: string;
     } | null;
-    if (!space?.name || !space.meetingUri) throw unreachable();
+    if (!space?.name || !space.meetingUri?.startsWith(MEET_LINK_PREFIX)) throw unreachable();
     return { name: space.name, meetingUri: space.meetingUri };
   },
 
