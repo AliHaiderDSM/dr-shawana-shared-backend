@@ -503,5 +503,35 @@ describe('Replacements with and without a return', () => {
     expect(Number(await dspStock())).toBe(Number(dspBefore) - 1);
     expect(await stockOf(toner)).toBe(lahoreBefore);
     expect((await api('get', '/branch/badges', courier)).body.data.replacements).toBe(0);
+
+    await AppDataSource.query(
+      `UPDATE sales SET sale_type = 'online', delivery_status = 'delivered' WHERE id = $1`,
+      [saleId],
+    );
+    try {
+      const oldOnline = {
+        reason: 'other',
+        note: 'Imported online order',
+        items: [{ productId: serum, qty: '1' }],
+      };
+      const missing = await api('post', `/branch/sales/${saleId}/replacements`).send(oldOnline);
+      expect(missing.status).toBe(422);
+      expect(missing.body.error.message).toContain('not stocked at the Dispatch Department');
+      const dspSerum = (
+        await inDispatch('/branch/products', { name: 'Serum', categoryId, salePrice: '1000' })
+      ).body.data.id as string;
+      await AppDataSource.query('UPDATE products SET origin_product_id = $1 WHERE id = ANY($2)', [
+        serum,
+        [serum, dspSerum],
+      ]);
+      const routed = await api('post', `/branch/sales/${saleId}/replacements`).send(oldOnline);
+      expect(routed.status).toBe(201);
+      expect(routed.body.data).toMatchObject({ senderBranchId: dispatch.id, courier: true });
+    } finally {
+      await AppDataSource.query(
+        `UPDATE sales SET sale_type = 'office', delivery_status = NULL WHERE id = $1`,
+        [saleId],
+      );
+    }
   });
 });

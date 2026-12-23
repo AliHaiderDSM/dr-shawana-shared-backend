@@ -32,6 +32,7 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 - Migration `ReplacementSender`: `sale_replacements.sender_branch_id` (FK branches, index).
 - When a branch replacement is created with `courier: true` (return or direct replacement of an office sale), the Dispatch Department sends it: the replacement shows in the Dispatch Department's list and "To send" badge (push included), and only the dispatcher can send it, scanning labels from the Dispatch Department stock. The sale's products are matched to the department's products by `origin_product_id`; a product the department does not stock answers 422 at creation. Online orders answer 400 because the department already sends them. Without an active Dispatch Department it answers 422.
+- An online sale without a fulfilment branch (imported from posSoft before the Dispatch Department existed) also gets the Dispatch Department as sender, so its replacement is sent by the dispatcher and not by the selling branch.
 - The replacement DTO has `courier`, `senderBranchId` (the branch whose stock sends it) and `senderBranchName`. Test: `replacements.test.ts`.
 
 ## Replacements of old sales with labelled stock (2026-12-23)

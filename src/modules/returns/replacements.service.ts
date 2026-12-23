@@ -384,6 +384,21 @@ async function assertWithin(
   if (problems.length) throw AppError.unprocessable(message, { items: problems });
 }
 
+async function sendFromDispatch(
+  manager: EntityManager,
+  sale: Sale,
+  items: { productId: string }[],
+  id: string,
+) {
+  if (id === stockBranchOf(sale)) return null;
+  await stockProducts(
+    manager,
+    { branchId: sale.branchId, fulfillmentBranchId: id },
+    items.map((i) => i.productId),
+  );
+  return id;
+}
+
 async function courierSender(manager: EntityManager, sale: Sale, items: { productId: string }[]) {
   if (sale.saleType === 'online') {
     throw AppError.badRequest('Online orders are already sent by the Dispatch Department');
@@ -392,13 +407,14 @@ async function courierSender(manager: EntityManager, sale: Sale, items: { produc
   if (!dispatch || dispatch.status !== 'active') {
     throw AppError.unprocessable('There is no active Dispatch Department to send it by courier');
   }
-  if (dispatch.id === stockBranchOf(sale)) return null;
-  await stockProducts(
-    manager,
-    { branchId: sale.branchId, fulfillmentBranchId: dispatch.id },
-    items.map((i) => i.productId),
-  );
-  return dispatch.id;
+  return sendFromDispatch(manager, sale, items, dispatch.id);
+}
+
+async function oldOnlineSender(manager: EntityManager, sale: Sale, items: { productId: string }[]) {
+  if (sale.saleType !== 'online' || sale.fulfillmentBranchId) return null;
+  const dispatch = await dispatchDepartment(manager);
+  if (!dispatch || dispatch.status !== 'active') return null;
+  return sendFromDispatch(manager, sale, items, dispatch.id);
 }
 
 async function nextSeq(manager: EntityManager, saleId: string) {
@@ -423,7 +439,9 @@ async function insert(
   },
   uploaded: UploadedFile[],
 ) {
-  const senderBranchId = input.courier ? await courierSender(manager, sale, input.items) : null;
+  const senderBranchId = input.courier
+    ? await courierSender(manager, sale, input.items)
+    : await oldOnlineSender(manager, sale, input.items);
   const seq = await nextSeq(manager, sale.id);
   const created = await replacements.create(
     sale.branchId,
