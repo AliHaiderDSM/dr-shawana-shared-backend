@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Join the video meeting of an online appointment (2026-12-23)
+
+- Migration `AppointmentMeetings`: `chat_meetings.appointment_id` (FK appointments, set null on delete, index).
+- `POST /branch/chats/appointments/:appointmentId/join` (doctor only): on the day of the doctor's own online appointment, the first join creates a Google Meet link that starts now and lasts the appointment length (at least 30 minutes), posts a meeting card in the patient chat with a push ("Your doctor has started the video consultation"), and returns the link. Later joins return the same link while its window is open. Physical, cancelled or other-day appointments answer 409. Test: `chat-meetings.test.ts`.
+- Dashboard appointment detail and the doctor app appointment screen show "Join meeting" for the doctor on online appointments.
+
 ## Replacements sent by courier from the Dispatch Department (2026-12-23)
 
 - Migration `ReplacementSender`: `sale_replacements.sender_branch_id` (FK branches, index).

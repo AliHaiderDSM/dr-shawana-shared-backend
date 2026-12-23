@@ -210,4 +210,60 @@ describe('video consultations in the chat', () => {
     )) as { action: string }[];
     expect(actions.map((a) => a.action)).toEqual(['create', 'update', 'join', 'cancel']);
   });
+
+  it('lets the doctor join an online appointment today, and posts one card to the patient', async () => {
+    const create = jest
+      .spyOn(googleMeet, 'createSpace')
+      .mockResolvedValue({ name: 'spaces/appt', meetingUri: MEET_URL });
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+    const [row] = (await AppDataSource.query(
+      `SELECT patient_id AS "patientId" FROM chat_conversations WHERE id = $1`,
+      [conversationId],
+    )) as { patientId: string }[];
+    const book = async (mode: string, date: string, timeFrom: string, timeTo: string) =>
+      (
+        await staff('post', '/branch/appointments', frontDesk).send({
+          patientId: row!.patientId,
+          doctorId,
+          date,
+          timeFrom,
+          timeTo,
+          mode,
+          visitType: 'followup',
+        })
+      ).body.data.id as string;
+    const online = await book('online', today, '23:00', '23:45');
+    const physical = await book('physical', today, '22:00', '22:30');
+    const otherDay = await book('online', '2026-09-02', '10:00', '10:30');
+    const join = (id: string, who: { id: string }) =>
+      staff('post', `/branch/chats/appointments/${id}/join`, who);
+
+    expect((await join(online, frontDesk)).status).toBe(403);
+    expect((await join(online, otherDoctorUser)).status).toBe(404);
+    expect((await join(physical, doctorUser)).status).toBe(409);
+    expect((await join(otherDay, doctorUser)).status).toBe(409);
+    expect(create).not.toHaveBeenCalled();
+
+    const first = await join(online, doctorUser);
+    expect(first.status).toBe(200);
+    expect(first.body.data.url).toBe(MEET_URL);
+    const again = await join(online, doctorUser);
+    expect(again.body.data.url).toBe(MEET_URL);
+    expect(create).toHaveBeenCalledTimes(1);
+
+    const [meeting] = (await AppDataSource.query(
+      `SELECT id, ends_at - starts_at AS length FROM chat_meetings WHERE appointment_id = $1`,
+      [online],
+    )) as { id: string; length: { minutes: number } }[];
+    expect(meeting!.length.minutes).toBe(45);
+    const thread = await patient('get', `/patient/chats/${doctorId}/messages`);
+    const cards = thread.body.data.items.filter(
+      (m: { meeting?: { id: string } }) => m.meeting?.id === meeting!.id,
+    );
+    expect(cards).toHaveLength(1);
+    expect(cards[0].body).toMatch(/started the video consultation/);
+    expect((await patient('post', `/patient/chats/${doctorId}/meetings/${meeting!.id}/join`)).status).toBe(
+      200,
+    );
+  });
 });

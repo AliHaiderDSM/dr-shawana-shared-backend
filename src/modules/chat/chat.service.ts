@@ -119,7 +119,7 @@ export async function patientHasDoctor(patientId: string, doctorId: string) {
   return Boolean(row);
 }
 
-async function conversationFor(patientId: string, doctorId: string) {
+export async function conversationFor(patientId: string, doctorId: string) {
   const [row] = (await AppDataSource.query(
     `INSERT INTO chat_conversations (patient_id, doctor_id) VALUES ($1, $2)
      ON CONFLICT (patient_id, doctor_id) DO UPDATE SET updated_at = chat_conversations.updated_at
@@ -129,7 +129,7 @@ async function conversationFor(patientId: string, doctorId: string) {
   return row!.id;
 }
 
-async function doctorOf(staffId: string) {
+export async function doctorOf(staffId: string) {
   const [row] = (await AppDataSource.query(
     `SELECT id FROM doctors WHERE staff_id = $1 AND deleted_at IS NULL`,
     [staffId],

@@ -5,7 +5,15 @@ import { AppError } from '../../lib/errors';
 import { googleMeet } from '../../lib/google-meet';
 import { realtime } from '../../lib/realtime';
 import { auditService } from '../audit/audit.service';
-import { doctorConversation, meetingWindow, notifyPatient, patientHasDoctor, send } from './chat.service';
+import {
+  conversationFor,
+  doctorConversation,
+  doctorOf,
+  meetingWindow,
+  notifyPatient,
+  patientHasDoctor,
+  send,
+} from './chat.service';
 
 export const MEETING_DURATIONS = [15, 30, 45, 60] as const;
 const LATEST_START_DAYS = 180;
@@ -111,7 +119,110 @@ async function announce(
   return message;
 }
 
+const SHORTEST_APPOINTMENT_MINUTES = 30;
+
+interface AppointmentRow {
+  id: string;
+  patientId: string;
+  doctorId: string;
+  branchId: string;
+  mode: string;
+  status: string;
+  isToday: boolean;
+  minutes: number;
+}
+
+async function onlineAppointment(doctorId: string, appointmentId: string) {
+  const [row] = (await AppDataSource.query(
+    `SELECT a.id, a.patient_id AS "patientId", a.doctor_id AS "doctorId", a.branch_id AS "branchId", a.mode,
+            a.status, a.date = (now() AT TIME ZONE $3)::date AS "isToday",
+            GREATEST(EXTRACT(EPOCH FROM (a.time_to - a.time_from)) / 60, 0)::int AS minutes
+       FROM appointments a
+      WHERE a.id = $1 AND a.doctor_id = $2 AND a.deleted_at IS NULL`,
+    [appointmentId, doctorId, region.timeZone],
+  )) as AppointmentRow[];
+  if (!row) throw AppError.notFound('Appointment');
+  if (row.mode !== 'online') throw AppError.conflict('Only an online appointment has a video meeting');
+  if (row.status === 'cancelled') throw AppError.conflict('This appointment was cancelled');
+  if (!row.isToday) throw AppError.conflict('You can join the video meeting on the day of the appointment');
+  return row;
+}
+
+async function liveAppointmentMeeting(appointmentId: string) {
+  const rows = (await AppDataSource.query(
+    `${MEETING_SELECT} WHERE appointment_id = $1 AND status = 'scheduled' ORDER BY created_at DESC LIMIT 1`,
+    [appointmentId],
+  )) as MeetingRow[];
+  const meeting = rows[0];
+  if (!meeting) return null;
+  return meetingWindow(meeting.startsAt, meeting.endsAt).closesAt.getTime() > Date.now() ? meeting : null;
+}
+
+function linkOf(meeting: MeetingRow) {
+  return {
+    url: meeting.meetingUri,
+    startsAt: meeting.startsAt.toISOString(),
+    endsAt: meeting.endsAt.toISOString(),
+    joinClosesAt: meetingWindow(meeting.startsAt, meeting.endsAt).closesAt.toISOString(),
+  };
+}
+
 export const chatMeetings = {
+  async appointmentJoin(actor: Actor, appointmentId: string) {
+    const doctorId = await doctorOf(actor.userId);
+    const appointment = await onlineAppointment(doctorId, appointmentId);
+    let meeting = await liveAppointmentMeeting(appointment.id);
+    if (!meeting) {
+      const conversation = {
+        id: await conversationFor(appointment.patientId, doctorId),
+        patientId: appointment.patientId,
+        doctorId,
+      };
+      const startsAt = new Date();
+      const endsAt = new Date(
+        startsAt.getTime() + Math.max(appointment.minutes, SHORTEST_APPOINTMENT_MINUTES) * 60_000,
+      );
+      const space = await googleMeet.createSpace();
+      const [created] = (await AppDataSource.query(
+        `INSERT INTO chat_meetings (conversation_id, appointment_id, starts_at, ends_at, space_name, meeting_uri, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [conversation.id, appointment.id, startsAt, endsAt, space.name, space.meetingUri, actor.userId],
+      )) as { id: string }[];
+      meeting = {
+        id: created!.id,
+        conversationId: conversation.id,
+        startsAt,
+        endsAt,
+        status: 'scheduled',
+        spaceName: space.name,
+        meetingUri: space.meetingUri,
+      };
+      await auditService.record({
+        actor,
+        branchId: appointment.branchId,
+        action: 'create',
+        entity: 'chat_meeting',
+        entityId: meeting.id,
+        after: { conversationId: conversation.id, appointmentId: appointment.id, startsAt, endsAt },
+      });
+      await announce(
+        conversation,
+        actor.userId,
+        meeting.id,
+        'Your doctor has started the video consultation. Tap Join to enter.',
+      );
+    }
+    await auditService.record({
+      actor,
+      branchId: appointment.branchId,
+      action: 'join',
+      entity: 'chat_meeting',
+      entityId: meeting.id,
+      after: { side: 'doctor', appointmentId: appointment.id },
+    });
+    return linkOf(meeting);
+  },
+
   async schedule(actor: Actor, conversationId: string, input: MeetingTimeInput) {
     const conversation = await doctorConversation(actor.userId, conversationId);
     const { startsAt, endsAt } = times(input);

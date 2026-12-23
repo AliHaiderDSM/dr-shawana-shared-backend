@@ -26,6 +26,7 @@ const doctorFileParams = doctorParams.extend({ messageId: z.uuid() });
 const conversationFileParams = conversationParams.extend({ messageId: z.uuid() });
 const doctorMeetingParams = doctorParams.extend({ meetingId: z.uuid() });
 const conversationMeetingParams = conversationParams.extend({ meetingId: z.uuid() });
+const appointmentParams = z.object({ appointmentId: z.uuid() });
 const meetingTimeBody = registry.register(
   'ChatMeetingTime',
   z.object({
@@ -295,6 +296,15 @@ registry.registerPath({
 });
 registry.registerPath({
   ...doctorDocs,
+  method: 'post',
+  path: '/branch/chats/appointments/{appointmentId}/join',
+  summary:
+    'Doctor only: join the video meeting of an online appointment on its day. The first join creates a Google Meet link, posts a meeting card in the patient chat and notifies the patient; later joins return the same link while it is open. 409 for a physical, cancelled or not-today appointment.',
+  request: { params: appointmentParams },
+  responses: ok('Meeting link', meetingLink),
+});
+registry.registerPath({
+  ...doctorDocs,
   method: 'get',
   path: '/branch/chats/{conversationId}/messages/{messageId}/file',
   summary: 'Doctor only: ten-minute link to a file or voice note in the chat',
@@ -519,6 +529,19 @@ chatRouter.delete(
   async (req, res) => {
     const { conversationId, meetingId } = validParams(req, conversationMeetingParams);
     sendOk(res, await chatMeetings.cancel(actorFrom(req), conversationId, meetingId));
+  },
+);
+
+chatRouter.post(
+  '/branch/chats/appointments/:appointmentId/join',
+  authenticate,
+  doctorOnly,
+  meetingLimiter,
+  validate({ params: appointmentParams }),
+  async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { appointmentId } = validParams(req, appointmentParams);
+    sendOk(res, await chatMeetings.appointmentJoin(actorFrom(req), appointmentId));
   },
 );
 
