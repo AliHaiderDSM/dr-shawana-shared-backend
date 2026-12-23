@@ -1,5 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BranchScopedEntity } from '../../database/branch-scoped.entity';
+import { Branch } from '../branches/branch.entity';
 import { Sale } from '../sales/sale.entity';
 import { SaleReplacementFile } from './sale-replacement-file.entity';
 import { SaleReplacementItem } from './sale-replacement-item.entity';
@@ -67,6 +68,14 @@ export class SaleReplacement extends BranchScopedEntity {
 
   @Column({ name: 'sent_by', type: 'uuid', nullable: true })
   sentBy: string | null;
+
+  @Index('IDX_sale_replacements_sender_branch')
+  @Column({ name: 'sender_branch_id', type: 'uuid', nullable: true })
+  senderBranchId: string | null;
+
+  @ManyToOne(() => Branch, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'sender_branch_id', foreignKeyConstraintName: 'FK_sale_replacements_sender_branch' })
+  senderBranch?: Branch | null;
 
   @OneToMany(() => SaleReplacementItem, (item) => item.replacement)
   items?: SaleReplacementItem[];

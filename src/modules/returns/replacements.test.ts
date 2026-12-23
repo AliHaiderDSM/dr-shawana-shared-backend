@@ -441,4 +441,67 @@ describe('Replacements with and without a return', () => {
     expect(await stockOf(imported)).toBe(importedBefore);
     expect(Number(await stockOf(labelled))).toBe(1);
   });
+
+  it('lets the Dispatch Department send a branch replacement by courier from its own stock', async () => {
+    const body = {
+      reason: 'damaged',
+      note: 'Patient lives in another city',
+      items: [{ productId: toner, qty: '1' }],
+      courier: true,
+    };
+    const noDispatch = await api('post', `/branch/sales/${saleId}/replacements`).send(body);
+    expect(noDispatch.status).toBe(422);
+
+    const dispatch = await createBranch({ code: 'DSP', kind: 'dispatch' });
+    const courier = await createStaff(fake, { role: 'dispatcher', branchId: dispatch.id });
+    const inDispatch = (path: string, payload: object) =>
+      request(app).post(`/api/v1${path}?branchId=${dispatch.id}`).set(bearer(owner)).send(payload);
+    const notStocked = await api('post', `/branch/sales/${saleId}/replacements`).send(body);
+    expect(notStocked.status).toBe(422);
+    expect(notStocked.body.error.message).toContain('not stocked at the Dispatch Department');
+
+    const categoryId = (await inDispatch('/branch/categories', { name: 'Skin' })).body.data.id;
+    const dspToner = (await inDispatch('/branch/products', { name: 'Toner', categoryId, salePrice: '500' }))
+      .body.data.id as string;
+    await inDispatch(`/branch/products/${dspToner}/purchases`, {
+      date: '2026-08-01',
+      quantity: '4',
+      unitPrice: '300',
+    });
+    await AppDataSource.query('UPDATE products SET origin_product_id = $1 WHERE id = ANY($2)', [
+      toner,
+      [toner, dspToner],
+    ]);
+    const dspStock = async () => {
+      const res = await request(app).get('/api/v1/branch/inventory/stock?pageSize=100').set(bearer(courier));
+      return res.body.data.find((r: { productId: string }) => r.productId === dspToner)?.quantity as string;
+    };
+
+    const created = await api('post', `/branch/sales/${saleId}/replacements`).send(body);
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    expect(created.body.data).toMatchObject({
+      courier: true,
+      senderBranchId: dispatch.id,
+      senderBranchName: dispatch.name,
+      status: 'pending_approval',
+    });
+    expect((await api('get', `/branch/replacements/${id}`, courier)).status).toBe(200);
+    expect((await api('get', `/branch/replacements/${id}`, islamabadAdmin)).status).toBe(404);
+    await api('post', `/admin/replacements/${id}/approve`, owner).send({}).expect(200);
+
+    expect((await api('get', '/branch/badges', courier)).body.data.replacements).toBe(1);
+    const branchSend = await api('post', `/branch/replacements/${id}/send`).send({});
+    expect(branchSend.status).toBe(403);
+    expect(branchSend.body.error.message).toBe('The Dispatch Department sends this replacement by courier');
+
+    const lahoreBefore = await stockOf(toner);
+    const dspBefore = await dspStock();
+    const sent = await api('post', `/branch/replacements/${id}/send`, courier).send({});
+    expect(sent.status).toBe(200);
+    expect(sent.body.data).toMatchObject({ status: 'sent', courier: true });
+    expect(Number(await dspStock())).toBe(Number(dspBefore) - 1);
+    expect(await stockOf(toner)).toBe(lahoreBefore);
+    expect((await api('get', '/branch/badges', courier)).body.data.replacements).toBe(0);
+  });
 });

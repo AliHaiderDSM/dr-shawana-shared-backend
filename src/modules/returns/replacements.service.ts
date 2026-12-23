@@ -14,7 +14,13 @@ import { auditService } from '../audit/audit.service';
 import { inventoryItemsService, normalizeSerials } from '../inventory/inventory-items.service';
 import { stockLedger } from '../inventory/stock-ledger';
 import { Sale } from '../sales/sale.entity';
-import { labelledTwins, mapQuantities, stockBranchOf, stockProducts } from '../sales/fulfilment';
+import {
+  dispatchDepartment,
+  labelledTwins,
+  mapQuantities,
+  stockBranchOf,
+  stockProducts,
+} from '../sales/fulfilment';
 import {
   type CreateDirectReplacementInput,
   type CreateReplacementInput,
@@ -34,11 +40,31 @@ const replacements = branchScopedRepository(SaleReplacement, 'rp');
 const replacementItems = branchScopedRepository(SaleReplacementItem, 'rpi');
 const replacementFiles = branchScopedRepository(SaleReplacementFile, 'rpf');
 
+const senderOf = (record: { senderBranchId: string | null }, sale: Sale) =>
+  record.senderBranchId ?? stockBranchOf(sale);
+
+const senderSale = (record: { senderBranchId: string | null }, sale: Sale) => ({
+  branchId: sale.branchId,
+  fulfillmentBranchId: senderOf(record, sale),
+});
+
 function toReplacementDto(r: SaleReplacement, serials?: string[]) {
-  const { sale, items, files, saleReturn, branch: _branch, ...rest } = withoutInternals(r);
+  const {
+    sale,
+    items,
+    files,
+    saleReturn,
+    branch: _branch,
+    senderBranch,
+    senderBranchId,
+    ...rest
+  } = withoutInternals(r);
   const liveItems = (items ?? []).filter((i) => !i.deletedAt);
   return {
     ...rest,
+    courier: senderBranchId !== null,
+    senderBranchId: sale ? senderOf({ senderBranchId }, sale) : (senderBranchId ?? r.branchId),
+    senderBranchName: senderBranch?.name ?? null,
     returnNo: saleReturn?.returnNo ?? null,
     sale: sale
       ? {
@@ -80,9 +106,13 @@ function detailed(branchId: string | null, manager?: EntityManager) {
   const qb = repo(SaleReplacement, manager)
     .createQueryBuilder('rp')
     .leftJoinAndSelect('rp.sale', 'sale')
-    .leftJoinAndSelect('rp.saleReturn', 'ret');
+    .leftJoinAndSelect('rp.saleReturn', 'ret')
+    .leftJoinAndSelect('rp.senderBranch', 'sender');
   if (branchId) {
-    qb.where('(rp.branchId = :branchId OR sale.fulfillmentBranchId = :branchId)', { branchId });
+    qb.where(
+      '(rp.branchId = :branchId OR sale.fulfillmentBranchId = :branchId OR rp.senderBranchId = :branchId)',
+      { branchId },
+    );
   }
   return qb
     .leftJoinAndSelect('sale.patient', 'patient')
@@ -192,15 +222,15 @@ async function postStock(
   manager: EntityManager,
   actor: Actor,
   sale: Sale,
-  record: { id: string; replacementNo: string },
+  record: { id: string; replacementNo: string; senderBranchId: string | null },
   items: { productId: string; qty: Decimal }[],
   serials: string[],
   date: string,
 ) {
-  const stockBranch = stockBranchOf(sale);
+  const stockBranch = senderOf(record, sale);
   const saleToStock = await stockProducts(
     manager,
-    sale,
+    senderSale(record, sale),
     items.map((i) => i.productId),
   );
   const twins = await labelledTwins(manager, stockBranch, [...saleToStock.values()]);
@@ -354,6 +384,23 @@ async function assertWithin(
   if (problems.length) throw AppError.unprocessable(message, { items: problems });
 }
 
+async function courierSender(manager: EntityManager, sale: Sale, items: { productId: string }[]) {
+  if (sale.saleType === 'online') {
+    throw AppError.badRequest('Online orders are already sent by the Dispatch Department');
+  }
+  const dispatch = await dispatchDepartment(manager);
+  if (!dispatch || dispatch.status !== 'active') {
+    throw AppError.unprocessable('There is no active Dispatch Department to send it by courier');
+  }
+  if (dispatch.id === stockBranchOf(sale)) return null;
+  await stockProducts(
+    manager,
+    { branchId: sale.branchId, fulfillmentBranchId: dispatch.id },
+    items.map((i) => i.productId),
+  );
+  return dispatch.id;
+}
+
 async function nextSeq(manager: EntityManager, saleId: string) {
   const [row] = (await manager.query(
     `SELECT COALESCE(MAX(replacement_seq), 0) + 1 AS next FROM sale_replacements WHERE sale_id = $1`,
@@ -372,9 +419,11 @@ async function insert(
     note: string | null;
     date: string;
     items: { productId: string; qty: string }[];
+    courier?: boolean;
   },
   uploaded: UploadedFile[],
 ) {
+  const senderBranchId = input.courier ? await courierSender(manager, sale, input.items) : null;
   const seq = await nextSeq(manager, sale.id);
   const created = await replacements.create(
     sale.branchId,
@@ -388,6 +437,7 @@ async function insert(
       reason: input.reason,
       note: input.note,
       status: 'pending_approval',
+      senderBranchId,
     },
     manager,
   );
@@ -528,6 +578,7 @@ export const replacementsService = {
             note: input.note ?? null,
             date: input.date ?? today(),
             items: input.items,
+            courier: input.courier,
           },
           uploaded,
         );
@@ -565,6 +616,7 @@ export const replacementsService = {
             note: input.note ?? null,
             date: input.date ?? today(),
             items: input.items,
+            courier: input.courier,
           },
           uploaded,
         );
@@ -615,11 +667,13 @@ export const replacementsService = {
       if (record.status !== 'approved') {
         throw AppError.conflict(`${record.replacementNo} needs the Super Admin's approval before it is sent`);
       }
-      if (stockBranchOf(sale) !== branchId) {
+      if (senderOf(record, sale) !== branchId) {
         throw AppError.forbidden(
-          sale.saleType === 'online'
-            ? 'The Dispatch Department sends this replacement from its own stock'
-            : 'Only the branch that made the sale hands over its replacement',
+          record.senderBranchId
+            ? 'The Dispatch Department sends this replacement by courier'
+            : sale.saleType === 'online'
+              ? 'The Dispatch Department sends this replacement from its own stock'
+              : 'Only the branch that made the sale hands over its replacement',
         );
       }
       const date = input.date ?? today();

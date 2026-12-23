@@ -23,12 +23,17 @@ const itemsInput = z
     message: 'Each product can appear once',
   });
 
+const courierInput = z.boolean().optional().openapi({
+  description: 'true: the Dispatch Department sends the replacement by courier from its own stock',
+});
+
 export const createReplacementSchema = registry.register(
   'CreateSaleReplacement',
   z.object({
     date: dateInput.optional(),
     note: requiredText(1, 2000),
     items: itemsInput,
+    courier: courierInput,
   }),
 );
 
@@ -39,6 +44,7 @@ export const createDirectReplacementSchema = registry.register(
     reason: z.enum(DIRECT_REPLACEMENT_REASONS),
     note: requiredText(1, 2000),
     items: itemsInput,
+    courier: courierInput,
   }),
 );
 
@@ -109,6 +115,14 @@ export const saleReplacementSchema = registry.register(
     decisionNote: z.string().nullable(),
     sentOn: z.string().nullable(),
     sentBy: z.uuid().nullable(),
+    courier: z
+      .boolean()
+      .openapi({ description: 'true: the Dispatch Department sends it by courier from its own stock' }),
+    senderBranchId: z.uuid().openapi({ description: 'The branch whose stock sends the replacement' }),
+    senderBranchName: z
+      .string()
+      .nullable()
+      .openapi({ description: 'Name of the courier sender; null when the usual branch sends it' }),
     items: z.array(
       z.object({
         id: z.uuid(),

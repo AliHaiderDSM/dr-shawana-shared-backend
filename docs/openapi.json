@@ -21685,6 +21685,10 @@
             },
             "minItems": 1,
             "maxItems": 100
+          },
+          "courier": {
+            "type": "boolean",
+            "description": "true: the Dispatch Department sends the replacement by courier from its own stock"
           }
         },
         "required": [
@@ -21734,6 +21738,10 @@
             },
             "minItems": 1,
             "maxItems": 100
+          },
+          "courier": {
+            "type": "boolean",
+            "description": "true: the Dispatch Department sends the replacement by courier from its own stock"
           }
         },
         "required": [
@@ -21937,6 +21945,22 @@
             ],
             "format": "uuid"
           },
+          "courier": {
+            "type": "boolean",
+            "description": "true: the Dispatch Department sends it by courier from its own stock"
+          },
+          "senderBranchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The branch whose stock sends the replacement"
+          },
+          "senderBranchName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the courier sender; null when the usual branch sends it"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -22093,6 +22117,9 @@
           "decisionNote",
           "sentOn",
           "sentBy",
+          "courier",
+          "senderBranchId",
+          "senderBranchName",
           "items",
           "files",
           "totalQty",

@@ -30,7 +30,7 @@ export interface BadgeCounts {
 const PENDING_APPROVAL = `SELECT COUNT(*)::int AS n FROM sale_replacements WHERE status = 'pending_approval' AND deleted_at IS NULL`;
 
 const TO_SEND = `SELECT COUNT(*)::int AS n FROM sale_replacements rp JOIN sales s ON s.id = rp.sale_id
-  WHERE rp.status = 'approved' AND rp.deleted_at IS NULL AND COALESCE(s.fulfillment_branch_id, s.branch_id) = $1`;
+  WHERE rp.status = 'approved' AND rp.deleted_at IS NULL AND COALESCE(rp.sender_branch_id, s.fulfillment_branch_id, s.branch_id) = $1`;
 
 const OPEN_HOLDS = `SELECT COUNT(*)::int AS n FROM stock_holds WHERE status = 'open' AND ($1::uuid IS NULL OR branch_id = $1)`;
 
