@@ -3,7 +3,7 @@ import { planHowToUse } from '../treatment-plans/treatment-plans.service';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { sendExpoPush } from '../../lib/push';
-import { postPlanMessage, VISIBLE_TO_DOCTOR } from '../chat/chat.service';
+import { DOCTOR_UNREAD_TOTAL, postPlanMessage, VISIBLE_TO_DOCTOR } from '../chat/chat.service';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { today } from '../../lib/validation';
 import { authService } from '../auth/auth.service';
@@ -306,7 +306,7 @@ export const doctorAppService = {
             AND status = 'completed') AS "completedToday",
          (SELECT COUNT(*)::int FROM appointments WHERE doctor_id = $1 AND deleted_at IS NULL AND date > $2::date
             AND status = 'booked') AS upcoming,
-         (SELECT COALESCE(SUM(doctor_unread), 0)::int FROM chat_conversations WHERE doctor_id = $1) AS unread`,
+         (SELECT ${DOCTOR_UNREAD_TOTAL} FROM chat_conversations c WHERE c.doctor_id = $1) AS unread`,
       [doctor.id, on],
     )) as {
       patients: number;
@@ -347,7 +347,8 @@ export const doctorAppService = {
               c.last_message_at AS "lastMessageAt", c.doctor_unread AS unread
          FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
         WHERE c.doctor_id = $1 AND c.last_message_at IS NOT NULL AND ${VISIBLE_TO_DOCTOR}
-        ORDER BY c.last_message_at DESC
+          AND c.doctor_archived_at IS NULL
+        ORDER BY c.doctor_pinned_at DESC NULLS LAST, c.last_message_at DESC
         LIMIT 5`,
       [doctor.id],
     )) as {
@@ -462,6 +463,8 @@ export const doctorAppService = {
               MIN(a.date) FILTER (WHERE a.date >= $2::date AND a.status = 'booked')::text AS "nextVisit",
               COUNT(a.id) FILTER (WHERE a.status <> 'cancelled')::int AS visits,
               c.id AS "conversationId", COALESCE(c.doctor_unread, 0)::int AS unread,
+              c.doctor_pinned_at AS "pinnedAt", COALESCE(c.doctor_archived_at IS NOT NULL, false) AS archived,
+              COALESCE(c.doctor_marked_unread AND c.doctor_unread = 0, false) AS "markedUnread",
               CASE WHEN ${VISIBLE_TO_DOCTOR} THEN c.last_message_preview END AS "lastMessage",
               CASE WHEN ${VISIBLE_TO_DOCTOR} THEN c.last_message_at END AS "lastMessageAt",
               COALESCE(
@@ -500,6 +503,9 @@ export const doctorAppService = {
       visits: number;
       conversationId: string | null;
       unread: number;
+      pinnedAt: Date | null;
+      archived: boolean;
+      markedUnread: boolean;
       lastMessage: string | null;
       lastMessageAt: Date | null;
       tagColors: string[];
@@ -507,6 +513,7 @@ export const doctorAppService = {
     }[];
     return rows.map((r) => ({
       ...r,
+      pinnedAt: iso(r.pinnedAt),
       lastMessageAt: iso(r.lastMessageAt),
       tagColors: r.tagColors ?? [],
       tags: r.tags ?? [],

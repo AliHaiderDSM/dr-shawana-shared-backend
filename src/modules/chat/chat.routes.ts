@@ -17,7 +17,7 @@ import { authenticate } from '../../middleware/auth';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
 import { authenticatePatient, patientOf } from '../patient-app/patient-auth';
 import { chatMeetings, MEETING_DURATIONS } from './chat-meetings.service';
-import { doctorChat, patientChat } from './chat.service';
+import { doctorChat, MAX_PINNED_CHATS, patientChat } from './chat.service';
 import { limiter } from '../../lib/rate-limit';
 
 const doctorParams = z.object({ doctorId: z.uuid() });
@@ -127,7 +127,24 @@ const conversation = registry.register(
     lastMessage: z.string().nullable(),
     lastMessageAt: z.string(),
     unread: z.number().int(),
+    pinned: z.boolean().openapi({ description: 'Pinned to the top of the list (newest pin first)' }),
+    archived: z.boolean().openapi({ description: 'Shown only in Archived; a new message keeps it there' }),
+    markedUnread: z
+      .boolean()
+      .openapi({ description: 'The doctor marked it unread (show a dot); opening the chat clears it' }),
   }),
+);
+const organizeBody = registry.register(
+  'ChatOrganize',
+  z
+    .object({
+      pinned: z.boolean().optional(),
+      archived: z.boolean().optional(),
+      unread: z.boolean().optional().openapi({ description: 'true marks it unread, false marks it read' }),
+    })
+    .refine((v) => v.pinned !== undefined || v.archived !== undefined || v.unread !== undefined, {
+      message: 'Send pinned, archived or unread',
+    }),
 );
 const signed = z.object({ url: z.string(), expiresIn: z.number() });
 const realtimeConfig = registry.register(
@@ -231,6 +248,17 @@ registry.registerPath({
   summary: `Doctor only: reply to the patient, who gets a push notification. ${upload}`,
   request: { params: conversationParams },
   responses: { 201: { description: 'Sent', ...jsonContent(dataEnvelope(message)) }, ...errorResponses },
+});
+registry.registerPath({
+  ...doctorDocs,
+  method: 'patch',
+  path: '/branch/chats/{conversationId}',
+  summary: `Doctor only: pin, archive or mark a chat unread/read (like WhatsApp). Up to ${MAX_PINNED_CHATS} pins (409 beyond). Archiving unpins; pinning unarchives.`,
+  request: {
+    params: conversationParams,
+    body: { content: { 'application/json': { schema: organizeBody } } },
+  },
+  responses: { 204: { description: 'Saved' }, ...errorResponses },
 });
 registry.registerPath({
   ...doctorDocs,
@@ -471,6 +499,18 @@ chatRouter.post(
         validBody(req, messageBody).durationMs ?? null,
       ),
     );
+  },
+);
+
+chatRouter.patch(
+  '/branch/chats/:conversationId',
+  authenticate,
+  doctorOnly,
+  validate({ params: conversationParams, body: organizeBody }),
+  async (req, res) => {
+    const { conversationId } = validParams(req, conversationParams);
+    await doctorChat.organize(req.auth!.userId, conversationId, validBody(req, organizeBody));
+    sendNoContent(res);
   },
 );
 

@@ -9174,6 +9174,18 @@
           },
           "unread": {
             "type": "integer"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "Pinned to the top of the list (newest pin first)"
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Shown only in Archived; a new message keeps it there"
+          },
+          "markedUnread": {
+            "type": "boolean",
+            "description": "The doctor marked it unread (show a dot); opening the chat clears it"
           }
         },
         "required": [
@@ -9181,8 +9193,26 @@
           "patient",
           "lastMessage",
           "lastMessageAt",
-          "unread"
+          "unread",
+          "pinned",
+          "archived",
+          "markedUnread"
         ]
+      },
+      "ChatOrganize": {
+        "type": "object",
+        "properties": {
+          "pinned": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "true marks it unread, false marks it read"
+          }
+        }
       },
       "ChatRealtime": {
         "type": [
@@ -49865,6 +49895,92 @@
       }
     },
     "/branch/chats/{conversationId}": {
+      "patch": {
+        "tags": [
+          "Doctor chat"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Doctor only: pin, archive or mark a chat unread/read (like WhatsApp). Up to 3 pins (409 beyond). Archiving unpins; pinning unarchives.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatOrganize"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "Doctor chat"

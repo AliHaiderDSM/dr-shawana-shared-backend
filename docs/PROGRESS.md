@@ -22,6 +22,13 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Pin, archive and mark unread for doctor chats (2026-12-24)
+
+- Migration `DoctorChatOrganize`: `chat_conversations.doctor_pinned_at`, `doctor_archived_at`, `doctor_marked_unread`.
+- `PATCH /branch/chats/:conversationId` (doctor only) pins (up to 3, newest pin on top), archives (also unpins) and marks a chat unread or read, like WhatsApp. Archived chats stay archived when a new message comes and are left out of the unread totals. `GET /branch/chats` and `/doctor/patients` carry the flags.
+- Dashboard Patient Messages: chat options menu on each row, pin icon, unread dot, and an "Archived" row that opens the archived list. Doctor app: long press opens Pin, Archive, Mark as unread and Delete; "Archived" opens its own screen.
+- Test: `chat.test.ts`.
+
 ## Google Meet audit fixes (2026-12-23)
 
 - A meeting started from an appointment is closed (status `cancelled`, running call ended, `audit_logs` cancel row) when that appointment is cancelled, deleted, or changed to another patient, doctor, date or to a physical visit. The patient can no longer get its link, and the doctor's next join makes a new one.

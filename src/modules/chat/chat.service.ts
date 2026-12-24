@@ -89,6 +89,17 @@ const toMessage = (m: MessageRow) => ({
 
 export const VISIBLE_TO_DOCTOR = '(c.doctor_cleared_at IS NULL OR c.last_message_at > c.doctor_cleared_at)';
 
+export const DOCTOR_UNREAD_TOTAL = `COALESCE(SUM(CASE WHEN c.doctor_archived_at IS NULL
+  THEN GREATEST(c.doctor_unread, CASE WHEN c.doctor_marked_unread THEN 1 ELSE 0 END) ELSE 0 END), 0)::int`;
+
+export const MAX_PINNED_CHATS = 3;
+
+export interface ChatOrganizeInput {
+  pinned?: boolean;
+  archived?: boolean;
+  unread?: boolean;
+}
+
 async function messages(conversationId: string, before?: string, after?: Date | null) {
   const params: unknown[] = [conversationId];
   let where = 'm.conversation_id = $1';
@@ -417,10 +428,12 @@ export const doctorChat = {
     const doctorId = await doctorOf(staffId);
     const rows = (await AppDataSource.query(
       `SELECT c.id, p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone AS "patientPhone",
-              c.last_message_at AS "lastMessageAt", c.last_message_preview AS "lastMessage", c.doctor_unread AS unread
+              c.last_message_at AS "lastMessageAt", c.last_message_preview AS "lastMessage", c.doctor_unread AS unread,
+              c.doctor_pinned_at AS "pinnedAt", c.doctor_archived_at IS NOT NULL AS archived,
+              c.doctor_marked_unread AS "markedUnread"
          FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
         WHERE c.doctor_id = $1 AND c.last_message_at IS NOT NULL AND ${VISIBLE_TO_DOCTOR}
-        ORDER BY c.last_message_at DESC`,
+        ORDER BY c.doctor_pinned_at DESC NULLS LAST, c.last_message_at DESC`,
       [doctorId],
     )) as {
       id: string;
@@ -431,6 +444,9 @@ export const doctorChat = {
       lastMessageAt: Date;
       lastMessage: string | null;
       unread: number;
+      pinnedAt: Date | null;
+      archived: boolean;
+      markedUnread: boolean;
     }[];
     return rows.map((r) => ({
       id: r.id,
@@ -438,12 +454,50 @@ export const doctorChat = {
       lastMessage: r.lastMessage,
       lastMessageAt: r.lastMessageAt.toISOString(),
       unread: Number(r.unread),
+      pinned: r.pinnedAt !== null,
+      archived: r.archived,
+      markedUnread: r.markedUnread && Number(r.unread) === 0,
     }));
+  },
+
+  async organize(staffId: string, conversationId: string, input: ChatOrganizeInput) {
+    const conversation = await doctorConversation(staffId, conversationId);
+    await withTransaction(async (em) => {
+      const [current] = (await em.query(
+        `SELECT doctor_pinned_at AS "pinnedAt", doctor_archived_at AS "archivedAt"
+           FROM chat_conversations WHERE id = $1 FOR UPDATE`,
+        [conversation.id],
+      )) as { pinnedAt: Date | null; archivedAt: Date | null }[];
+      if (input.pinned && !current!.pinnedAt) {
+        await em.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`chat_pins:${conversation.doctorId}`]);
+        const [pins] = (await em.query(
+          `SELECT COUNT(*)::int AS count FROM chat_conversations c
+            WHERE c.doctor_id = $1 AND c.doctor_pinned_at IS NOT NULL AND c.doctor_archived_at IS NULL
+              AND ${VISIBLE_TO_DOCTOR}`,
+          [conversation.doctorId],
+        )) as { count: number }[];
+        if ((pins?.count ?? 0) >= MAX_PINNED_CHATS)
+          throw AppError.conflict(`You can pin up to ${MAX_PINNED_CHATS} chats`);
+      }
+      const sets: string[] = [];
+      if (input.archived === true)
+        sets.push('doctor_archived_at = COALESCE(doctor_archived_at, now())', 'doctor_pinned_at = NULL');
+      if (input.archived === false) sets.push('doctor_archived_at = NULL');
+      if (input.pinned === true && input.archived !== true)
+        sets.push('doctor_pinned_at = COALESCE(doctor_pinned_at, now())', 'doctor_archived_at = NULL');
+      if (input.pinned === false) sets.push('doctor_pinned_at = NULL');
+      if (input.unread === true) sets.push('doctor_marked_unread = true');
+      if (input.unread === false) sets.push('doctor_marked_unread = false', 'doctor_unread = 0');
+      if (sets.length)
+        await em.query(`UPDATE chat_conversations SET ${[...new Set(sets)].join(', ')} WHERE id = $1`, [
+          conversation.id,
+        ]);
+    });
   },
 
   async unread(staffId: string) {
     const [row] = (await AppDataSource.query(
-      `SELECT COALESCE(SUM(c.doctor_unread), 0)::int AS unread FROM chat_conversations c
+      `SELECT ${DOCTOR_UNREAD_TOTAL} AS unread FROM chat_conversations c
          JOIN doctors d ON d.id = c.doctor_id WHERE d.staff_id = $1 AND d.deleted_at IS NULL`,
       [staffId],
     )) as { unread: number }[];
@@ -453,9 +507,10 @@ export const doctorChat = {
   async messages(staffId: string, conversationId: string, before?: string) {
     const conversation = await doctorConversation(staffId, conversationId);
     if (!before) {
-      await AppDataSource.query(`UPDATE chat_conversations SET doctor_unread = 0 WHERE id = $1`, [
-        conversation.id,
-      ]);
+      await AppDataSource.query(
+        `UPDATE chat_conversations SET doctor_unread = 0, doctor_marked_unread = false WHERE id = $1`,
+        [conversation.id],
+      );
     }
     return messages(conversation.id, before, conversation.clearedAt);
   },
@@ -463,7 +518,8 @@ export const doctorChat = {
   async clear(staffId: string, conversationId: string) {
     const conversation = await doctorConversation(staffId, conversationId);
     await AppDataSource.query(
-      `UPDATE chat_conversations SET doctor_cleared_at = now(), doctor_unread = 0 WHERE id = $1`,
+      `UPDATE chat_conversations SET doctor_cleared_at = now(), doctor_unread = 0, doctor_marked_unread = false,
+         doctor_pinned_at = NULL, doctor_archived_at = NULL WHERE id = $1`,
       [conversation.id],
     );
   },

@@ -338,6 +338,81 @@ describe('patient and doctor chat', () => {
     expect(fresh.map((m: { body: string }) => m.body)).toEqual(['Are you there?']);
   });
 
+  it('lets the doctor pin, archive and mark a chat unread like WhatsApp', async () => {
+    const organize = (body: object, who = doctorUser, id = conversationId) =>
+      request(app).patch(`/api/v1/branch/chats/${id}`).set(bearer(who)).send(body);
+    const mine = async () =>
+      (await staff('get', '/branch/chats', doctorUser)).body.data.find(
+        (c: { id: string }) => c.id === conversationId,
+      );
+    const homeUnread = async () =>
+      (await staff('get', '/doctor/home', doctorUser)).body.data.counts.unread as number;
+
+    expect((await organize({ pinned: true }, frontDesk)).status).toBe(403);
+    expect((await organize({ pinned: true }, otherDoctorUser)).status).toBe(404);
+    expect((await organize({})).status).toBe(400);
+
+    await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser);
+    expect(await mine()).toMatchObject({ unread: 0, markedUnread: false, pinned: false, archived: false });
+    expect((await organize({ unread: true })).status).toBe(204);
+    expect(await mine()).toMatchObject({ unread: 0, markedUnread: true });
+    expect(await homeUnread()).toBe(1);
+    await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser);
+    expect((await mine()).markedUnread).toBe(false);
+
+    expect((await organize({ pinned: true })).status).toBe(204);
+    expect((await mine()).pinned).toBe(true);
+    expect((await organize({ archived: true })).status).toBe(204);
+    expect(await mine()).toMatchObject({ archived: true, pinned: false });
+
+    await patient('post', `/patient/chats/${doctorId}/messages`).send({ body: 'Still archived?' });
+    expect(await mine()).toMatchObject({ archived: true, unread: 1 });
+    expect(await homeUnread()).toBe(0);
+    const home = (await staff('get', '/doctor/home', doctorUser)).body.data;
+    expect(JSON.stringify(home.chats)).not.toContain(conversationId);
+    const listed = (await staff('get', '/doctor/patients', doctorUser)).body.data.find(
+      (p: { id: string }) => p.id === patientId,
+    );
+    expect(listed).toMatchObject({ archived: true, pinnedAt: null, unread: 1 });
+
+    expect((await organize({ unread: false })).status).toBe(204);
+    expect((await mine()).unread).toBe(0);
+    expect((await organize({ archived: false })).status).toBe(204);
+    expect((await mine()).archived).toBe(false);
+
+    const others: string[] = [];
+    for (const n of [1, 2, 3]) {
+      const otherPatient = (
+        await staff('post', '/branch/patients', frontDesk).send({
+          name: `Pin ${n}`,
+          phone: `92300555010${n}`,
+          city: 'Lahore',
+        })
+      ).body.data.id as string;
+      const [row] = (await AppDataSource.query(
+        `INSERT INTO chat_conversations (patient_id, doctor_id, last_message_at, last_message_preview)
+         VALUES ($1, $2, now(), 'Hi') RETURNING id`,
+        [otherPatient, doctorId],
+      )) as { id: string }[];
+      others.push(row!.id);
+    }
+    expect((await organize({ pinned: true })).status).toBe(204);
+    expect((await organize({ pinned: true }, doctorUser, others[0])).status).toBe(204);
+    expect((await organize({ pinned: true }, doctorUser, others[1])).status).toBe(204);
+    const fourth = await organize({ pinned: true }, doctorUser, others[2]);
+    expect(fourth.status).toBe(409);
+    expect(fourth.body.error.message).toMatch(/up to 3/);
+    const list = (await staff('get', '/branch/chats', doctorUser)).body.data as {
+      id: string;
+      pinned: boolean;
+    }[];
+    expect(list.slice(0, 3).every((c) => c.pinned)).toBe(true);
+    expect(list[0]!.id).toBe(others[1]);
+
+    expect((await organize({ pinned: false })).status).toBe(204);
+    expect((await organize({ pinned: true }, doctorUser, others[2])).status).toBe(204);
+  });
+
   it('forgets the push token when the patient logs out', async () => {
     expect((await patient('post', '/patient/auth/logout')).status).toBe(204);
     const rows = (await AppDataSource.query(`SELECT 1 FROM patient_push_tokens WHERE patient_id = $1`, [
