@@ -1,11 +1,13 @@
 import { doctorBranchFolder } from '../../lib/branch-folder';
 import { AppDataSource } from '../../database/data-source';
 import { withTransaction } from '../../database/transaction';
+import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
 import { discardUploads, uploadMany } from '../../lib/file-uploads';
 import { sendExpoPush } from '../../lib/push';
 import { realtime } from '../../lib/realtime';
 import { BUCKETS, createSignedUrl } from '../../lib/storage';
+import { auditService } from '../audit/audit.service';
 
 export type Sender = 'patient' | 'doctor';
 
@@ -31,18 +33,21 @@ interface MessageRow {
   meetingStartsAt: Date | null;
   meetingEndsAt: Date | null;
   meetingStatus: string | null;
+  deletedAt: Date | null;
+  replyDeletedAt: Date | null;
 }
 
 export type MessageKind = 'record_upload' | 'meeting';
 
 export const MEETING_OPENS_BEFORE_MS = 15 * 60_000;
 export const MEETING_CLOSES_AFTER_MS = 30 * 60_000;
+export const DELETED_PREVIEW = 'This message was deleted';
 
 const MESSAGE_SELECT = `SELECT m.id, m.sender, m.body, m.file_name AS "fileName", m.file_type AS "fileType",
   m.file_size AS "fileSize", m.duration_ms AS "durationMs", m.created_at AS "createdAt", r.id AS "replyId", r.sender AS "replySender",
   LEFT(r.body, 200) AS "replyBody", r.file_name AS "replyFileName", r.file_type AS "replyFileType",
   m.treatment_plan_id AS "planId", m.kind AS "kind", mt.id AS "meetingId", mt.starts_at AS "meetingStartsAt",
-  mt.ends_at AS "meetingEndsAt", mt.status AS "meetingStatus"
+  mt.ends_at AS "meetingEndsAt", mt.status AS "meetingStatus", m.deleted_at AS "deletedAt", r.deleted_at AS "replyDeletedAt"
   FROM chat_messages m LEFT JOIN chat_messages r ON r.id = m.reply_to_id
   LEFT JOIN chat_meetings mt ON mt.id = m.meeting_id`;
 
@@ -66,7 +71,22 @@ function toMeeting(m: MessageRow) {
   };
 }
 
-const toMessage = (m: MessageRow) => ({
+const deletedMessage = (m: MessageRow) => ({
+  id: m.id,
+  sender: m.sender,
+  body: null,
+  file: null,
+  replyTo: null,
+  planId: null,
+  kind: null,
+  meeting: null,
+  deleted: true,
+  createdAt: m.createdAt.toISOString(),
+});
+
+const toMessage = (m: MessageRow) => (m.deletedAt ? deletedMessage(m) : visibleMessage(m));
+
+const visibleMessage = (m: MessageRow) => ({
   id: m.id,
   sender: m.sender,
   body: m.body,
@@ -77,13 +97,18 @@ const toMessage = (m: MessageRow) => ({
     ? {
         id: m.replyId,
         sender: m.replySender as Sender,
-        body: m.replyBody,
-        file: m.replyFileName ? { name: m.replyFileName, type: m.replyFileType ?? '' } : null,
+        body: m.replyDeletedAt ? null : m.replyBody,
+        file:
+          !m.replyDeletedAt && m.replyFileName
+            ? { name: m.replyFileName, type: m.replyFileType ?? '' }
+            : null,
+        deleted: Boolean(m.replyDeletedAt),
       }
     : null,
   planId: m.planId ?? null,
   kind: (m.kind as MessageKind | null) ?? null,
   meeting: toMeeting(m),
+  deleted: false,
   createdAt: m.createdAt.toISOString(),
 });
 
@@ -186,7 +211,7 @@ export async function send(
   if (!text && !file) throw AppError.badRequest('Write a message or attach a file');
   if (replyToId) {
     const [quoted] = (await AppDataSource.query(
-      `SELECT 1 FROM chat_messages WHERE id = $1 AND conversation_id = $2`,
+      `SELECT 1 FROM chat_messages WHERE id = $1 AND conversation_id = $2 AND deleted_at IS NULL`,
       [replyToId, conversationId],
     )) as unknown[];
     if (!quoted) throw AppError.badRequest('The message you reply to is not in this chat');
@@ -243,7 +268,8 @@ export async function send(
 
 async function fileUrl(conversationId: string, messageId: string) {
   const [row] = (await AppDataSource.query(
-    `SELECT file_path AS "filePath", file_type AS "fileType" FROM chat_messages WHERE id = $1 AND conversation_id = $2`,
+    `SELECT file_path AS "filePath", file_type AS "fileType" FROM chat_messages
+      WHERE id = $1 AND conversation_id = $2 AND deleted_at IS NULL`,
     [messageId, conversationId],
   )) as { filePath: string | null; fileType: string | null }[];
   if (!row?.filePath) throw AppError.notFound('File');
@@ -363,7 +389,7 @@ export const patientChat = {
     const rows = (await AppDataSource.query(
       `${MESSAGE_SELECT} JOIN chat_conversations c ON c.id = m.conversation_id
         WHERE c.patient_id = $1 AND c.doctor_id = $2 AND m.file_path IS NOT NULL
-          AND m.file_type NOT LIKE 'audio/%'
+          AND m.deleted_at IS NULL AND m.file_type NOT LIKE 'audio/%'
         ORDER BY m.created_at DESC LIMIT 200`,
       [patientId, doctorId],
     )) as MessageRow[];
@@ -534,6 +560,56 @@ export const doctorChat = {
         : 'You have a new message from your doctor.',
     );
     return message;
+  },
+
+  async deleteMessage(actor: Actor, conversationId: string, messageId: string) {
+    const conversation = await doctorConversation(actor.userId, conversationId);
+    const row = await withTransaction(async (em) => {
+      const [target] = (await em.query(
+        `SELECT sender, kind, deleted_at AS "deletedAt", body, file_name AS "fileName"
+           FROM chat_messages WHERE id = $1 AND conversation_id = $2 FOR UPDATE`,
+        [messageId, conversation.id],
+      )) as {
+        sender: Sender;
+        kind: string | null;
+        deletedAt: Date | null;
+        body: string | null;
+        fileName: string | null;
+      }[];
+      if (!target) throw AppError.notFound('Message');
+      if (target.sender !== 'doctor') throw AppError.forbidden('You can delete only your own messages');
+      if (target.kind === 'meeting')
+        throw AppError.conflict('Cancel the video consultation instead of deleting its card');
+      if (!target.deletedAt) {
+        await em.query(`UPDATE chat_messages SET deleted_at = now() WHERE id = $1`, [messageId]);
+        await em.query(
+          `UPDATE chat_conversations c SET last_message_preview = $2
+            WHERE c.id = $1 AND NOT EXISTS (
+              SELECT 1 FROM chat_messages m WHERE m.conversation_id = c.id
+                AND m.created_at > (SELECT created_at FROM chat_messages WHERE id = $3))`,
+          [conversation.id, DELETED_PREVIEW, messageId],
+        );
+        const [doctor] = (await em.query(`SELECT branch_id AS "branchId" FROM doctors WHERE id = $1`, [
+          conversation.doctorId,
+        ])) as { branchId: string }[];
+        await auditService.record(
+          {
+            actor,
+            branchId: doctor?.branchId ?? null,
+            action: 'delete',
+            entity: 'chat_message',
+            entityId: messageId,
+            before: { conversationId: conversation.id, body: target.body, fileName: target.fileName },
+          },
+          em,
+        );
+      }
+      const [full] = (await em.query(`${MESSAGE_SELECT} WHERE m.id = $1`, [messageId])) as MessageRow[];
+      return full!;
+    });
+    await realtime.publish('patient', conversation.patientId, 'message', { doctorId: conversation.doctorId });
+    await realtime.publish('doctor', conversation.doctorId, 'message', { conversationId: conversation.id });
+    return toMessage(row);
   },
 
   async fileUrl(staffId: string, conversationId: string, messageId: string) {

@@ -91,6 +91,9 @@ const message = registry.register(
         sender: z.enum(['patient', 'doctor']),
         body: z.string().nullable(),
         file: z.object({ name: z.string(), type: z.string() }).nullable(),
+        deleted: z
+          .boolean()
+          .openapi({ description: 'The quoted message was deleted; show "This message was deleted"' }),
       })
       .nullable()
       .openapi({ description: 'The quoted message when this one is a reply' }),
@@ -115,6 +118,10 @@ const message = registry.register(
         description:
           'The video consultation as it is now (a later change shows on every card of it). Join through the join endpoint; the link is never in the message.',
       }),
+    deleted: z.boolean().openapi({
+      description:
+        'The doctor deleted this message for everyone. Body, file, reply, plan and meeting are null; show "This message was deleted".',
+    }),
     createdAt: z.string(),
   }),
 );
@@ -248,6 +255,15 @@ registry.registerPath({
   summary: `Doctor only: reply to the patient, who gets a push notification. ${upload}`,
   request: { params: conversationParams },
   responses: { 201: { description: 'Sent', ...jsonContent(dataEnvelope(message)) }, ...errorResponses },
+});
+registry.registerPath({
+  ...doctorDocs,
+  method: 'delete',
+  path: '/branch/chats/{conversationId}/messages/{messageId}',
+  summary:
+    'Doctor only: delete one of your own messages for everyone (like WhatsApp). The patient sees "This message was deleted". 403 for a patient message, 409 for a meeting card (cancel the meeting instead). Deleting again returns the same result.',
+  request: { params: conversationFileParams },
+  responses: ok('The deleted message', message),
 });
 registry.registerPath({
   ...doctorDocs,
@@ -490,6 +506,18 @@ chatRouter.post(
         validBody(req, messageBody).durationMs ?? null,
       ),
     );
+  },
+);
+
+chatRouter.delete(
+  '/branch/chats/:conversationId/messages/:messageId',
+  authenticate,
+  doctorOnly,
+  messageLimiter,
+  validate({ params: conversationFileParams }),
+  async (req, res) => {
+    const { conversationId, messageId } = validParams(req, conversationFileParams);
+    sendOk(res, await doctorChat.deleteMessage(actorFrom(req), conversationId, messageId));
   },
 );
 

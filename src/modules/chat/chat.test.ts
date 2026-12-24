@@ -317,6 +317,65 @@ describe('patient and doctor chat', () => {
     ).toHaveLength(before);
   });
 
+  it('lets the doctor delete only their own messages, for the patient too', async () => {
+    const remove = (messageId: string, who = doctorUser) =>
+      staff('delete', `/branch/chats/${conversationId}/messages/${messageId}`, who);
+    const fromPatient = await patient('post', `/patient/chats/${doctorId}/messages`).send({
+      body: 'Patient words',
+    });
+    const quoted = await staff('post', `/branch/chats/${conversationId}/messages`, doctorUser).send({
+      body: 'Take 2 tablets',
+    });
+    const reply = await patient('post', `/patient/chats/${doctorId}/messages`).send({
+      body: 'Okay',
+      replyToId: quoted.body.data.id,
+    });
+    const wrong = await staff('post', `/branch/chats/${conversationId}/messages`, doctorUser).send({
+      body: 'Wrong patient note',
+    });
+    const id = wrong.body.data.id as string;
+
+    expect((await remove(fromPatient.body.data.id)).status).toBe(403);
+    expect((await remove(id, admin)).status).toBe(403);
+    expect((await remove(id, otherDoctorUser)).status).toBe(404);
+    expect((await remove('00000000-0000-4000-8000-000000000000')).status).toBe(404);
+
+    const deleted = await remove(id);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.data).toMatchObject({ id, deleted: true, body: null, file: null });
+    expect((await remove(id)).body.data).toMatchObject({ id, deleted: true });
+
+    const patientSees = (await patient('get', `/patient/chats/${doctorId}/messages`)).body.data.items;
+    expect(patientSees.find((m: { id: string }) => m.id === id)).toMatchObject({ deleted: true, body: null });
+    expect(JSON.stringify(patientSees)).not.toContain('Wrong patient note');
+    const list = (await patient('get', '/patient/chats')).body.data[0];
+    expect(list.lastMessage).toBe('This message was deleted');
+
+    expect((await remove(quoted.body.data.id)).status).toBe(200);
+    const thread = (await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser)).body.data.items;
+    expect(thread.find((m: { id: string }) => m.id === reply.body.data.id).replyTo).toMatchObject({
+      deleted: true,
+      body: null,
+    });
+    expect(thread.find((m: { id: string }) => m.id === fromPatient.body.data.id)).toMatchObject({
+      deleted: false,
+      body: 'Patient words',
+    });
+    expect(
+      (
+        await staff('post', `/branch/chats/${conversationId}/messages`, doctorUser).send({
+          body: 'x',
+          replyToId: id,
+        })
+      ).status,
+    ).toBe(400);
+    const [audit] = (await AppDataSource.query(
+      `SELECT before FROM audit_logs WHERE entity = 'chat_message' AND entity_id = $1`,
+      [id],
+    )) as { before: { body: string } }[];
+    expect(audit!.before.body).toBe('Wrong patient note');
+  });
+
   it('lets the doctor pin, archive and mark a chat unread like WhatsApp', async () => {
     const organize = (body: object, who = doctorUser, id = conversationId) =>
       request(app).patch(`/api/v1/branch/chats/${id}`).set(bearer(who)).send(body);

@@ -22,6 +22,13 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Doctor deletes own messages for everyone (2026-12-24)
+
+- Migration `ChatMessageDelete` adds `chat_messages.deleted_at`.
+- `DELETE /branch/chats/:conversationId/messages/:messageId` (doctor only) deletes one of the doctor's own messages for both sides, like WhatsApp "Delete for everyone". Patient messages give 403, meeting cards 409 (cancel the meeting instead); a repeat returns the same result. The row stays in the DB and its old text and file name go to `audit_logs` (`chat_message`, `delete`).
+- Every message now has `deleted`; a deleted one has no body, file, reply, plan or meeting. A quote of a deleted message has `deleted: true` and no text. A deleted message cannot be replied to, its file link is 404 and it leaves the shared files list. If it was the last message, the chat list shows "This message was deleted". Both sides get a realtime ping.
+- Doctor app: long press a message for Reply / Delete for everyone (own messages only), then a confirm. Both apps show "This message was deleted" (doctor's own: "You deleted this message") with a ban icon. Dashboard: a hover trash button on own messages with a confirm. Test: `chat.test.ts`.
+
 ## Doctor chats can no longer be deleted (2026-12-24)
 
 - `DELETE /branch/chats/:conversationId` and the "Delete chat" option in the doctor app are removed; archive is the way to hide a chat. Chats deleted earlier keep their old messages hidden from the doctor (`doctor_cleared_at` stays). Test: `chat.test.ts`.
