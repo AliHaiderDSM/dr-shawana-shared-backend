@@ -261,15 +261,6 @@ registry.registerPath({
   responses: { 204: { description: 'Saved' }, ...errorResponses },
 });
 registry.registerPath({
-  ...doctorDocs,
-  method: 'delete',
-  path: '/branch/chats/{conversationId}',
-  summary:
-    'Doctor only: delete the chat for the doctor (like WhatsApp). It leaves the chat list and its messages are hidden from the doctor; the patient keeps them. A new message brings the chat back with only the new messages.',
-  request: { params: conversationParams },
-  responses: { 204: { description: 'Deleted for the doctor' }, ...errorResponses },
-});
-registry.registerPath({
   ...patientDocs,
   method: 'post',
   path: '/patient/chats/{doctorId}/meetings/{meetingId}/join',
@@ -510,17 +501,6 @@ chatRouter.patch(
   async (req, res) => {
     const { conversationId } = validParams(req, conversationParams);
     await doctorChat.organize(req.auth!.userId, conversationId, validBody(req, organizeBody));
-    sendNoContent(res);
-  },
-);
-
-chatRouter.delete(
-  '/branch/chats/:conversationId',
-  authenticate,
-  doctorOnly,
-  validate({ params: conversationParams }),
-  async (req, res) => {
-    await doctorChat.clear(req.auth!.userId, validParams(req, conversationParams).conversationId);
     sendNoContent(res);
   },
 );

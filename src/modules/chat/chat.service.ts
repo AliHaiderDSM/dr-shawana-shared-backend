@@ -515,15 +515,6 @@ export const doctorChat = {
     return messages(conversation.id, before, conversation.clearedAt);
   },
 
-  async clear(staffId: string, conversationId: string) {
-    const conversation = await doctorConversation(staffId, conversationId);
-    await AppDataSource.query(
-      `UPDATE chat_conversations SET doctor_cleared_at = now(), doctor_unread = 0, doctor_marked_unread = false,
-         doctor_pinned_at = NULL, doctor_archived_at = NULL WHERE id = $1`,
-      [conversation.id],
-    );
-  },
-
   async send(
     staffId: string,
     conversationId: string,

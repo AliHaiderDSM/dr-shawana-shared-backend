@@ -306,36 +306,15 @@ describe('patient and doctor chat', () => {
     }
   });
 
-  it('lets the doctor delete the chat for themselves while the patient keeps it', async () => {
-    for (const who of [admin, frontDesk]) {
-      expect((await staff('delete', `/branch/chats/${conversationId}`, who)).status).toBe(403);
-    }
-    expect((await staff('delete', `/branch/chats/${conversationId}`, otherDoctorUser)).status).toBe(404);
-    const before = (await patient('get', `/patient/chats/${doctorId}/messages`)).body.data.items.length;
-
-    expect((await staff('delete', `/branch/chats/${conversationId}`, doctorUser)).status).toBe(204);
-    expect((await staff('get', '/branch/chats', doctorUser)).body.data).toEqual([]);
+  it('does not let anyone delete a chat', async () => {
+    const before = (await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser)).body.data
+      .items.length;
+    expect(before).toBeGreaterThan(0);
+    for (const who of [doctorUser, admin, frontDesk])
+      expect((await staff('delete', `/branch/chats/${conversationId}`, who)).status).toBe(404);
     expect(
       (await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser)).body.data.items,
-    ).toEqual([]);
-    const home = (await staff('get', '/doctor/home', doctorUser)).body.data;
-    expect(JSON.stringify(home)).not.toContain(conversationId);
-    const listed = (await staff('get', '/doctor/patients', doctorUser)).body.data.find(
-      (p: { id: string }) => p.id === patientId,
-    );
-    expect(listed).toMatchObject({ conversationId, lastMessage: null, lastMessageAt: null, unread: 0 });
-    expect((await patient('get', `/patient/chats/${doctorId}/messages`)).body.data.items).toHaveLength(
-      before,
-    );
-
-    await patient('post', `/patient/chats/${doctorId}/messages`).send({ body: 'Are you there?' });
-    const back = await staff('get', '/branch/chats', doctorUser);
-    expect(back.body.data).toEqual([
-      expect.objectContaining({ id: conversationId, lastMessage: 'Are you there?', unread: 1 }),
-    ]);
-    const fresh = (await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser)).body.data
-      .items;
-    expect(fresh.map((m: { body: string }) => m.body)).toEqual(['Are you there?']);
+    ).toHaveLength(before);
   });
 
   it('lets the doctor pin, archive and mark a chat unread like WhatsApp', async () => {

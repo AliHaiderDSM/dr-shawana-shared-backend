@@ -22,11 +22,15 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Doctor chats can no longer be deleted (2026-12-24)
+
+- `DELETE /branch/chats/:conversationId` and the "Delete chat" option in the doctor app are removed; archive is the way to hide a chat. Chats deleted earlier keep their old messages hidden from the doctor (`doctor_cleared_at` stays). Test: `chat.test.ts`.
+
 ## Pin, archive and mark unread for doctor chats (2026-12-24)
 
 - Migration `DoctorChatOrganize`: `chat_conversations.doctor_pinned_at`, `doctor_archived_at`, `doctor_marked_unread`.
 - `PATCH /branch/chats/:conversationId` (doctor only) pins (up to 3, newest pin on top), archives (also unpins) and marks a chat unread or read, like WhatsApp. Archived chats stay archived when a new message comes and are left out of the unread totals. `GET /branch/chats` and `/doctor/patients` carry the flags.
-- Dashboard Patient Messages: chat options menu on each row, pin icon, unread dot, and an "Archived" row that opens the archived list. Doctor app: long press opens Pin, Archive, Mark as unread and Delete; "Archived" opens its own screen.
+- Dashboard Patient Messages: chat options menu on each row, pin icon, unread dot, and an "Archived" row that opens the archived list. Doctor app: long press opens Pin, Archive and Mark as unread; "Archived" opens its own screen.
 - Test: `chat.test.ts`.
 
 ## Google Meet audit fixes (2026-12-23)
