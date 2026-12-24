@@ -358,6 +358,13 @@ describe('prescriptions', () => {
       expect(await followUps(doctorUser, '?city=Karachi')).toHaveLength(0);
 
       expect(await followUps(doctorUser, '?appointment=visited')).toHaveLength(1);
+      expect(
+        await followUps(doctorUser, '?appointmentFrom=2026-09-14&appointmentTo=2026-09-20'),
+      ).toHaveLength(1);
+      expect(
+        await followUps(doctorUser, '?appointmentFrom=2026-09-21&appointmentTo=2026-09-27'),
+      ).toHaveLength(0);
+      expect(await followUps(admin, '?appointmentFrom=2026-01-01')).toHaveLength(0);
       expect(await followUps(doctorUser, '?appointment=booked')).toHaveLength(0);
       expect(await followUps(doctorUser, '?appointment=not_booked')).toHaveLength(0);
 

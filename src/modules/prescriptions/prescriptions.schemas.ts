@@ -148,6 +148,12 @@ export const followUpListQuerySchema = listQuerySchema(
     .max(150)
     .optional()
     .openapi({ description: "Husband's occupation, any case" }),
+  appointmentFrom: dateInput
+    .optional()
+    .openapi({ description: 'Next appointment on or after this date (hides rows without one)' }),
+  appointmentTo: dateInput
+    .optional()
+    .openapi({ description: 'Next appointment on or before this date (hides rows without one)' }),
   appointment: z.enum(FOLLOW_UP_APPOINTMENTS).optional().openapi({
     description:
       'booked: the next appointment is booked and not done yet; not_booked: no appointment after the prescription; visited: the next appointment is completed',

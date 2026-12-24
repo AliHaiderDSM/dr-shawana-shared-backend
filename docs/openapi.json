@@ -61196,6 +61196,30 @@
           {
             "schema": {
               "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Next appointment on or after this date (hides rows without one)"
+            },
+            "required": false,
+            "description": "Next appointment on or after this date (hides rows without one)",
+            "name": "appointmentFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Next appointment on or before this date (hides rows without one)"
+            },
+            "required": false,
+            "description": "Next appointment on or before this date (hides rows without one)",
+            "name": "appointmentTo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "booked",
                 "not_booked",
