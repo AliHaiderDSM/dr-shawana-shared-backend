@@ -115,9 +115,8 @@ export const dashboardService = {
         WHERE s.deleted_at IS NULL AND si.deleted_at IS NULL AND ${branchClause('s.branch_id', 1)}
           AND s.date BETWEEN $2 AND $3
         GROUP BY pr.name
-        ORDER BY SUM(si.qty) DESC, pr.name
-        LIMIT $4`,
-      [scope.branchId, from, to, range === 'today' ? 6 : null],
+        ORDER BY SUM(si.qty) DESC, pr.name`,
+      [scope.branchId, from, to],
     );
     return { range, from, to, items: rows.map((r) => ({ product: r.product, qty: r.qty })) };
   },

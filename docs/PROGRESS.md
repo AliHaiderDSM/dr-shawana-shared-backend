@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Top products: every product for Day, list fills the card (2026-12-24)
+
+- `GET /branch/dashboard/top-products?range=today` no longer stops at six; it lists every product sold that day or day range, like month and year.
+- Dashboard Top products card: the list fills the card's full height (at least 18rem) and scrolls only when it is longer, on Day, Month and Year.
+
 ## Follow-up Patients: appointment, app and last message filters (2026-12-24)
 
 - `GET /branch/prescriptions/follow-ups` gets `appointment` (booked / not_booked / visited), `app` (active / invited / not_invited / disabled, same rule as the App column of appointments) and `lastMessage` (today / week / month / older / never) filters, and sort `lastMessageAt`. Rows carry `patient.app` and `patient.lastMessageAt` (the patient's latest chat message to any doctor; record-upload notices are not counted). The app status SQL is shared through `appStatusSql` in `patient-app/app-access.ts`.

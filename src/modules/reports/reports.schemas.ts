@@ -420,7 +420,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/dashboard/top-products',
   summary:
-    'Most sold products by units: the top six of one day or of a day range (date to to), or every product of one month or year, by default the current one (all branches for the Super Admin without ?branchId=)',
+    'Most sold products by units: every product sold on one day or in a day range (date to to), or in one month or year, by default the current one (all branches for the Super Admin without ?branchId=)',
   request: { query: topProductsQuerySchema },
   responses: {
     200: { description: 'Top products', ...jsonContent(dataEnvelope(z.record(z.string(), z.unknown()))) },
