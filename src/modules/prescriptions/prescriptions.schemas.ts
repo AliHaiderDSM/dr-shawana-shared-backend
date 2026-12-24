@@ -13,6 +13,7 @@ import { listQuerySchema } from '../../lib/pagination';
 import { atLeastOneField, dateInput, optionalText, optionalUuid, requiredText } from '../../lib/validation';
 import { PRESCRIPTION_CATEGORIES } from './prescription-catalog-item.entity';
 import { FOLLOWUP_CHANGE_SOURCES, TEMPLATE_VERSIONS } from './prescription.entity';
+import { APP_ACCESS_STATUSES } from '../patient-app/app-access';
 
 export const followupChangeSchema = registry.register(
   'FollowupChange',
@@ -125,7 +126,13 @@ export const updatePrescriptionSchema = registry.register(
 
 export const FOLLOW_UP_STATES = ['upcoming', 'overdue', 'not_booked', 'booked', 'done'] as const;
 
-export const followUpListQuerySchema = listQuerySchema(['followupDate', 'date'], 'followupDate').extend({
+export const FOLLOW_UP_APPOINTMENTS = ['booked', 'not_booked', 'visited'] as const;
+export const LAST_MESSAGE_WINDOWS = ['today', 'week', 'month', 'older', 'never'] as const;
+
+export const followUpListQuerySchema = listQuerySchema(
+  ['followupDate', 'date', 'lastMessageAt'],
+  'followupDate',
+).extend({
   from: dateInput.optional(),
   to: dateInput.optional(),
   doctorId: z.uuid().optional(),
@@ -141,6 +148,18 @@ export const followUpListQuerySchema = listQuerySchema(['followupDate', 'date'],
     .max(150)
     .optional()
     .openapi({ description: "Husband's occupation, any case" }),
+  appointment: z.enum(FOLLOW_UP_APPOINTMENTS).optional().openapi({
+    description:
+      'booked: the next appointment is booked and not done yet; not_booked: no appointment after the prescription; visited: the next appointment is completed',
+  }),
+  app: z.enum(APP_ACCESS_STATUSES).optional().openapi({
+    description:
+      'active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off',
+  }),
+  lastMessage: z.enum(LAST_MESSAGE_WINDOWS).optional().openapi({
+    description:
+      'When the patient last wrote in chat (to any doctor): today, week (last 7 days), month (last 30 days), older (more than 30 days ago) or never',
+  }),
 });
 
 export const followUpSchema = registry.register(
@@ -163,6 +182,13 @@ export const followUpSchema = registry.register(
         .nullable()
         .openapi({ description: 'From the latest basic information that has one' }),
       husbandOccupation: z.string().nullable(),
+      app: z
+        .object({ status: z.enum(APP_ACCESS_STATUSES), lastLoginAt: z.iso.datetime().nullable() })
+        .openapi({ description: 'Whether the patient uses the patient app' }),
+      lastMessageAt: z.iso
+        .datetime()
+        .nullable()
+        .openapi({ description: 'When the patient last wrote in chat to any doctor; null if never' }),
     }),
     followUpDone: z
       .boolean()

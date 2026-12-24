@@ -356,6 +356,59 @@ describe('prescriptions', () => {
       expect(withJobs[0]).toMatchObject({ patient: { occupation: 'Teacher', husbandOccupation: 'Banker' } });
       expect(await followUps(doctorUser, '?occupation=Doctor')).toHaveLength(0);
       expect(await followUps(doctorUser, '?city=Karachi')).toHaveLength(0);
+
+      expect(await followUps(doctorUser, '?appointment=visited')).toHaveLength(1);
+      expect(await followUps(doctorUser, '?appointment=booked')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?appointment=not_booked')).toHaveLength(0);
+
+      const row = (await api('get', '/branch/prescriptions/follow-ups', doctorUser)).body.data[0];
+      const rowPatient = row.patient.id as string;
+      expect(row.patient).toMatchObject({
+        app: { status: 'not_invited', lastLoginAt: null },
+        lastMessageAt: null,
+      });
+      expect(await followUps(doctorUser, '?app=not_invited')).toHaveLength(1);
+      expect(await followUps(doctorUser, '?app=active')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?lastMessage=never')).toHaveLength(1);
+      expect(await followUps(doctorUser, '?lastMessage=today')).toHaveLength(0);
+      expect((await api('get', '/branch/prescriptions/follow-ups?app=sometimes', doctorUser)).status).toBe(
+        400,
+      );
+
+      await AppDataSource.query(
+        `INSERT INTO patient_accounts (patient_id, activated_at, last_login_at) VALUES ($1, now(), now())`,
+        [rowPatient],
+      );
+      const [{ id: chatId }] = await AppDataSource.query(
+        `INSERT INTO chat_conversations (patient_id, doctor_id) VALUES ($1, $2) RETURNING id`,
+        [rowPatient, doctorId],
+      );
+      await AppDataSource.query(
+        `INSERT INTO chat_messages (conversation_id, sender, body, created_at) VALUES
+           ($1, 'patient', 'Old question', now() - interval '40 days'),
+           ($1, 'patient', 'Uploaded records', now()),
+           ($1, 'doctor', 'Reply', now())`,
+        [chatId],
+      );
+      await AppDataSource.query(
+        `UPDATE chat_messages SET kind = 'record_upload' WHERE body = 'Uploaded records'`,
+      );
+      expect(await followUps(doctorUser, '?app=active')).toHaveLength(1);
+      expect(await followUps(doctorUser, '?lastMessage=older')).toHaveLength(1);
+      expect(await followUps(doctorUser, '?lastMessage=today')).toHaveLength(0);
+      await AppDataSource.query(
+        `INSERT INTO chat_messages (conversation_id, sender, body) VALUES ($1, 'patient', 'Hello')`,
+        [chatId],
+      );
+      expect(await followUps(doctorUser, '?lastMessage=today')).toHaveLength(1);
+      expect(await followUps(doctorUser, '?lastMessage=week')).toHaveLength(1);
+      expect(await followUps(doctorUser, '?lastMessage=older')).toHaveLength(0);
+      const latest = (await api('get', '/branch/prescriptions/follow-ups?sort=-lastMessageAt', doctorUser))
+        .body.data[0];
+      expect(latest.patient.app.status).toBe('active');
+      expect(latest.patient.lastMessageAt).not.toBeNull();
+      await AppDataSource.query('DELETE FROM chat_conversations WHERE id = $1', [chatId]);
+      await AppDataSource.query('DELETE FROM patient_accounts WHERE patient_id = $1', [rowPatient]);
       await AppDataSource.query('DELETE FROM appointments WHERE id = $1', [nextId]);
     });
 

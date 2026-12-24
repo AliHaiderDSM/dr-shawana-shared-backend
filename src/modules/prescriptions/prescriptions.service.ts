@@ -35,6 +35,8 @@ import {
   type UpdatePrescriptionInput,
 } from './prescriptions.schemas';
 import { phoneLike } from '../patients/phone';
+import { appStatusSql, type AppAccess } from '../patient-app/app-access';
+import { region } from '../../config/region';
 
 const catalog = branchScopedRepository(PrescriptionCatalogItem, 'cat');
 const prescriptions = branchScopedRepository(Prescription, 'rx');
@@ -349,7 +351,15 @@ const FOLLOW_UP_SORT: Record<string, string> = {
   '-followupDate': 'l.followup_date DESC, p.name ASC',
   date: 'l.date ASC, p.name ASC',
   '-date': 'l.date DESC, p.name ASC',
+  lastMessageAt: 'lm.at ASC NULLS LAST, p.name ASC',
+  '-lastMessageAt': 'lm.at DESC NULLS LAST, p.name ASC',
 };
+
+const LAST_PATIENT_MESSAGE = `
+  SELECT MAX(m.created_at) AS at
+    FROM chat_conversations cc
+    JOIN chat_messages m ON m.conversation_id = cc.id
+   WHERE cc.patient_id = l.patient_id AND m.sender = 'patient' AND m.kind IS DISTINCT FROM 'record_upload'`;
 
 export const prescriptionsService = {
   async followUps(viewer: FollowUpViewer, query: FollowUpListQuery) {
@@ -371,6 +381,16 @@ export const prescriptionsService = {
     if (query.city) where.push(`p.city ILIKE ${add(`%${escapeLike(query.city)}%`)}`);
     if (query.occupation) where.push(`lower(o.occupation) = lower(${add(query.occupation)})`);
     if (query.husbandOccupation) where.push(`lower(h.occupation) = lower(${add(query.husbandOccupation)})`);
+    if (query.appointment === 'booked') where.push("n.id IS NOT NULL AND n.status <> 'completed'");
+    if (query.appointment === 'not_booked') where.push('n.id IS NULL');
+    if (query.appointment === 'visited') where.push("n.status = 'completed'");
+    if (query.app) where.push(`${appStatusSql('l.patient_id', 'acc')} = ${add(query.app)}`);
+    if (query.lastMessage === 'today')
+      where.push(`lm.at >= (${add(today())}::date::timestamp AT TIME ZONE ${add(region.timeZone)})`);
+    if (query.lastMessage === 'week') where.push(`lm.at >= now() - interval '7 days'`);
+    if (query.lastMessage === 'month') where.push(`lm.at >= now() - interval '30 days'`);
+    if (query.lastMessage === 'older') where.push(`lm.at < now() - interval '30 days'`);
+    if (query.lastMessage === 'never') where.push('lm.at IS NULL');
     if (query.search) {
       const term = add(`%${escapeLike(query.search)}%`);
       const phone = add(phoneLike(query.search));
@@ -395,6 +415,8 @@ export const prescriptionsService = {
       LEFT JOIN staff_profiles fc ON fc.id = l.followup_changed_by
       LEFT JOIN LATERAL (${latestBasicInfo('occupation')}) o ON true
       LEFT JOIN LATERAL (${latestBasicInfo('husbandOccupation')}) h ON true
+      LEFT JOIN patient_accounts acc ON acc.patient_id = l.patient_id
+      LEFT JOIN LATERAL (${LAST_PATIENT_MESSAGE}) lm ON true
       WHERE ${where.join(' AND ')}`;
     const [counted] = (await AppDataSource.query(`SELECT COUNT(*)::int AS count ${from}`, params)) as {
       count: number;
@@ -412,7 +434,8 @@ export const prescriptionsService = {
               d.id AS "doctorId", d.display_name AS "doctorName",
               b.id AS "branchId", b.code AS "branchCode", b.name AS "branchName",
               n.id AS "nextId", to_char(n.date, 'YYYY-MM-DD') AS "nextDate", to_char(n.time_from, 'HH24:MI') AS "nextTime",
-              n.status::text AS "nextStatus"
+              n.status::text AS "nextStatus", ${appStatusSql('l.patient_id', 'acc')} AS "appStatus",
+              acc.last_login_at AS "lastLoginAt", lm.at AS "lastMessageAt"
        ${from}
        ORDER BY ${FOLLOW_UP_SORT[query.sort] ?? FOLLOW_UP_SORT.followupDate}
        LIMIT ${limit} OFFSET ${offset}`,
@@ -441,6 +464,11 @@ export const prescriptionsService = {
           city: r.city === null ? null : String(r.city),
           occupation: r.occupation === null ? null : String(r.occupation),
           husbandOccupation: r.husbandOccupation === null ? null : String(r.husbandOccupation),
+          app: {
+            status: String(r.appStatus) as AppAccess['status'],
+            lastLoginAt: r.lastLoginAt ? new Date(r.lastLoginAt).toISOString() : null,
+          },
+          lastMessageAt: r.lastMessageAt ? new Date(r.lastMessageAt).toISOString() : null,
         },
         followUpDone: r.nextStatus === 'completed',
         doctor: { id: String(r.doctorId), name: String(r.doctorName) },

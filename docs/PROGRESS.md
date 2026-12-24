@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Follow-up Patients: appointment, app and last message filters (2026-12-24)
+
+- `GET /branch/prescriptions/follow-ups` gets `appointment` (booked / not_booked / visited), `app` (active / invited / not_invited / disabled, same rule as the App column of appointments) and `lastMessage` (today / week / month / older / never) filters, and sort `lastMessageAt`. Rows carry `patient.app` and `patient.lastMessageAt` (the patient's latest chat message to any doctor; record-upload notices are not counted). The app status SQL is shared through `appStatusSql` in `patient-app/app-access.ts`.
+- Dashboard Follow-up Patients: App and Last message columns; Appointment, App and Last message filters. The Status filter keeps Upcoming / Overdue / All follow ups (booked / not booked / done moved to the Appointment filter; old `state` values still work in the API). Test: `prescriptions.test.ts`.
+
 ## Doctor deletes own messages for everyone (2026-12-24)
 
 - Migration `ChatMessageDelete` adds `chat_messages.deleted_at`.

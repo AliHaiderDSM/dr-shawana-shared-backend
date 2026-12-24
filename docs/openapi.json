@@ -16518,6 +16518,40 @@
                   "string",
                   "null"
                 ]
+              },
+              "app": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "invited",
+                      "disabled",
+                      "not_invited"
+                    ]
+                  },
+                  "lastLoginAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "status",
+                  "lastLoginAt"
+                ],
+                "description": "Whether the patient uses the patient app"
+              },
+              "lastMessageAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When the patient last wrote in chat to any doctor; null if never"
               }
             },
             "required": [
@@ -16527,7 +16561,9 @@
               "phone",
               "city",
               "occupation",
-              "husbandOccupation"
+              "husbandOccupation",
+              "app",
+              "lastMessageAt"
             ]
           },
           "followUpDone": {
@@ -61068,7 +61104,9 @@
                 "followupDate",
                 "-followupDate",
                 "date",
-                "-date"
+                "-date",
+                "lastMessageAt",
+                "-lastMessageAt"
               ],
               "default": "followupDate"
             },
@@ -61153,6 +61191,54 @@
             "required": false,
             "description": "Husband's occupation, any case",
             "name": "husbandOccupation",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "booked",
+                "not_booked",
+                "visited"
+              ],
+              "description": "booked: the next appointment is booked and not done yet; not_booked: no appointment after the prescription; visited: the next appointment is completed"
+            },
+            "required": false,
+            "description": "booked: the next appointment is booked and not done yet; not_booked: no appointment after the prescription; visited: the next appointment is completed",
+            "name": "appointment",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "invited",
+                "disabled",
+                "not_invited"
+              ],
+              "description": "active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off"
+            },
+            "required": false,
+            "description": "active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off",
+            "name": "app",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "week",
+                "month",
+                "older",
+                "never"
+              ],
+              "description": "When the patient last wrote in chat (to any doctor): today, week (last 7 days), month (last 30 days), older (more than 30 days ago) or never"
+            },
+            "required": false,
+            "description": "When the patient last wrote in chat (to any doctor): today, week (last 7 days), month (last 30 days), older (more than 30 days ago) or never",
+            "name": "lastMessage",
             "in": "query"
           },
           {
