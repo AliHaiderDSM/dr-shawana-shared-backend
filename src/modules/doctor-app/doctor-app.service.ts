@@ -344,6 +344,7 @@ export const doctorAppService = {
     }[];
     const chats = (await AppDataSource.query(
       `SELECT c.id, p.id AS "patientId", p.name AS "patientName", c.last_message_preview AS "lastMessage",
+              COALESCE(c.last_message_sender = 'doctor', false) AS "lastMessageMine",
               c.last_message_at AS "lastMessageAt", c.doctor_unread AS unread
          FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
         WHERE c.doctor_id = $1 AND c.last_message_at IS NOT NULL AND ${VISIBLE_TO_DOCTOR}
@@ -356,6 +357,7 @@ export const doctorAppService = {
       patientId: string;
       patientName: string;
       lastMessage: string | null;
+      lastMessageMine: boolean;
       lastMessageAt: Date;
       unread: number;
     }[];
@@ -379,6 +381,7 @@ export const doctorAppService = {
         conversationId: c.id,
         patient: { id: c.patientId, name: c.patientName },
         lastMessage: c.lastMessage,
+        lastMessageMine: c.lastMessageMine,
         lastMessageAt: iso(c.lastMessageAt),
         unread: Number(c.unread),
       })),
@@ -466,6 +469,7 @@ export const doctorAppService = {
               c.doctor_pinned_at AS "pinnedAt", COALESCE(c.doctor_archived_at IS NOT NULL, false) AS archived,
               COALESCE(c.doctor_marked_unread AND c.doctor_unread = 0, false) AS "markedUnread",
               CASE WHEN ${VISIBLE_TO_DOCTOR} THEN c.last_message_preview END AS "lastMessage",
+              COALESCE(${VISIBLE_TO_DOCTOR} AND c.last_message_sender = 'doctor', false) AS "lastMessageMine",
               CASE WHEN ${VISIBLE_TO_DOCTOR} THEN c.last_message_at END AS "lastMessageAt",
               COALESCE(
                 (SELECT array_agg(t.color ORDER BY t.name)
@@ -507,6 +511,7 @@ export const doctorAppService = {
       archived: boolean;
       markedUnread: boolean;
       lastMessage: string | null;
+      lastMessageMine: boolean;
       lastMessageAt: Date | null;
       tagColors: string[];
       tags: { name: string; color: string }[];

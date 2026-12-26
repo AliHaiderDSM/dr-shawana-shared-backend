@@ -252,9 +252,10 @@ export async function send(
       )) as { id: string }[];
       await em.query(
         `UPDATE chat_conversations SET last_message_at = now(), last_message_preview = $2, updated_at = now(),
+           last_message_sender = $3,
            ${sender === 'patient' ? 'doctor_unread = doctor_unread + 1' : 'patient_unread = patient_unread + 1'}
          WHERE id = $1`,
-        [conversationId, preview(text, stored?.originalName ?? null, stored?.contentType ?? null)],
+        [conversationId, preview(text, stored?.originalName ?? null, stored?.contentType ?? null), sender],
       );
       const [full] = (await em.query(`${MESSAGE_SELECT} WHERE m.id = $1`, [created!.id])) as MessageRow[];
       return full!;
@@ -286,12 +287,14 @@ export const patientChat = {
       `SELECT d.id AS "doctorId", d.display_name AS name, d.details,
               c.id AS "conversationId", c.last_message_at AS "lastMessageAt",
               c.last_message_preview AS "lastMessage", COALESCE(c.patient_unread, 0) AS unread,
+              COALESCE(c.last_message_sender = 'patient', false) AS "lastMessageMine",
               MAX(a.date)::text AS "lastVisit"
          FROM appointments a
          JOIN doctors d ON d.id = a.doctor_id AND d.deleted_at IS NULL
          LEFT JOIN chat_conversations c ON c.patient_id = a.patient_id AND c.doctor_id = d.id
         WHERE a.patient_id = $1 AND a.deleted_at IS NULL
-        GROUP BY d.id, d.display_name, d.details, c.id, c.last_message_at, c.last_message_preview, c.patient_unread
+        GROUP BY d.id, d.display_name, d.details, c.id, c.last_message_at, c.last_message_preview, c.patient_unread,
+                 c.last_message_sender
         ORDER BY c.last_message_at DESC NULLS LAST, d.display_name ASC`,
       [patientId],
     )) as {
@@ -302,6 +305,7 @@ export const patientChat = {
       lastMessageAt: Date | null;
       lastMessage: string | null;
       unread: number;
+      lastMessageMine: boolean;
       lastVisit: string | null;
     }[];
     return rows.map((r) => ({
@@ -311,6 +315,7 @@ export const patientChat = {
       lastVisit: r.lastVisit,
       lastMessage: r.lastMessage,
       lastMessageAt: r.lastMessageAt?.toISOString() ?? null,
+      lastMessageMine: r.lastMessageMine,
       unread: Number(r.unread),
     }));
   },
@@ -455,6 +460,7 @@ export const doctorChat = {
     const rows = (await AppDataSource.query(
       `SELECT c.id, p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone AS "patientPhone",
               c.last_message_at AS "lastMessageAt", c.last_message_preview AS "lastMessage", c.doctor_unread AS unread,
+              COALESCE(c.last_message_sender = 'doctor', false) AS "lastMessageMine",
               c.doctor_pinned_at AS "pinnedAt", c.doctor_archived_at IS NOT NULL AS archived,
               c.doctor_marked_unread AS "markedUnread"
          FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
@@ -470,6 +476,7 @@ export const doctorChat = {
       lastMessageAt: Date;
       lastMessage: string | null;
       unread: number;
+      lastMessageMine: boolean;
       pinnedAt: Date | null;
       archived: boolean;
       markedUnread: boolean;
@@ -479,6 +486,7 @@ export const doctorChat = {
       patient: { id: r.patientId, patientNo: r.patientNo, name: r.patientName, phone: r.patientPhone },
       lastMessage: r.lastMessage,
       lastMessageAt: r.lastMessageAt.toISOString(),
+      lastMessageMine: r.lastMessageMine,
       unread: Number(r.unread),
       pinned: r.pinnedAt !== null,
       archived: r.archived,

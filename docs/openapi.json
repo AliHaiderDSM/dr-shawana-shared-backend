@@ -9184,6 +9184,10 @@
               "null"
             ]
           },
+          "lastMessageMine": {
+            "type": "boolean",
+            "description": "The doctor sent the last message (show \"You:\")"
+          },
           "lastMessageAt": {
             "type": "string"
           },
@@ -9207,6 +9211,7 @@
           "id",
           "patient",
           "lastMessage",
+          "lastMessageMine",
           "lastMessageAt",
           "unread",
           "pinned",

@@ -39,7 +39,7 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 - Migration `ConsultationPatientFlags` adds `consultations.loyal_patient`, `affordability`, `unaffordable_item` and `financial_assistance` with CHECK constraints (`unaffordable_item` only with `unable_to_afford`).
 - `PATCH /branch/consultations/:id/flags` sets them; consultations return `flags`. Test: `consultations.test.ts`.
-- Dashboard consultation (Basic information): the "Patient Flags" row has Loyal Patient and Financial Assistance Eligible (the old Celebrity, VIP, … chips are no longer shown; stored categories stay for Patient Activity); Treatment Affordability chips (No Budget Constraints, Limited Budget, Unable to Afford), where Unable to Afford opens four radio options (Medication, Follow-up Appointment, Skincare, Supplements). Financial Assistance Eligible opens 25% Off, 50% Off and 100% Eligible (Complimentary). Every click saves at once.
+- Dashboard consultation (Basic information): the "Patient Flags" row has Loyal Patient next to the eight flag chips (Celebrity, Male Patient, Transgender, Cancer Survivor, Medical Professional, VIP, Complex Cases, Challenging); the Treatment Affordability section has the affordability chips and, below them, Financial Assistance Eligible; Treatment Affordability chips (No Budget Constraints, Limited Budget, Unable to Afford), where Unable to Afford opens four radio options (Medication, Follow-up Appointment, Skincare, Supplements). Financial Assistance Eligible opens 25% Off, 50% Off and 100% Eligible (Complimentary). Every click saves at once.
 
 ## Appointment date filter on Follow-up Patients, chat filter chips in the doctor app (2026-12-24)
 

@@ -132,6 +132,7 @@ const conversation = registry.register(
     id: z.uuid(),
     patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }),
     lastMessage: z.string().nullable(),
+    lastMessageMine: z.boolean().openapi({ description: 'The doctor sent the last message (show "You:")' }),
     lastMessageAt: z.string(),
     unread: z.number().int(),
     pinned: z.boolean().openapi({ description: 'Pinned to the top of the list (newest pin first)' }),

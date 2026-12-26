@@ -141,6 +141,7 @@ describe('patient and doctor chat', () => {
         patient: expect.objectContaining({ id: patientId }),
         unread: 3,
         lastMessage: 'Voice message',
+        lastMessageMine: false,
       }),
     ]);
     conversationId = list.body.data[0].id;
@@ -350,9 +351,19 @@ describe('patient and doctor chat', () => {
     expect(JSON.stringify(patientSees)).not.toContain('Wrong patient note');
     const list = (await patient('get', '/patient/chats')).body.data[0];
     expect(list.lastMessage).toBe('This message was deleted');
+    expect(list.lastMessageMine).toBe(false);
+    const doctorList = (await staff('get', '/branch/chats', doctorUser)).body.data.find(
+      (c: { id: string }) => c.id === conversationId,
+    );
+    expect(doctorList).toMatchObject({ lastMessage: 'This message was deleted', lastMessageMine: true });
+    const home = (await staff('get', '/doctor/home', doctorUser)).body.data.chats.find(
+      (c: { conversationId: string }) => c.conversationId === conversationId,
+    );
+    expect(home.lastMessageMine).toBe(true);
 
     expect((await remove(quoted.body.data.id)).status).toBe(200);
-    const thread = (await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser)).body.data.items;
+    const thread = (await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser)).body.data
+      .items;
     expect(thread.find((m: { id: string }) => m.id === reply.body.data.id).replyTo).toMatchObject({
       deleted: true,
       body: null,
