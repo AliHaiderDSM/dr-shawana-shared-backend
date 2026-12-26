@@ -6375,12 +6375,17 @@
           "newPatients": {
             "type": "integer",
             "description": "Patients whose first visit falls in the period"
+          },
+          "patientsSeen": {
+            "type": "integer",
+            "description": "Different patients among these appointments, repeats included (each patient once)"
           }
         },
         "required": [
           "appointments",
           "repeats",
-          "newPatients"
+          "newPatients",
+          "patientsSeen"
         ]
       },
       "AppointmentRefundInput": {

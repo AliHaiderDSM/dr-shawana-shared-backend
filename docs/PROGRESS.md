@@ -22,6 +22,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Patients seen card on Appointments (2026-12-26)
+
+- `GET /branch/appointments/summary` (and the admin one) also returns `patientsSeen`: different patients among the filtered appointments, repeats included, each patient once. Dashboard Appointments shows it as a fourth card. Test: `appointment-repeats.test.ts`.
+
 ## Patient flag filter on Follow-up Patients (2026-12-26)
 
 - `GET /branch/prescriptions/follow-ups?flag=` filters by the patient flags of the latest consultation in the branch (Loyal Patient, Financial Assistance any or per level, each affordability, each Unable to Afford item); rows carry `patient.flags`. Test: `prescriptions.test.ts`.

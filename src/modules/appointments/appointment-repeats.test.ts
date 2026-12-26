@@ -156,27 +156,27 @@ describe('repeat visits', () => {
   it('counts main appointments, repeats and new patients, and keeps repeats out of the money report', async () => {
     const summary = await api('get', '/branch/appointments/summary?from=2026-10-01&to=2026-11-30', frontDesk);
     expect(summary.status).toBe(200);
-    expect(summary.body.data).toEqual({ appointments: 3, repeats: 2, newPatients: 2 });
+    expect(summary.body.data).toEqual({ appointments: 3, repeats: 2, newPatients: 2, patientsSeen: 2 });
 
     const ever = await api('get', '/branch/appointments/summary', frontDesk);
-    expect(ever.body.data).toEqual({ appointments: 3, repeats: 2, newPatients: 2 });
+    expect(ever.body.data).toEqual({ appointments: 3, repeats: 2, newPatients: 2, patientsSeen: 2 });
 
     const later = await api('get', '/branch/appointments/summary?from=2026-10-25&to=2026-11-30', frontDesk);
-    expect(later.body.data).toEqual({ appointments: 1, repeats: 2, newPatients: 0 });
+    expect(later.body.data).toEqual({ appointments: 1, repeats: 2, newPatients: 0, patientsSeen: 2 });
 
     const onlyRepeats = await api(
       'get',
       '/branch/appointments/summary?from=2026-10-01&to=2026-11-30&repeat=true&status=booked',
       frontDesk,
     );
-    expect(onlyRepeats.body.data).toEqual({ appointments: 0, repeats: 1, newPatients: 0 });
+    expect(onlyRepeats.body.data).toEqual({ appointments: 0, repeats: 1, newPatients: 0, patientsSeen: 1 });
 
     const searched = await api(
       'get',
       '/branch/appointments/summary?from=2026-10-01&to=2026-11-30&search=Other%20Patient',
       frontDesk,
     );
-    expect(searched.body.data).toEqual({ appointments: 2, repeats: 0, newPatients: 1 });
+    expect(searched.body.data).toEqual({ appointments: 2, repeats: 0, newPatients: 1, patientsSeen: 1 });
 
     const sorted = await api(
       'get',

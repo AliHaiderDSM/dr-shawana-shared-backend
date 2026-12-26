@@ -276,6 +276,9 @@ export const appointmentSummarySchema = registry.register(
     appointments: z.number().int().openapi({ description: 'Main appointments, repeats left out' }),
     repeats: z.number().int().openapi({ description: 'Repeat visits like APP#4.1' }),
     newPatients: z.number().int().openapi({ description: 'Patients whose first visit falls in the period' }),
+    patientsSeen: z.number().int().openapi({
+      description: 'Different patients among these appointments, repeats included (each patient once)',
+    }),
   }),
 );
 

@@ -760,7 +760,8 @@ export const appointmentsService = {
                   SELECT 1 FROM appointments e
                    WHERE e.patient_id = a.patient_id AND e.deleted_at IS NULL AND e.status <> 'cancelled'
                      AND $1::date IS NOT NULL AND e.date < $1::date)
-              )::int AS "newPatients"
+              )::int AS "newPatients",
+              COUNT(DISTINCT a.patient_id)::int AS "patientsSeen"
          FROM appointments a
          JOIN patients p ON p.id = a.patient_id
         WHERE a.deleted_at IS NULL AND a.branch_id = $3
@@ -769,8 +770,8 @@ export const appointmentsService = {
           AND ($4::uuid IS NULL OR a.doctor_id = $4::uuid)
           ${where.map((w) => `AND ${w}`).join(' ')}`,
       params,
-    )) as { appointments: number; repeats: number; newPatients: number }[];
-    return row ?? { appointments: 0, repeats: 0, newPatients: 0 };
+    )) as { appointments: number; repeats: number; newPatients: number; patientsSeen: number }[];
+    return row ?? { appointments: 0, repeats: 0, newPatients: 0, patientsSeen: 0 };
   },
 
   get: (viewer: Viewer, id: string) => loadDetail(viewer, id),
