@@ -501,6 +501,57 @@ describe('consultations and clinical records', () => {
       });
       expect(cleared.body.data.category).toBeNull();
     });
+
+    it('sets patient flags: loyal, affordability and financial assistance', async () => {
+      const flags = (body: object) =>
+        api('patch', `/branch/consultations/${consultationId}/flags`, doctorUser).send(body);
+      const start = await api('get', `/branch/consultations/${consultationId}`, doctorUser);
+      expect(start.body.data.flags).toEqual({
+        loyalPatient: false,
+        affordability: null,
+        unaffordableItem: null,
+        financialAssistance: null,
+      });
+      expect((await flags({})).status).toBe(400);
+      expect((await flags({ unaffordableItem: 'skincare' })).status).toBe(400);
+      expect((await flags({ financialAssistance: 'off_75' })).status).toBe(400);
+
+      const set = await flags({
+        loyalPatient: true,
+        affordability: 'unable_to_afford',
+        unaffordableItem: 'skincare',
+        financialAssistance: 'off_25',
+      });
+      expect(set.status).toBe(200);
+      expect(set.body.data.flags).toEqual({
+        loyalPatient: true,
+        affordability: 'unable_to_afford',
+        unaffordableItem: 'skincare',
+        financialAssistance: 'off_25',
+      });
+      expect((await flags({ unaffordableItem: 'medication' })).body.data.flags.unaffordableItem).toBe(
+        'medication',
+      );
+      const limited = await flags({ affordability: 'limited_budget' });
+      expect(limited.body.data.flags).toMatchObject({
+        loyalPatient: true,
+        affordability: 'limited_budget',
+        unaffordableItem: null,
+        financialAssistance: 'off_25',
+      });
+      const cleared = await flags({ loyalPatient: false, affordability: null, financialAssistance: null });
+      expect(cleared.body.data.flags).toEqual({
+        loyalPatient: false,
+        affordability: null,
+        unaffordableItem: null,
+        financialAssistance: null,
+      });
+      const [audit] = (await AppDataSource.query(
+        `SELECT COUNT(*)::int AS count FROM audit_logs WHERE entity = 'consultation' AND action = 'flags' AND entity_id = $1`,
+        [consultationId],
+      )) as { count: number }[];
+      expect(audit!.count).toBe(4);
+    });
   });
 
   describe('blood work, BHRT and medical records', () => {

@@ -13,9 +13,12 @@ import { listQuerySchema } from '../../lib/pagination';
 import { dateInput } from '../../lib/validation';
 import { SECTION_KEYS } from './consultation-section.entity';
 import {
+  AFFORDABILITY_LEVELS,
   CONSULTATION_CATEGORIES,
   CONSULTATION_STATUSES,
+  FINANCIAL_ASSISTANCE_LEVELS,
   STORED_CONSULTATION_CATEGORIES,
+  UNAFFORDABLE_ITEMS,
 } from './consultation.entity';
 import { SECTION_SCHEMAS } from './section-schemas';
 
@@ -37,6 +40,35 @@ export const consultationCategorySchema = registry.register(
   'ConsultationCategoryChange',
   z.object({ category: z.enum(CONSULTATION_CATEGORIES).nullable() }),
 );
+
+const patientFlagFields = {
+  loyalPatient: z.boolean(),
+  affordability: z.enum(AFFORDABILITY_LEVELS).nullable().openapi({ description: 'Treatment affordability' }),
+  unaffordableItem: z.enum(UNAFFORDABLE_ITEMS).nullable().openapi({
+    description: 'What the patient cannot afford; only with affordability unable_to_afford',
+  }),
+  financialAssistance: z.enum(FINANCIAL_ASSISTANCE_LEVELS).nullable().openapi({
+    description: 'Financial assistance level (25% off, 50% off or complimentary); null when not eligible',
+  }),
+};
+
+export const patientFlagsSchema = registry.register('ConsultationPatientFlags', z.object(patientFlagFields));
+
+export const patientFlagsChangeSchema = registry.register(
+  'ConsultationPatientFlagsChange',
+  z
+    .object({
+      loyalPatient: patientFlagFields.loyalPatient.optional(),
+      affordability: patientFlagFields.affordability.optional(),
+      unaffordableItem: patientFlagFields.unaffordableItem.optional(),
+      financialAssistance: patientFlagFields.financialAssistance.optional(),
+    })
+    .refine((v) => Object.values(v).some((value) => value !== undefined), {
+      message: 'Send at least one flag',
+    }),
+);
+
+export type PatientFlagsChange = z.output<typeof patientFlagsChangeSchema>;
 
 export type ConsultationListQuery = z.output<typeof consultationListQuerySchema>;
 
@@ -65,6 +97,7 @@ const consultationSummarySchema = z.object({
   branchId: z.uuid(),
   status: z.enum(CONSULTATION_STATUSES),
   category: z.enum(STORED_CONSULTATION_CATEGORIES).nullable(),
+  flags: patientFlagsSchema,
   appointmentId: z.uuid(),
   appointment: z
     .object({
@@ -247,6 +280,16 @@ registry.registerPath({
   path: '/branch/consultations/{id}/category',
   summary: 'Set the visit category (celebrity, male patient, VIP, …) or clear it',
   request: { ...byId, body: jsonContent(consultationCategorySchema) },
+  responses: { 200: detail('Updated'), ...errorResponses },
+});
+
+registry.registerPath({
+  ...common,
+  method: 'patch',
+  path: '/branch/consultations/{id}/flags',
+  summary:
+    'Set patient flags: Loyal Patient, treatment affordability (with what the patient cannot afford) and financial assistance level. Send only what changes; choosing another affordability clears unaffordableItem.',
+  request: { ...byId, body: jsonContent(patientFlagsChangeSchema) },
   responses: { 200: detail('Updated'), ...errorResponses },
 });
 

@@ -10404,6 +10404,108 @@
           "category"
         ]
       },
+      "ConsultationPatientFlags": {
+        "type": "object",
+        "properties": {
+          "loyalPatient": {
+            "type": "boolean"
+          },
+          "affordability": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "no_budget_constraints",
+              "limited_budget",
+              "unable_to_afford",
+              null
+            ],
+            "description": "Treatment affordability"
+          },
+          "unaffordableItem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "medication",
+              "follow_up_appointment",
+              "skincare",
+              "supplements",
+              null
+            ],
+            "description": "What the patient cannot afford; only with affordability unable_to_afford"
+          },
+          "financialAssistance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "off_25",
+              "off_50",
+              "complimentary",
+              null
+            ],
+            "description": "Financial assistance level (25% off, 50% off or complimentary); null when not eligible"
+          }
+        },
+        "required": [
+          "loyalPatient",
+          "affordability",
+          "unaffordableItem",
+          "financialAssistance"
+        ]
+      },
+      "ConsultationPatientFlagsChange": {
+        "type": "object",
+        "properties": {
+          "loyalPatient": {
+            "type": "boolean"
+          },
+          "affordability": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "no_budget_constraints",
+              "limited_budget",
+              "unable_to_afford",
+              null
+            ],
+            "description": "Treatment affordability"
+          },
+          "unaffordableItem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "medication",
+              "follow_up_appointment",
+              "skincare",
+              "supplements",
+              null
+            ],
+            "description": "What the patient cannot afford; only with affordability unable_to_afford"
+          },
+          "financialAssistance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "off_25",
+              "off_50",
+              "complimentary",
+              null
+            ],
+            "description": "Financial assistance level (25% off, 50% off or complimentary); null when not eligible"
+          }
+        }
+      },
       "Consultation": {
         "type": "object",
         "properties": {
@@ -10442,6 +10544,9 @@
               "follow_up",
               null
             ]
+          },
+          "flags": {
+            "$ref": "#/components/schemas/ConsultationPatientFlags"
           },
           "appointmentId": {
             "type": "string",
@@ -11195,6 +11300,7 @@
           "branchId",
           "status",
           "category",
+          "flags",
           "appointmentId",
           "appointment",
           "patientId",
@@ -13815,6 +13921,9 @@
               null
             ]
           },
+          "flags": {
+            "$ref": "#/components/schemas/ConsultationPatientFlags"
+          },
           "appointmentId": {
             "type": "string",
             "format": "uuid"
@@ -14132,6 +14241,7 @@
           "branchId",
           "status",
           "category",
+          "flags",
           "appointmentId",
           "appointment",
           "patientId",
@@ -55175,6 +55285,9 @@
                               null
                             ]
                           },
+                          "flags": {
+                            "$ref": "#/components/schemas/ConsultationPatientFlags"
+                          },
                           "appointmentId": {
                             "type": "string",
                             "format": "uuid"
@@ -55309,6 +55422,7 @@
                           "branchId",
                           "status",
                           "category",
+                          "flags",
                           "appointmentId",
                           "appointment",
                           "patientId",
@@ -55967,6 +56081,118 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ConsultationCategoryChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Consultation"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/consultations/{id}/flags": {
+      "patch": {
+        "tags": [
+          "Consultations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Set patient flags: Loyal Patient, treatment affordability (with what the patient cannot afford) and financial assistance level. Send only what changes; choosing another affordability clears unaffordableItem.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultationPatientFlagsChange"
               }
             }
           }

@@ -9,6 +9,7 @@ import { validate, validBody, validParams, validQuery } from '../../middleware/v
 import { doctorsService } from '../doctors/doctors.service';
 import {
   consultationCategorySchema,
+  patientFlagsChangeSchema,
   consultationListQuerySchema,
   consultationStatusSchema,
   sectionParamsSchema,
@@ -131,6 +132,23 @@ consultationsRouter.post(
     sendOk(
       res,
       await consultationsService.setCategory(actorFrom(req), await viewerOf(req), idOf(req), category),
+    );
+  },
+);
+
+consultationsRouter.patch(
+  `${path}/:id/flags`,
+  can('update'),
+  validate({ params: idParamsSchema, body: patientFlagsChangeSchema }),
+  async (req, res) => {
+    sendOk(
+      res,
+      await consultationsService.setFlags(
+        actorFrom(req),
+        await viewerOf(req),
+        idOf(req),
+        validBody(req, patientFlagsChangeSchema),
+      ),
     );
   },
 );

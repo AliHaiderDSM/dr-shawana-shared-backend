@@ -13,12 +13,8 @@ import { patientsService } from '../patients/patients.service';
 import { type Patient } from '../patients/patient.entity';
 import { phoneLike } from '../patients/phone';
 import { ConsultationSection, SECTION_KEYS, type SectionKey } from './consultation-section.entity';
-import {
-  Consultation,
-  type ConsultationCategory,
-  type ConsultationStatus,
-} from './consultation.entity';
-import { type ConsultationListQuery } from './consultations.schemas';
+import { Consultation, type ConsultationCategory, type ConsultationStatus } from './consultation.entity';
+import { type ConsultationListQuery, type PatientFlagsChange } from './consultations.schemas';
 import {
   bmiOf,
   MRS_ITEMS,
@@ -122,6 +118,12 @@ function toSummary(c: Consultation) {
     branchId: c.branchId,
     status: c.status,
     category: c.category,
+    flags: {
+      loyalPatient: c.loyalPatient,
+      affordability: c.affordability,
+      unaffordableItem: c.unaffordableItem,
+      financialAssistance: c.financialAssistance,
+    },
     appointmentId: c.appointmentId,
     appointment: c.appointment
       ? {
@@ -563,6 +565,51 @@ export const consultationsService = {
           entityId: id,
           before: { category: before },
           after: { category },
+        },
+        em,
+      );
+      return toDetail(viewer, id, em);
+    });
+  },
+
+  async setFlags(actor: Actor, viewer: Viewer, id: string, input: PatientFlagsChange) {
+    return withTransaction(async (em) => {
+      const consultation = await getConsultation(viewer, id, em);
+      const flagsOf = (c: Consultation) => ({
+        loyalPatient: c.loyalPatient,
+        affordability: c.affordability,
+        unaffordableItem: c.unaffordableItem,
+        financialAssistance: c.financialAssistance,
+      });
+      const before = flagsOf(consultation);
+      if (input.loyalPatient !== undefined) consultation.loyalPatient = input.loyalPatient;
+      if (input.affordability !== undefined) {
+        consultation.affordability = input.affordability;
+        if (input.affordability !== 'unable_to_afford') consultation.unaffordableItem = null;
+      }
+      if (input.unaffordableItem !== undefined) {
+        if (input.unaffordableItem && consultation.affordability !== 'unable_to_afford')
+          throw AppError.badRequest('Choose Unable to Afford first', {
+            unaffordableItem: 'Choose Unable to Afford first',
+          });
+        consultation.unaffordableItem = input.unaffordableItem;
+      }
+      if (input.financialAssistance !== undefined)
+        consultation.financialAssistance = input.financialAssistance;
+      consultation.updatedBy = actor.userId;
+      delete consultation.patient;
+      delete consultation.doctor;
+      delete consultation.appointment;
+      await consultations.save(consultation, em);
+      await auditService.record(
+        {
+          actor,
+          branchId: viewer.branchId,
+          action: 'flags',
+          entity: 'consultation',
+          entityId: id,
+          before,
+          after: flagsOf(consultation),
         },
         em,
       );

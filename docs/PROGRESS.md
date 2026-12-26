@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Appointment date filter on Follow-up Patients, chat filter chips in the doctor app (2026-12-24)
+
+- `GET /branch/prescriptions/follow-ups` gets `appointmentFrom` / `appointmentTo` on the next appointment date. Dashboard Follow-up Patients has an "Any appointment date" picker next to the follow up date one; both pickers have quick ranges (Today, This/Next/Last week, This/Next/Last month; weeks start on Monday). `DateRangePicker` and `DateRangeFilter` take `presets`.
+- Doctor app Messages: WhatsApp Business style chips above the chats: All, Unread (with count) and one chip per doctor tag (colour dot). They filter the list on the phone; the Archived row hides while a filter is on.
+
 ## Top products: every product for Day, list fills the card (2026-12-24)
 
 - `GET /branch/dashboard/top-products?range=today` no longer stops at six; it lists every product sold that day or day range, like month and year.
