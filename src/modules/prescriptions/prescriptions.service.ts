@@ -11,7 +11,12 @@ import { BUCKETS, createSignedUrl } from '../../lib/storage';
 import { today } from '../../lib/validation';
 import { auditService } from '../audit/audit.service';
 import { companyService } from '../company/company.service';
-import { Consultation } from '../consultations/consultation.entity';
+import {
+  Consultation,
+  type Affordability,
+  type FinancialAssistance,
+  type UnaffordableItem,
+} from '../consultations/consultation.entity';
 import { Doctor } from '../doctors/doctor.entity';
 import { type Viewer } from '../doctors/doctors.service';
 import { patientsService } from '../patients/patients.service';
@@ -355,6 +360,25 @@ const FOLLOW_UP_SORT: Record<string, string> = {
   '-lastMessageAt': 'lm.at DESC NULLS LAST, p.name ASC',
 };
 
+const LATEST_FLAGS = `
+  SELECT c.loyal_patient, c.affordability, c.unaffordable_item, c.financial_assistance
+    FROM consultations c
+   WHERE c.patient_id = l.patient_id AND c.branch_id = l.branch_id AND c.deleted_at IS NULL
+   ORDER BY c.created_at DESC
+   LIMIT 1`;
+
+function flagFilter(flag: string, add: (value: unknown) => string) {
+  if (flag === 'loyal_patient') return 'COALESCE(fl.loyal_patient, false)';
+  if (flag === 'financial_assistance') return 'fl.financial_assistance IS NOT NULL';
+  const [kind, value] = flag.split(':');
+  const column = {
+    financial_assistance: 'financial_assistance',
+    affordability: 'affordability',
+    unaffordable: 'unaffordable_item',
+  }[kind as 'financial_assistance' | 'affordability' | 'unaffordable'];
+  return `fl.${column} = ${add(value)}`;
+}
+
 const LAST_PATIENT_MESSAGE = `
   SELECT MAX(m.created_at) AS at
     FROM chat_conversations cc
@@ -387,6 +411,7 @@ export const prescriptionsService = {
     if (query.appointment === 'not_booked') where.push('n.id IS NULL');
     if (query.appointment === 'visited') where.push("n.status = 'completed'");
     if (query.app) where.push(`${appStatusSql('l.patient_id', 'acc')} = ${add(query.app)}`);
+    if (query.flag) where.push(flagFilter(query.flag, add));
     if (query.lastMessage === 'today')
       where.push(`lm.at >= (${add(today())}::date::timestamp AT TIME ZONE ${add(region.timeZone)})`);
     if (query.lastMessage === 'week') where.push(`lm.at >= now() - interval '7 days'`);
@@ -419,6 +444,7 @@ export const prescriptionsService = {
       LEFT JOIN LATERAL (${latestBasicInfo('husbandOccupation')}) h ON true
       LEFT JOIN patient_accounts acc ON acc.patient_id = l.patient_id
       LEFT JOIN LATERAL (${LAST_PATIENT_MESSAGE}) lm ON true
+      LEFT JOIN LATERAL (${LATEST_FLAGS}) fl ON true
       WHERE ${where.join(' AND ')}`;
     const [counted] = (await AppDataSource.query(`SELECT COUNT(*)::int AS count ${from}`, params)) as {
       count: number;
@@ -437,7 +463,9 @@ export const prescriptionsService = {
               b.id AS "branchId", b.code AS "branchCode", b.name AS "branchName",
               n.id AS "nextId", to_char(n.date, 'YYYY-MM-DD') AS "nextDate", to_char(n.time_from, 'HH24:MI') AS "nextTime",
               n.status::text AS "nextStatus", ${appStatusSql('l.patient_id', 'acc')} AS "appStatus",
-              acc.last_login_at AS "lastLoginAt", lm.at AS "lastMessageAt"
+              acc.last_login_at AS "lastLoginAt", lm.at AS "lastMessageAt",
+              COALESCE(fl.loyal_patient, false) AS "loyalPatient", fl.affordability,
+              fl.unaffordable_item AS "unaffordableItem", fl.financial_assistance AS "financialAssistance"
        ${from}
        ORDER BY ${FOLLOW_UP_SORT[query.sort] ?? FOLLOW_UP_SORT.followupDate}
        LIMIT ${limit} OFFSET ${offset}`,
@@ -469,6 +497,12 @@ export const prescriptionsService = {
           app: {
             status: String(r.appStatus) as AppAccess['status'],
             lastLoginAt: r.lastLoginAt ? new Date(r.lastLoginAt).toISOString() : null,
+          },
+          flags: {
+            loyalPatient: Boolean(r.loyalPatient),
+            affordability: (r.affordability ?? null) as Affordability | null,
+            unaffordableItem: (r.unaffordableItem ?? null) as UnaffordableItem | null,
+            financialAssistance: (r.financialAssistance ?? null) as FinancialAssistance | null,
           },
           lastMessageAt: r.lastMessageAt ? new Date(r.lastMessageAt).toISOString() : null,
         },

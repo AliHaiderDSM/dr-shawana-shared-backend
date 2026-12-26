@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Patient flags on the consultation (2026-12-26)
+
+- Migration `ConsultationPatientFlags` adds `consultations.loyal_patient`, `affordability`, `unaffordable_item` and `financial_assistance` with CHECK constraints (`unaffordable_item` only with `unable_to_afford`).
+- `PATCH /branch/consultations/:id/flags` sets them; consultations return `flags`. Test: `consultations.test.ts`.
+- Dashboard consultation (Basic information): the "Patient Flags" row has Loyal Patient and Financial Assistance Eligible (the old Celebrity, VIP, … chips are no longer shown; stored categories stay for Patient Activity); Treatment Affordability chips (No Budget Constraints, Limited Budget, Unable to Afford), where Unable to Afford opens four radio options (Medication, Follow-up Appointment, Skincare, Supplements). Financial Assistance Eligible opens 25% Off, 50% Off and 100% Eligible (Complimentary). Every click saves at once.
+
 ## Appointment date filter on Follow-up Patients, chat filter chips in the doctor app (2026-12-24)
 
 - `GET /branch/prescriptions/follow-ups` gets `appointmentFrom` / `appointmentTo` on the next appointment date. Dashboard Follow-up Patients has an "Any appointment date" picker next to the follow up date one; both pickers have quick ranges (Today, This/Next/Last week, This/Next/Last month; weeks start on Monday). `DateRangePicker` and `DateRangeFilter` take `presets`.

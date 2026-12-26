@@ -16655,6 +16655,58 @@
                 ],
                 "description": "Whether the patient uses the patient app"
               },
+              "flags": {
+                "type": "object",
+                "properties": {
+                  "loyalPatient": {
+                    "type": "boolean"
+                  },
+                  "affordability": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "no_budget_constraints",
+                      "limited_budget",
+                      "unable_to_afford",
+                      null
+                    ]
+                  },
+                  "unaffordableItem": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "medication",
+                      "follow_up_appointment",
+                      "skincare",
+                      "supplements",
+                      null
+                    ]
+                  },
+                  "financialAssistance": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "off_25",
+                      "off_50",
+                      "complimentary",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "loyalPatient",
+                  "affordability",
+                  "unaffordableItem",
+                  "financialAssistance"
+                ],
+                "description": "Patient flags from the latest consultation in this branch"
+              },
               "lastMessageAt": {
                 "type": [
                   "string",
@@ -16673,6 +16725,7 @@
               "occupation",
               "husbandOccupation",
               "app",
+              "flags",
               "lastMessageAt"
             ]
           },
@@ -61472,6 +61525,30 @@
             "required": false,
             "description": "active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off",
             "name": "app",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "loyal_patient",
+                "financial_assistance",
+                "financial_assistance:off_25",
+                "financial_assistance:off_50",
+                "financial_assistance:complimentary",
+                "affordability:no_budget_constraints",
+                "affordability:limited_budget",
+                "affordability:unable_to_afford",
+                "unaffordable:medication",
+                "unaffordable:follow_up_appointment",
+                "unaffordable:skincare",
+                "unaffordable:supplements"
+              ],
+              "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>"
+            },
+            "required": false,
+            "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>",
+            "name": "flag",
             "in": "query"
           },
           {

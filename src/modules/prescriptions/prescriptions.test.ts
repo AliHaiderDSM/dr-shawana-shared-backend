@@ -410,6 +410,47 @@ describe('prescriptions', () => {
       expect(await followUps(doctorUser, '?lastMessage=today')).toHaveLength(1);
       expect(await followUps(doctorUser, '?lastMessage=week')).toHaveLength(1);
       expect(await followUps(doctorUser, '?lastMessage=older')).toHaveLength(0);
+
+      expect(row.patient.flags).toEqual({
+        loyalPatient: false,
+        affordability: null,
+        unaffordableItem: null,
+        financialAssistance: null,
+      });
+      expect(await followUps(doctorUser, '?flag=loyal_patient')).toHaveLength(0);
+      await AppDataSource.query(
+        `UPDATE consultations SET loyal_patient = true, affordability = 'unable_to_afford',
+           unaffordable_item = 'skincare', financial_assistance = 'off_50' WHERE patient_id = $1`,
+        [rowPatient],
+      );
+      for (const flag of [
+        'loyal_patient',
+        'financial_assistance',
+        'financial_assistance:off_50',
+        'affordability:unable_to_afford',
+        'unaffordable:skincare',
+      ])
+        expect(await followUps(doctorUser, `?flag=${flag}`)).toHaveLength(1);
+      for (const flag of [
+        'financial_assistance:off_25',
+        'affordability:limited_budget',
+        'unaffordable:medication',
+      ])
+        expect(await followUps(doctorUser, `?flag=${flag}`)).toHaveLength(0);
+      expect((await api('get', '/branch/prescriptions/follow-ups?flag=vip', doctorUser)).status).toBe(400);
+      expect(
+        (await api('get', '/branch/prescriptions/follow-ups', doctorUser)).body.data[0].patient.flags,
+      ).toEqual({
+        loyalPatient: true,
+        affordability: 'unable_to_afford',
+        unaffordableItem: 'skincare',
+        financialAssistance: 'off_50',
+      });
+      await AppDataSource.query(
+        `UPDATE consultations SET loyal_patient = false, affordability = NULL, unaffordable_item = NULL,
+           financial_assistance = NULL WHERE patient_id = $1`,
+        [rowPatient],
+      );
       const latest = (await api('get', '/branch/prescriptions/follow-ups?sort=-lastMessageAt', doctorUser))
         .body.data[0];
       expect(latest.patient.app.status).toBe('active');

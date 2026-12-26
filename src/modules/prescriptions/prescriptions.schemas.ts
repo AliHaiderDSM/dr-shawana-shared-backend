@@ -14,6 +14,11 @@ import { atLeastOneField, dateInput, optionalText, optionalUuid, requiredText } 
 import { PRESCRIPTION_CATEGORIES } from './prescription-catalog-item.entity';
 import { FOLLOWUP_CHANGE_SOURCES, TEMPLATE_VERSIONS } from './prescription.entity';
 import { APP_ACCESS_STATUSES } from '../patient-app/app-access';
+import {
+  AFFORDABILITY_LEVELS,
+  FINANCIAL_ASSISTANCE_LEVELS,
+  UNAFFORDABLE_ITEMS,
+} from '../consultations/consultation.entity';
 
 export const followupChangeSchema = registry.register(
   'FollowupChange',
@@ -128,6 +133,13 @@ export const FOLLOW_UP_STATES = ['upcoming', 'overdue', 'not_booked', 'booked', 
 
 export const FOLLOW_UP_APPOINTMENTS = ['booked', 'not_booked', 'visited'] as const;
 export const LAST_MESSAGE_WINDOWS = ['today', 'week', 'month', 'older', 'never'] as const;
+export const FOLLOW_UP_FLAGS = [
+  'loyal_patient',
+  'financial_assistance',
+  ...FINANCIAL_ASSISTANCE_LEVELS.map((level) => `financial_assistance:${level}` as const),
+  ...AFFORDABILITY_LEVELS.map((level) => `affordability:${level}` as const),
+  ...UNAFFORDABLE_ITEMS.map((item) => `unaffordable:${item}` as const),
+] as const;
 
 export const followUpListQuerySchema = listQuerySchema(
   ['followupDate', 'date', 'lastMessageAt'],
@@ -162,6 +174,10 @@ export const followUpListQuerySchema = listQuerySchema(
     description:
       'active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off',
   }),
+  flag: z.enum(FOLLOW_UP_FLAGS).optional().openapi({
+    description:
+      'Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>',
+  }),
   lastMessage: z.enum(LAST_MESSAGE_WINDOWS).optional().openapi({
     description:
       'When the patient last wrote in chat (to any doctor): today, week (last 7 days), month (last 30 days), older (more than 30 days ago) or never',
@@ -191,6 +207,14 @@ export const followUpSchema = registry.register(
       app: z
         .object({ status: z.enum(APP_ACCESS_STATUSES), lastLoginAt: z.iso.datetime().nullable() })
         .openapi({ description: 'Whether the patient uses the patient app' }),
+      flags: z
+        .object({
+          loyalPatient: z.boolean(),
+          affordability: z.enum(AFFORDABILITY_LEVELS).nullable(),
+          unaffordableItem: z.enum(UNAFFORDABLE_ITEMS).nullable(),
+          financialAssistance: z.enum(FINANCIAL_ASSISTANCE_LEVELS).nullable(),
+        })
+        .openapi({ description: 'Patient flags from the latest consultation in this branch' }),
       lastMessageAt: z.iso
         .datetime()
         .nullable()
