@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Patient flag filter on Follow-up Patients (2026-12-26)
+
+- `GET /branch/prescriptions/follow-ups?flag=` filters by the patient flags of the latest consultation in the branch (Loyal Patient, Financial Assistance any or per level, each affordability, each Unable to Afford item); rows carry `patient.flags`. Test: `prescriptions.test.ts`.
+- Dashboard Follow-up Patients: "Any patient flag" searchable filter with every option, and a Patient flags column. Labels live in `consultations/patient-flag-options.ts`, shared with the consultation screen.
+
 ## Patient flags on the consultation (2026-12-26)
 
 - Migration `ConsultationPatientFlags` adds `consultations.loyal_patient`, `affordability`, `unaffordable_item` and `financial_assistance` with CHECK constraints (`unaffordable_item` only with `unable_to_afford`).
