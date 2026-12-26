@@ -22,6 +22,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Last visit date filter on Follow-up Patients (2026-12-26)
+
+- `GET /branch/prescriptions/follow-ups` takes `visitFrom` / `visitTo` on the last visit (date of the latest prescription). Dashboard: "Any last visit date" picker with quick ranges; the appointment one is now labelled "Any next appointment date" (it filters the next booked appointment, so Not booked rows never match it). Test: `prescriptions.test.ts`.
+
 ## Patients seen card on Appointments (2026-12-26)
 
 - `GET /branch/appointments/summary` (and the admin one) also returns `patientsSeen`: different patients among the filtered appointments, repeats included, each patient once. Dashboard Appointments shows it as a fourth card. Test: `appointment-repeats.test.ts`.
@@ -29,7 +33,7 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 ## Patient flag filter on Follow-up Patients (2026-12-26)
 
 - `GET /branch/prescriptions/follow-ups?flag=` filters by the patient flags of the latest consultation in the branch (Loyal Patient, Financial Assistance any or per level, each affordability, each Unable to Afford item); rows carry `patient.flags`. Test: `prescriptions.test.ts`.
-- Dashboard Follow-up Patients: "Any patient flag" searchable filter with every option, and a Patient flags column. Labels live in `consultations/patient-flag-options.ts`, shared with the consultation screen.
+- Dashboard Follow-up Patients: "Any patient flag" filter with the main flags (Loyal Patient, Financial Assistance, No Budget Constraints, Limited Budget, Unable to Afford); choosing Financial Assistance or Unable to Afford shows a second filter with its levels or items. Plus a Patient flags column. Labels live in `consultations/patient-flag-options.ts`, shared with the consultation screen.
 
 ## Patient flags on the consultation (2026-12-26)
 

@@ -160,6 +160,12 @@ export const followUpListQuerySchema = listQuerySchema(
     .max(150)
     .optional()
     .openapi({ description: "Husband's occupation, any case" }),
+  visitFrom: dateInput
+    .optional()
+    .openapi({ description: 'Last visit (the latest prescription date) on or after this date' }),
+  visitTo: dateInput
+    .optional()
+    .openapi({ description: 'Last visit (the latest prescription date) on or before this date' }),
   appointmentFrom: dateInput
     .optional()
     .openapi({ description: 'Next appointment on or after this date (hides rows without one)' }),

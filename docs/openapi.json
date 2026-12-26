@@ -61482,6 +61482,30 @@
               "type": "string",
               "format": "date",
               "example": "2026-09-30",
+              "description": "Last visit (the latest prescription date) on or after this date"
+            },
+            "required": false,
+            "description": "Last visit (the latest prescription date) on or after this date",
+            "name": "visitFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Last visit (the latest prescription date) on or before this date"
+            },
+            "required": false,
+            "description": "Last visit (the latest prescription date) on or before this date",
+            "name": "visitTo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
               "description": "Next appointment on or after this date (hides rows without one)"
             },
             "required": false,

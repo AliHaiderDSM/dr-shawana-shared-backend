@@ -405,6 +405,8 @@ export const prescriptionsService = {
     if (query.city) where.push(`p.city ILIKE ${add(`%${escapeLike(query.city)}%`)}`);
     if (query.occupation) where.push(`lower(o.occupation) = lower(${add(query.occupation)})`);
     if (query.husbandOccupation) where.push(`lower(h.occupation) = lower(${add(query.husbandOccupation)})`);
+    if (query.visitFrom) where.push(`l.date >= ${add(query.visitFrom)}::date`);
+    if (query.visitTo) where.push(`l.date <= ${add(query.visitTo)}::date`);
     if (query.appointmentFrom) where.push(`n.date >= ${add(query.appointmentFrom)}::date`);
     if (query.appointmentTo) where.push(`n.date <= ${add(query.appointmentTo)}::date`);
     if (query.appointment === 'booked') where.push("n.id IS NOT NULL AND n.status <> 'completed'");
