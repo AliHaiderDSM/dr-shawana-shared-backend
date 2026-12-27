@@ -84,3 +84,15 @@ registry.registerPath({
     ...errorResponses,
   },
 });
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/patient-activity/{patientId}',
+  summary: 'A patient appointments and sales in this branch (a doctor sees only their own appointments)',
+  request: { params: patientActivityParamsSchema, query: patientActivityQuerySchema },
+  responses: {
+    200: { description: 'Activity', ...jsonContent(dataEnvelope(patientActivitySchema)) },
+    ...errorResponses,
+  },
+});

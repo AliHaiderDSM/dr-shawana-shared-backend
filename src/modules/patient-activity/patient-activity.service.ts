@@ -35,6 +35,11 @@ interface SaleRow {
   branchCode: string;
 }
 
+export interface ActivityScope {
+  branchId: string;
+  doctorId: string | null;
+}
+
 export const patientActivityService = {
   async search(term?: string) {
     const trimmed = term?.trim();
@@ -55,8 +60,10 @@ export const patientActivityService = {
     ) as Promise<{ id: string; patientNo: number; name: string; phone: string; city: string }[]>;
   },
 
-  async activity(patientId: string, category?: StoredConsultationCategory) {
+  async activity(patientId: string, category?: StoredConsultationCategory, scope?: ActivityScope) {
     const patient = await patientsService.get(patientId);
+    const branchId = scope?.branchId ?? null;
+    const doctorId = scope?.doctorId ?? null;
     const [appointments, sales, counts] = await Promise.all([
       AppDataSource.query(
         `SELECT a.id, a.appointment_no AS "appointmentNo", a.repeat_no AS "repeatNo",
@@ -70,8 +77,10 @@ export const patientActivityService = {
            LEFT JOIN consultations c ON c.appointment_id = a.id AND c.deleted_at IS NULL
           WHERE a.patient_id = $1 AND a.deleted_at IS NULL
             AND ($2::text IS NULL OR c.category = $2)
+            AND ($3::uuid IS NULL OR a.branch_id = $3)
+            AND ($4::uuid IS NULL OR a.doctor_id = $4)
           ORDER BY a.date DESC, a.time_from DESC`,
-        [patientId, category ?? null],
+        [patientId, category ?? null, branchId, doctorId],
       ) as Promise<AppointmentRow[]>,
       AppDataSource.query(
         `SELECT s.id, s.invoice_no AS "invoiceNo", s.sale_type::text AS "saleType",
@@ -80,16 +89,19 @@ export const patientActivityService = {
                 s.remaining::text AS remaining, b.name AS "branchName", b.code AS "branchCode"
            FROM sales s JOIN branches b ON b.id = s.branch_id
           WHERE s.patient_id = $1 AND s.deleted_at IS NULL
+            AND ($2::uuid IS NULL OR s.branch_id = $2)
           ORDER BY s.date DESC, s.created_at DESC`,
-        [patientId],
+        [patientId, branchId],
       ) as Promise<SaleRow[]>,
       AppDataSource.query(
         `SELECT c.category, COUNT(*)::int AS count
            FROM appointments a
            JOIN consultations c ON c.appointment_id = a.id AND c.deleted_at IS NULL
           WHERE a.patient_id = $1 AND a.deleted_at IS NULL AND c.category IS NOT NULL
+            AND ($2::uuid IS NULL OR a.branch_id = $2)
+            AND ($3::uuid IS NULL OR a.doctor_id = $3)
           GROUP BY c.category`,
-        [patientId],
+        [patientId, branchId, doctorId],
       ) as Promise<{ category: string; count: number }[]>,
     ]);
 

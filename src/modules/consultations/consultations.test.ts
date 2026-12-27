@@ -496,6 +496,23 @@ describe('consultations and clinical records', () => {
 
       expect((await api('get', `/admin/patient-activity/${patientId}`, admin)).status).toBe(403);
 
+      const ids = (body: { data: { appointments: { id: string }[] } }) =>
+        body.data.appointments.map((a) => a.id);
+      const branchView = await api('get', `/branch/patient-activity/${patientId}`, frontDesk);
+      expect(branchView.status).toBe(200);
+      expect(ids(branchView.body)).toEqual(
+        expect.arrayContaining([newAppointmentId, otherDoctorAppointmentId]),
+      );
+      const doctorView = await api('get', `/branch/patient-activity/${patientId}`, doctorUser);
+      expect(doctorView.status).toBe(200);
+      expect(ids(doctorView.body)).toContain(newAppointmentId);
+      expect(ids(doctorView.body)).not.toContain(otherDoctorAppointmentId);
+      const otherBranch = await api('get', `/branch/patient-activity/${patientId}`, islamabadAdmin);
+      expect(otherBranch.status).toBe(200);
+      expect(otherBranch.body.data.appointments).toEqual([]);
+      expect(otherBranch.body.data.summary.appointments).toBe(0);
+      expect((await api('get', `/branch/patient-activity/${patientId}`, pharmacy)).status).toBe(403);
+
       const cleared = await api('post', `/branch/consultations/${consultationId}/category`, doctorUser).send({
         category: null,
       });

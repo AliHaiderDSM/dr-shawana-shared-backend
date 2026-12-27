@@ -22,6 +22,17 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Follow-up patient detail page (2026-12-27)
+
+- `GET /branch/patient-activity/:patientId` (`prescriptions.view` or `appointments.view`): a patient's appointments and sales in this branch, same shape as the super admin activity; a doctor sees only their own appointments. Test: `consultations.test.ts`.
+- Dashboard Follow-up Patients: a row click opens `/follow-ups/patients/:patientId` for every role (super admin: every branch through `/admin/patient-activity`; others: this branch). The appointments table there has no category chips. The patient name opens the patient profile. The Next appointment column and the next appointment date and "Any appointment" filters are removed. The shared view is `prescriptions/patient-activity-details.tsx`, so the Patient activity page can be removed later without breaking it.
+
+## "You:" on the last message in chat lists (2026-12-26)
+
+- Migration `ChatLastMessageSender` adds `chat_conversations.last_message_sender` (`patient` or `doctor`, CHECK), filled from each chat's latest message; every send stores it.
+- `lastMessageMine` (true when the reader sent the last message) on `GET /app/chats/doctors`, `GET /branch/chats`, `GET /doctor/home` chats and the doctor app patients list. Test: `chat.test.ts`.
+- Doctor app (Messages, Home), patient app Chats and dashboard Messages show "You: " before the preview of your own last message, and "You deleted this message" for your own deleted one; the other person's message shows as before.
+
 ## Last visit date filter on Follow-up Patients (2026-12-26)
 
 - `GET /branch/prescriptions/follow-ups` takes `visitFrom` / `visitTo` on the last visit (date of the latest prescription). Dashboard: "Any last visit date" picker with quick ranges; the appointment one is now labelled "Any next appointment date" (it filters the next booked appointment, so Not booked rows never match it). Test: `prescriptions.test.ts`.
@@ -111,7 +122,6 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 - Migration `FollowupChangeAndChatClear`: `prescriptions.followup_changed_at / _by / _via` (`dashboard` or `app`) and `chat_conversations.doctor_cleared_at`.
 - Changing `followupDate` on an existing prescription records who changed it, when, and from where. The dashboard (`PATCH /branch/prescriptions/:id`) counts as `dashboard`; the doctor app's `PUT /doctor/prescriptions/:id/follow-up` (own prescriptions only, not before the prescription date) counts as `app`. Prescriptions, follow-up rows and the doctor's patient file return `followupChange`.
 - `DELETE /branch/chats/:conversationId` (doctor only) deletes the chat for the doctor, like WhatsApp: it leaves the chat list, the home and the patient row's last message, and its messages are hidden from the doctor. The patient keeps every message and no file is removed. A new message brings the chat back with only the new messages.
-
 
 ## posSoft raw-material import (2026-11-24)
 
@@ -798,6 +808,7 @@ Patients can now send only photos (JPG, PNG, WebP) or voice notes (M4A/AAC/MP3/W
 - `POST /patient/auth/login` now takes phone + 6-digit clinic code (one use, 24 h, 5 wrong tries). `/patient/auth/activate` and `/patient/auth/change-password` are removed; no passwords are hashed or stored for patients (the `password_hash` column stays unused). A new code also re-enables access that was turned off.
 
 ## Dispatcher limits and stock out report (2026-10-13)
+
 - Stock out of the Super Admin stock: Warehouse Keeper only (the Super Admin no longer sends; 403 "Only the Warehouse Keeper sends stock out"). Tests send through a keeper.
 - Dispatcher, like Store Keeper, can be created only in the Dispatch Department (422 elsewhere). Existing dispatchers in other branches are not changed by this.
 
@@ -1152,7 +1163,7 @@ This is posSoft "Copy Link", made safe. posSoft's link carried only base64 of th
   - appointments;
   - prescriptions with their items;
   - blood work, BHRT and medical records.
-  The response carries `Cache-Control: no-store`. It leaves out internal ids, phone numbers and staff ids.
+    The response carries `Cache-Control: no-store`. It leaves out internal ids, phone numbers and staff ids.
 - `GET /public/patient-history/{token}/files/{fileId}` returns a 5-minute signed URL. It only works for a file that belongs to the linked patient.
 - A tampered or expired token returns 404 "This link is invalid or has expired".
 - The signing key comes from `PATIENT_LINK_SECRET`. If that is not set, it is derived from the service role key.
