@@ -318,6 +318,23 @@ describe('prescriptions', () => {
       expect(await followUps(admin, '?search=ayes')).toHaveLength(1);
       expect(await followUps(admin, '?search=nobody')).toHaveLength(0);
       expect(await followUps(islamabadAdmin)).toHaveLength(0);
+
+      const datedId = (
+        (await AppDataSource.query(`SELECT id FROM prescriptions WHERE followup_date = '2099-12-31'`)) as {
+          id: string;
+        }[]
+      )[0]?.id;
+      await AppDataSource.query('UPDATE prescriptions SET followup_date = NULL WHERE id = $1', [datedId]);
+      expect(await followUps(admin)).toHaveLength(0);
+      const undated = await followUps(admin, '?followup=no_date');
+      expect(undated).toHaveLength(1);
+      expect(undated[0]?.followupDate).toBeNull();
+      expect(await followUps(admin, '?followup=all')).toHaveLength(1);
+      expect(await followUps(admin, '?followup=with_date')).toHaveLength(0);
+      expect((await api('get', '/branch/prescriptions/follow-ups?followup=some', admin)).status).toBe(400);
+      await AppDataSource.query(`UPDATE prescriptions SET followup_date = '2099-12-31' WHERE id = $1`, [
+        datedId,
+      ]);
       const everyBranch = await followUps(superAdmin);
       expect(everyBranch).toHaveLength(1);
       expect(everyBranch[0]).toMatchObject({ branch: { id: lahoreId, code: 'LHR' } });

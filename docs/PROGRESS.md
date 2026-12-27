@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Follow-up Patients without a follow up date (2026-12-27)
+
+- `GET /branch/prescriptions/follow-ups?followup=` `with_date` (default, as before), `no_date` or `all`; `followupDate` is null for rows without one and sorts last. Test: `prescriptions.test.ts`.
+- Dashboard Follow-up Patients: new filter "With follow up date" (default) / "No follow up date" / "All patients". The Upcoming / Overdue status filter shows only with the default; rows without a date show a "No follow up date" badge.
+
 ## Follow-up patient detail page (2026-12-27)
 
 - `GET /branch/patient-activity/:patientId` (`prescriptions.view` or `appointments.view`): a patient's appointments and sales in this branch, same shape as the super admin activity; a doctor sees only their own appointments. Test: `consultations.test.ts`.

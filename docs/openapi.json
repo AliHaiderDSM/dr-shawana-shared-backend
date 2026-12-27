@@ -16598,8 +16598,12 @@
             "description": "Date of the prescription (the visit)"
           },
           "followupDate": {
-            "type": "string",
-            "format": "date"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "null when the prescription has no follow up date"
           },
           "followupChange": {
             "$ref": "#/components/schemas/FollowupChange"
@@ -61563,6 +61567,22 @@
             "required": false,
             "description": "upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)",
             "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "with_date",
+                "no_date",
+                "all"
+              ],
+              "default": "with_date",
+              "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both"
+            },
+            "required": false,
+            "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both",
+            "name": "followup",
             "in": "query"
           },
           {

@@ -352,8 +352,8 @@ interface FollowUpViewer {
 }
 
 const FOLLOW_UP_SORT: Record<string, string> = {
-  followupDate: 'l.followup_date ASC, p.name ASC',
-  '-followupDate': 'l.followup_date DESC, p.name ASC',
+  followupDate: 'l.followup_date ASC NULLS LAST, p.name ASC',
+  '-followupDate': 'l.followup_date DESC NULLS LAST, p.name ASC',
   date: 'l.date ASC, p.name ASC',
   '-date': 'l.date DESC, p.name ASC',
   lastMessageAt: 'lm.at ASC NULLS LAST, p.name ASC',
@@ -393,7 +393,9 @@ export const prescriptionsService = {
       return `$${params.length}`;
     };
     const own = viewer.doctorId ? `AND rx.doctor_id = ${add(viewer.doctorId)}` : '';
-    const where = ['l.followup_date IS NOT NULL'];
+    const where: string[] = [];
+    if (query.followup === 'with_date') where.push('l.followup_date IS NOT NULL');
+    if (query.followup === 'no_date') where.push('l.followup_date IS NULL');
     if (query.from) where.push(`l.followup_date >= ${add(query.from)}::date`);
     if (query.to) where.push(`l.followup_date <= ${add(query.to)}::date`);
     if (query.doctorId) where.push(`l.doctor_id = ${add(query.doctorId)}`);
@@ -447,7 +449,7 @@ export const prescriptionsService = {
       LEFT JOIN patient_accounts acc ON acc.patient_id = l.patient_id
       LEFT JOIN LATERAL (${LAST_PATIENT_MESSAGE}) lm ON true
       LEFT JOIN LATERAL (${LATEST_FLAGS}) fl ON true
-      WHERE ${where.join(' AND ')}`;
+      WHERE ${where.length ? where.join(' AND ') : 'true'}`;
     const [counted] = (await AppDataSource.query(`SELECT COUNT(*)::int AS count ${from}`, params)) as {
       count: number;
     }[];
@@ -479,7 +481,7 @@ export const prescriptionsService = {
         prescriptionNo: Number(r.prescriptionNo),
         consultationId: r.consultationId === null ? null : String(r.consultationId),
         date: String(r.date),
-        followupDate: String(r.followupDate),
+        followupDate: r.followupDate === null ? null : String(r.followupDate),
         followupChange:
           r.followupChangedVia && r.followupChangedAt
             ? {

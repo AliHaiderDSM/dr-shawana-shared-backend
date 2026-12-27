@@ -131,6 +131,8 @@ export const updatePrescriptionSchema = registry.register(
 
 export const FOLLOW_UP_STATES = ['upcoming', 'overdue', 'not_booked', 'booked', 'done'] as const;
 
+export const FOLLOW_UP_DATE_FILTERS = ['with_date', 'no_date', 'all'] as const;
+
 export const FOLLOW_UP_APPOINTMENTS = ['booked', 'not_booked', 'visited'] as const;
 export const LAST_MESSAGE_WINDOWS = ['today', 'week', 'month', 'older', 'never'] as const;
 export const FOLLOW_UP_FLAGS = [
@@ -151,6 +153,10 @@ export const followUpListQuerySchema = listQuerySchema(
   state: z.enum(FOLLOW_UP_STATES).optional().openapi({
     description:
       'upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)',
+  }),
+  followup: z.enum(FOLLOW_UP_DATE_FILTERS).default('with_date').openapi({
+    description:
+      'with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both',
   }),
   city: z.string().trim().max(100).optional().openapi({ description: 'Part of the patient city' }),
   occupation: z.string().trim().max(150).optional().openapi({ description: 'Occupation, any case' }),
@@ -197,7 +203,10 @@ export const followUpSchema = registry.register(
     prescriptionNo: z.number().int(),
     consultationId: z.uuid().nullable(),
     date: z.iso.date().openapi({ description: 'Date of the prescription (the visit)' }),
-    followupDate: z.iso.date(),
+    followupDate: z.iso
+      .date()
+      .nullable()
+      .openapi({ description: 'null when the prescription has no follow up date' }),
     followupChange: followupChangeSchema,
     patient: z.object({
       id: z.uuid(),
