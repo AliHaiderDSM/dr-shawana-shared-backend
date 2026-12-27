@@ -140,6 +140,7 @@ export const updatePrescriptionSchema = registry.register(
 export const FOLLOW_UP_STATES = ['upcoming', 'overdue', 'not_booked', 'booked', 'done'] as const;
 
 export const FOLLOW_UP_DATE_FILTERS = ['with_date', 'no_date', 'all'] as const;
+export const FOLLOW_UP_PATIENT_FILTERS = ['prescribed', 'new', 'all'] as const;
 
 export const FOLLOW_UP_APPOINTMENTS = ['booked', 'not_booked', 'visited'] as const;
 export const LAST_MESSAGE_WINDOWS = ['today', 'week', 'month', 'older', 'never'] as const;
@@ -187,7 +188,11 @@ export const followUpListQuerySchema = listQuerySchema(
   treatment: clinicalFilter(THERAPY_PLAN, 'treatment plan (therapies only)'),
   followup: z.enum(FOLLOW_UP_DATE_FILTERS).default('with_date').openapi({
     description:
-      'with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both',
+      'with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both. Patients without a prescription are not affected by with_date',
+  }),
+  patients: z.enum(FOLLOW_UP_PATIENT_FILTERS).default('prescribed').openapi({
+    description:
+      'prescribed (default): patients with a prescription; new: patients with an appointment up to today (not cancelled) but no prescription yet; all: both. Doctors see only their own',
   }),
   city: z.string().trim().max(100).optional().openapi({ description: 'Part of the patient city' }),
   occupation: z.string().trim().max(150).optional().openapi({ description: 'Occupation, any case' }),
@@ -230,10 +235,14 @@ export const followUpListQuerySchema = listQuerySchema(
 export const followUpSchema = registry.register(
   'FollowUpPatient',
   z.object({
-    prescriptionId: z.uuid(),
-    prescriptionNo: z.number().int(),
+    prescriptionId: z.uuid().nullable().openapi({ description: 'Null for a patient without a prescription' }),
+    prescriptionNo: z.number().int().nullable(),
     consultationId: z.uuid().nullable(),
-    date: z.iso.date().openapi({ description: 'Date of the prescription (the visit)' }),
+    date: z.iso
+      .date()
+      .openapi({
+        description: 'Date of the latest prescription, or of the latest appointment when there is none',
+      }),
     followupDate: z.iso
       .date()
       .nullable()

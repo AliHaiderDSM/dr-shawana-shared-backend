@@ -411,9 +411,36 @@ export const prescriptionsService = {
       params.push(value);
       return `$${params.length}`;
     };
-    const own = viewer.doctorId ? `AND rx.doctor_id = ${add(viewer.doctorId)}` : '';
+    const doctor = viewer.doctorId ? add(viewer.doctorId) : null;
+    const own = doctor ? `AND rx.doctor_id = ${doctor}` : '';
+    const prescribed = `
+      SELECT DISTINCT ON (rx.patient_id) rx.id, rx.prescription_no, rx.consultation_id, rx.patient_id,
+             rx.branch_id, rx.doctor_id, rx.date, rx.followup_date, rx.followup_changed_at,
+             rx.followup_changed_by, rx.followup_changed_via
+        FROM prescriptions rx
+       WHERE ($1::uuid IS NULL OR rx.branch_id = $1::uuid) AND rx.deleted_at IS NULL ${own}
+       ORDER BY rx.patient_id, rx.date DESC, rx.created_at DESC`;
+    const unprescribed = () => `
+      SELECT DISTINCT ON (a.patient_id) NULL::uuid AS id, NULL::integer AS prescription_no,
+             NULL::uuid AS consultation_id, a.patient_id, a.branch_id, a.doctor_id, a.date,
+             NULL::date AS followup_date, NULL::timestamptz AS followup_changed_at,
+             NULL::uuid AS followup_changed_by, NULL::varchar AS followup_changed_via
+        FROM appointments a
+       WHERE ($1::uuid IS NULL OR a.branch_id = $1::uuid) AND a.deleted_at IS NULL
+         AND a.status <> 'cancelled' AND a.date <= ${add(today())}::date
+         ${doctor ? `AND a.doctor_id = ${doctor}` : ''}
+         AND NOT EXISTS (SELECT 1 FROM prescriptions rx
+                          WHERE rx.patient_id = a.patient_id AND rx.deleted_at IS NULL
+                            AND ($1::uuid IS NULL OR rx.branch_id = $1::uuid) ${own})
+       ORDER BY a.patient_id, a.date DESC, a.time_from DESC`;
+    const latest =
+      query.patients === 'prescribed'
+        ? prescribed
+        : query.patients === 'new'
+          ? unprescribed()
+          : `(${prescribed}) UNION ALL (${unprescribed()})`;
     const where: string[] = [];
-    if (query.followup === 'with_date') where.push('l.followup_date IS NOT NULL');
+    if (query.followup === 'with_date') where.push('(l.followup_date IS NOT NULL OR l.id IS NULL)');
     if (query.followup === 'no_date') where.push('l.followup_date IS NULL');
     if (query.from) where.push(`l.followup_date >= ${add(query.from)}::date`);
     if (query.to) where.push(`l.followup_date <= ${add(query.to)}::date`);
@@ -452,12 +479,7 @@ export const prescriptionsService = {
       );
     }
     const from = `
-      FROM (SELECT DISTINCT ON (rx.patient_id) rx.id, rx.prescription_no, rx.consultation_id, rx.patient_id,
-                   rx.branch_id, rx.doctor_id, rx.date, rx.followup_date, rx.followup_changed_at,
-                   rx.followup_changed_by, rx.followup_changed_via
-              FROM prescriptions rx
-             WHERE ($1::uuid IS NULL OR rx.branch_id = $1::uuid) AND rx.deleted_at IS NULL ${own}
-             ORDER BY rx.patient_id, rx.date DESC, rx.created_at DESC) l
+      FROM (${latest}) l
       JOIN patients p ON p.id = l.patient_id
       JOIN doctors d ON d.id = l.doctor_id
       JOIN branches b ON b.id = l.branch_id
@@ -500,8 +522,8 @@ export const prescriptionsService = {
     )) as Record<string, string | number | Date | null>[];
     return {
       items: rows.map((r) => ({
-        prescriptionId: String(r.id),
-        prescriptionNo: Number(r.prescriptionNo),
+        prescriptionId: r.id === null ? null : String(r.id),
+        prescriptionNo: r.prescriptionNo === null ? null : Number(r.prescriptionNo),
         consultationId: r.consultationId === null ? null : String(r.consultationId),
         date: String(r.date),
         followupDate: r.followupDate === null ? null : String(r.followupDate),

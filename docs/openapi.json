@@ -8837,11 +8837,18 @@
         "type": "object",
         "properties": {
           "prescriptionId": {
-            "type": "string",
-            "format": "uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Null for a patient without a prescription"
           },
           "prescriptionNo": {
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "consultationId": {
             "type": [
@@ -8853,7 +8860,7 @@
           "date": {
             "type": "string",
             "format": "date",
-            "description": "Date of the prescription (the visit)"
+            "description": "Date of the latest prescription, or of the latest appointment when there is none"
           },
           "followupDate": {
             "type": [
@@ -46881,11 +46888,27 @@
                 "all"
               ],
               "default": "with_date",
-              "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both"
+              "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both. Patients without a prescription are not affected by with_date"
             },
             "required": false,
-            "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both",
+            "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both. Patients without a prescription are not affected by with_date",
             "name": "followup",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "prescribed",
+                "new",
+                "all"
+              ],
+              "default": "prescribed",
+              "description": "prescribed (default): patients with a prescription; new: patients with an appointment up to today (not cancelled) but no prescription yet; all: both. Doctors see only their own"
+            },
+            "required": false,
+            "description": "prescribed (default): patients with a prescription; new: patients with an appointment up to today (not cancelled) but no prescription yet; all: both. Doctors see only their own",
+            "name": "patients",
             "in": "query"
           },
           {

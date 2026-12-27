@@ -342,6 +342,44 @@ describe('prescriptions', () => {
       expect(await followUps(superAdmin, `?branchId=${islamabadId}`)).toHaveLength(0);
       expect((await api('get', '/branch/prescriptions', superAdmin)).status).toBe(400);
 
+      const created = await api('post', '/branch/patients', frontDesk).send({
+        name: 'Bushra',
+        phone: '923007654321',
+        city: 'Lahore',
+      });
+      const newPatientId = created.body.data.id;
+      const newAppointmentId = (
+        await api('post', '/branch/appointments', frontDesk).send({
+          patientId: newPatientId,
+          doctorId: otherDoctorId,
+          date: '2026-09-02',
+          timeFrom: '11:00',
+          timeTo: '11:30',
+          mode: 'physical',
+          visitType: 'new',
+        })
+      ).body.data.id;
+      expect(await followUps(admin)).toHaveLength(1);
+      const fresh = await followUps(admin, '?patients=new');
+      expect(fresh).toHaveLength(1);
+      expect(fresh[0]).toMatchObject({
+        prescriptionId: null,
+        followupDate: null,
+        patient: { name: 'Bushra' },
+        doctor: { id: otherDoctorId },
+      });
+      expect(await followUps(admin, '?patients=all')).toHaveLength(2);
+      expect(await followUps(admin, '?patients=all&followup=no_date')).toHaveLength(1);
+      expect(await followUps(admin, '?patients=new&state=upcoming')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?patients=new')).toHaveLength(0);
+      expect(await followUps(doctorUser, '?patients=all')).toHaveLength(1);
+      expect(await followUps(superAdmin, '?patients=new')).toHaveLength(1);
+      expect(await followUps(islamabadAdmin, '?patients=new')).toHaveLength(0);
+      expect((await api('get', '/branch/prescriptions/follow-ups?patients=some', admin)).status).toBe(400);
+      await AppDataSource.query('UPDATE appointments SET deleted_at = now() WHERE id = $1', [
+        newAppointmentId,
+      ]);
+
       const [{ appointmentId }] = await AppDataSource.query(
         'SELECT appointment_id AS "appointmentId" FROM consultations WHERE id = $1',
         [consultationId],
