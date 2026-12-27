@@ -374,6 +374,41 @@ describe('prescriptions', () => {
       expect(await followUps(doctorUser, '?occupation=Doctor')).toHaveLength(0);
       expect(await followUps(doctorUser, '?city=Karachi')).toHaveLength(0);
 
+      await AppDataSource.query(
+        `INSERT INTO consultation_sections (branch_id, consultation_id, section_key, data)
+         SELECT branch_id, id, 'clinical_assessment', $2::jsonb FROM consultations WHERE id = $1`,
+        [
+          consultationId,
+          JSON.stringify({
+            menopauseStage: ['perimenopause'],
+            menopauseType: ['natural'],
+            complaints: ['gsm', 'mood'],
+            clinicalStatus: ['fully_adherent', 'improved'],
+            treatmentPlan: ['start_ert', 'labs_ordered'],
+          }),
+        ],
+      );
+      const lahore = `?branchId=${lahoreId}`;
+      expect(
+        await followUps(
+          superAdmin,
+          `${lahore}&menopauseStage=perimenopause&menopauseType=natural&complaint=mood&adherence=fully_adherent&progress=improved&treatment=start_ert`,
+        ),
+      ).toHaveLength(1);
+      expect(await followUps(superAdmin, `${lahore}&menopauseStage=menopause`)).toHaveLength(0);
+      expect(await followUps(superAdmin, `${lahore}&progress=deteriorated`)).toHaveLength(0);
+      expect(await followUps(superAdmin, '?complaint=gsm')).toHaveLength(1);
+      expect(
+        (await api('get', `/branch/prescriptions/follow-ups${lahore}&treatment=labs_ordered`, superAdmin))
+          .status,
+      ).toBe(400);
+      expect((await api('get', '/branch/prescriptions/follow-ups?complaint=gsm', doctorUser)).status).toBe(
+        403,
+      );
+      expect((await api('get', '/branch/prescriptions/follow-ups?treatment=start_ert', admin)).status).toBe(
+        403,
+      );
+
       expect(await followUps(doctorUser, '?appointment=visited')).toHaveLength(1);
       expect(
         await followUps(doctorUser, '?appointmentFrom=2026-09-14&appointmentTo=2026-09-20'),

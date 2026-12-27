@@ -517,18 +517,65 @@ export const TREATMENT_PLAN = [
   'referred_to_specialist',
 ] as const;
 
+export const MENOPAUSE_STAGES = [
+  'perimenopause',
+  'early_menopause',
+  'menopause',
+  'late_menopause',
+  'postmenopause',
+] as const;
+
+export const MENOPAUSE_TYPES = ['natural', 'surgical', 'induced', 'poi'] as const;
+
+export const COMPLAINTS = [
+  'vasomotor',
+  'gsm',
+  'musculoskeletal_disorder',
+  'hsdd',
+  'mood',
+  'sleep_disorder',
+  'cognitive',
+  'weight_metabolic',
+  'hair_loss',
+  'acne',
+  'other',
+] as const;
+
+export const TREATMENT_ADHERENCE = [
+  'fully_adherent',
+  'partially_adherent',
+  'non_adherent',
+  'adherence_not_assessed',
+] as const;
+
+export const CLINICAL_PROGRESS = [
+  'improved',
+  'partially_improved',
+  'not_improved',
+  'stable_after_improvement',
+  'deteriorated_after_improvement',
+  'deteriorated',
+  'fluctuating',
+] as const;
+
+const OTHER_TREATMENT_PLAN: readonly string[] = [
+  'labs_ordered',
+  'imaging_ordered',
+  'lifestyle_counseling',
+  'referred_to_specialist',
+];
+
+export const THERAPY_PLAN = TREATMENT_PLAN.filter((value) => !OTHER_TREATMENT_PLAN.includes(value)) as [
+  (typeof TREATMENT_PLAN)[number],
+  ...(typeof TREATMENT_PLAN)[number][],
+];
+
 const withOther = (picked: string[], other: string | null) => (picked.includes('other') ? other : null);
 
 export const clinicalAssessmentSchema = z
   .object({
-    menopauseStage: flags([
-      'perimenopause',
-      'early_menopause',
-      'menopause',
-      'late_menopause',
-      'postmenopause',
-    ]),
-    menopauseType: flags(['natural', 'surgical', 'induced', 'poi']),
+    menopauseStage: flags(MENOPAUSE_STAGES),
+    menopauseType: flags(MENOPAUSE_TYPES),
     diagnoses: flags([
       'osteopenia',
       'osteoporosis',
@@ -546,32 +593,11 @@ export const clinicalAssessmentSchema = z
       'other',
     ]),
     diagnosesOther: text(1000),
-    complaints: flags([
-      'vasomotor',
-      'gsm',
-      'musculoskeletal_disorder',
-      'hsdd',
-      'mood',
-      'sleep_disorder',
-      'cognitive',
-      'weight_metabolic',
-      'hair_loss',
-      'acne',
-      'other',
-    ]),
+    complaints: flags(COMPLAINTS),
     complaintsOther: text(1000),
     clinicalStatus: flags([
-      'fully_adherent',
-      'partially_adherent',
-      'non_adherent',
-      'adherence_not_assessed',
-      'improved',
-      'partially_improved',
-      'not_improved',
-      'stable_after_improvement',
-      'deteriorated_after_improvement',
-      'deteriorated',
-      'fluctuating',
+      ...TREATMENT_ADHERENCE,
+      ...CLINICAL_PROGRESS,
       'unchanged_improved',
       'unchanged_not_improved',
       'stable',

@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Clinical Remarks filters on Follow-up Patients (2026-12-27)
+
+- `GET /branch/prescriptions/follow-ups`: `menopauseStage`, `menopauseType`, `complaint`, `adherence`, `progress` and `treatment` filter by the latest Clinical Remarks (`clinical_assessment`) of the patient in the branch. Other clinical diagnoses and the Other group of the treatment plan are not filters. Super admin only; other roles get 403. The option lists are exported from `section-schemas.ts` and shared with the form schema. Test: `prescriptions.test.ts`.
+- Dashboard Follow-up Patients: six searchable filters (Menopause stage, Menopause type, Complaint, Treatment adherence, Clinical progress, Treatment plan), shown only to the super admin. Labels come from `consultations/clinical-fields.ts`.
+
 ## Follow-up Patients without a follow up date (2026-12-27)
 
 - `GET /branch/prescriptions/follow-ups?followup=` `with_date` (default, as before), `no_date` or `all`; `followupDate` is null for rows without one and sorts last. Test: `prescriptions.test.ts`.

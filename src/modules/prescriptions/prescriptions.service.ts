@@ -32,6 +32,7 @@ import { Prescription, type FollowupChangeSource, type PrescriptionNotes } from 
 import {
   type CatalogQuery,
   type CreateCatalogItemInput,
+  CLINICAL_FILTER_KEYS,
   type CreatePrescriptionInput,
   type FollowUpListQuery,
   type PrescriptionItemInput,
@@ -379,6 +380,24 @@ function flagFilter(flag: string, add: (value: unknown) => string) {
   return `fl.${column} = ${add(value)}`;
 }
 
+const LATEST_CLINICAL_REMARKS = `
+  SELECT cs.data
+    FROM consultation_sections cs
+    JOIN consultations c ON c.id = cs.consultation_id AND c.deleted_at IS NULL
+   WHERE c.patient_id = l.patient_id AND c.branch_id = l.branch_id AND cs.deleted_at IS NULL
+     AND cs.section_key = 'clinical_assessment'
+   ORDER BY c.created_at DESC
+   LIMIT 1`;
+
+const CLINICAL_FILTER_FIELDS: Record<(typeof CLINICAL_FILTER_KEYS)[number], string> = {
+  menopauseStage: 'menopauseStage',
+  menopauseType: 'menopauseType',
+  complaint: 'complaints',
+  adherence: 'clinicalStatus',
+  progress: 'clinicalStatus',
+  treatment: 'treatmentPlan',
+};
+
 const LAST_PATIENT_MESSAGE = `
   SELECT MAX(m.created_at) AS at
     FROM chat_conversations cc
@@ -416,6 +435,9 @@ export const prescriptionsService = {
     if (query.appointment === 'visited') where.push("n.status = 'completed'");
     if (query.app) where.push(`${appStatusSql('l.patient_id', 'acc')} = ${add(query.app)}`);
     if (query.flag) where.push(flagFilter(query.flag, add));
+    const clinical = CLINICAL_FILTER_KEYS.filter((key) => query[key]);
+    for (const key of clinical)
+      where.push(`ca.data->'${CLINICAL_FILTER_FIELDS[key]}' @> jsonb_build_array(${add(query[key])}::text)`);
     if (query.lastMessage === 'today')
       where.push(`lm.at >= (${add(today())}::date::timestamp AT TIME ZONE ${add(region.timeZone)})`);
     if (query.lastMessage === 'week') where.push(`lm.at >= now() - interval '7 days'`);
@@ -449,6 +471,7 @@ export const prescriptionsService = {
       LEFT JOIN patient_accounts acc ON acc.patient_id = l.patient_id
       LEFT JOIN LATERAL (${LAST_PATIENT_MESSAGE}) lm ON true
       LEFT JOIN LATERAL (${LATEST_FLAGS}) fl ON true
+      ${clinical.length ? `LEFT JOIN LATERAL (${LATEST_CLINICAL_REMARKS}) ca ON true` : ''}
       WHERE ${where.length ? where.join(' AND ') : 'true'}`;
     const [counted] = (await AppDataSource.query(`SELECT COUNT(*)::int AS count ${from}`, params)) as {
       count: number;

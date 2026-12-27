@@ -1,5 +1,6 @@
 import { Router, type Request } from 'express';
 import { actorFrom } from '../../lib/actor';
+import { AppError } from '../../lib/errors';
 import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/http';
 import { branchIdOf, idOf } from '../../lib/request';
 import { authenticate } from '../../middleware/auth';
@@ -10,6 +11,7 @@ import { requireRole } from '../../middleware/requireRole';
 import { validate, validBody, validQuery } from '../../middleware/validate';
 import { doctorsService } from '../doctors/doctors.service';
 import {
+  CLINICAL_FILTER_KEYS,
   catalogQuerySchema,
   createCatalogItemSchema,
   createPrescriptionSchema,
@@ -36,11 +38,11 @@ prescriptionsRouter.get(
   requirePermission('prescriptions.view', 'appointments.view'),
   validate({ query: followUpListQuerySchema }),
   async (req, res) => {
+    const query = validQuery(req, followUpListQuerySchema);
+    if (!req.auth?.isSuperAdmin && CLINICAL_FILTER_KEYS.some((key) => query[key]))
+      throw AppError.forbidden('Clinical filters are for the super admin only');
     const viewer = req.branchId ? await viewerOf(req) : { branchId: null, doctorId: null };
-    const { items, meta } = await prescriptionsService.followUps(
-      viewer,
-      validQuery(req, followUpListQuerySchema),
-    );
+    const { items, meta } = await prescriptionsService.followUps(viewer, query);
     sendOk(res, items, meta);
   },
 );

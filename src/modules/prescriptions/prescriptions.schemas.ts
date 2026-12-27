@@ -15,6 +15,14 @@ import { PRESCRIPTION_CATEGORIES } from './prescription-catalog-item.entity';
 import { FOLLOWUP_CHANGE_SOURCES, TEMPLATE_VERSIONS } from './prescription.entity';
 import { APP_ACCESS_STATUSES } from '../patient-app/app-access';
 import {
+  CLINICAL_PROGRESS,
+  COMPLAINTS,
+  MENOPAUSE_STAGES,
+  MENOPAUSE_TYPES,
+  THERAPY_PLAN,
+  TREATMENT_ADHERENCE,
+} from '../consultations/section-schemas';
+import {
   AFFORDABILITY_LEVELS,
   FINANCIAL_ASSISTANCE_LEVELS,
   UNAFFORDABLE_ITEMS,
@@ -143,6 +151,23 @@ export const FOLLOW_UP_FLAGS = [
   ...UNAFFORDABLE_ITEMS.map((item) => `unaffordable:${item}` as const),
 ] as const;
 
+export const CLINICAL_FILTER_KEYS = [
+  'menopauseStage',
+  'menopauseType',
+  'complaint',
+  'adherence',
+  'progress',
+  'treatment',
+] as const;
+
+const clinicalFilter = (values: readonly [string, ...string[]], label: string) =>
+  z
+    .enum(values)
+    .optional()
+    .openapi({
+      description: `Super admin only: ${label} in the latest Clinical Remarks of the patient in the branch`,
+    });
+
 export const followUpListQuerySchema = listQuerySchema(
   ['followupDate', 'date', 'lastMessageAt'],
   'followupDate',
@@ -154,6 +179,12 @@ export const followUpListQuerySchema = listQuerySchema(
     description:
       'upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)',
   }),
+  menopauseStage: clinicalFilter(MENOPAUSE_STAGES, 'menopause stage'),
+  menopauseType: clinicalFilter(MENOPAUSE_TYPES, 'menopause type'),
+  complaint: clinicalFilter(COMPLAINTS, 'complaint'),
+  adherence: clinicalFilter(TREATMENT_ADHERENCE, 'treatment adherence'),
+  progress: clinicalFilter(CLINICAL_PROGRESS, 'clinical progress'),
+  treatment: clinicalFilter(THERAPY_PLAN, 'treatment plan (therapies only)'),
   followup: z.enum(FOLLOW_UP_DATE_FILTERS).default('with_date').openapi({
     description:
       'with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both',

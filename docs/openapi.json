@@ -8413,6 +8413,1388 @@
           "medicalRecords"
         ]
       },
+      "FollowupChange": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "via": {
+            "type": "string",
+            "enum": [
+              "dashboard",
+              "app"
+            ],
+            "description": "dashboard or app (the doctor app)"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the staff member who changed it"
+          }
+        },
+        "required": [
+          "via",
+          "at",
+          "by"
+        ],
+        "description": "Last change of the follow up date after the prescription was written; null if never changed"
+      },
+      "CreatePrescriptionCatalogItem": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "lab",
+              "imaging",
+              "genetic",
+              "supplement",
+              "medicine",
+              "glp",
+              "skin_care",
+              "hair_care",
+              "bhrt",
+              "symptom"
+            ]
+          },
+          "groupName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "defaultDose": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "defaultInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "productId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "groupName",
+          "name"
+        ]
+      },
+      "UpdatePrescriptionCatalogItem": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "lab",
+              "imaging",
+              "genetic",
+              "supplement",
+              "medicine",
+              "glp",
+              "skin_care",
+              "hair_care",
+              "bhrt",
+              "symptom"
+            ]
+          },
+          "groupName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "defaultDose": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "defaultInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "productId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreatePrescription": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doctorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required unless the user is a doctor"
+          },
+          "consultationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Patient and doctor are taken from it"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-30"
+          },
+          "diagnosis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "notes": {
+            "type": "object",
+            "properties": {
+              "blood": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "imaging": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "supplements": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "skinCare": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "hairCare": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              }
+            },
+            "default": {}
+          },
+          "planTreatment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50000
+          },
+          "followupDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-30"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "lab",
+                    "imaging",
+                    "genetic",
+                    "supplement",
+                    "medicine",
+                    "glp",
+                    "skin_care",
+                    "hair_care",
+                    "bhrt",
+                    "symptom"
+                  ]
+                },
+                "groupName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "dose": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 2000
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 5000
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "maxItems": 200,
+            "default": []
+          }
+        },
+        "required": [
+          "diagnosis",
+          "followupDate"
+        ]
+      },
+      "UpdatePrescription": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-30"
+          },
+          "diagnosis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "notes": {
+            "type": "object",
+            "properties": {
+              "blood": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "imaging": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "supplements": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "skinCare": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              },
+              "hairCare": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 5000
+              }
+            }
+          },
+          "planTreatment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50000
+          },
+          "followupDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-30"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "lab",
+                    "imaging",
+                    "genetic",
+                    "supplement",
+                    "medicine",
+                    "glp",
+                    "skin_care",
+                    "hair_care",
+                    "bhrt",
+                    "symptom"
+                  ]
+                },
+                "groupName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 150
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "dose": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 2000
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 5000
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "maxItems": 200
+          }
+        }
+      },
+      "FollowUpPatient": {
+        "type": "object",
+        "properties": {
+          "prescriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prescriptionNo": {
+            "type": "integer"
+          },
+          "consultationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Date of the prescription (the visit)"
+          },
+          "followupDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "null when the prescription has no follow up date"
+          },
+          "followupChange": {
+            "$ref": "#/components/schemas/FollowupChange"
+          },
+          "patient": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "patientNo": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "occupation": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "From the latest basic information that has one"
+              },
+              "husbandOccupation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "app": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "invited",
+                      "disabled",
+                      "not_invited"
+                    ]
+                  },
+                  "lastLoginAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "status",
+                  "lastLoginAt"
+                ],
+                "description": "Whether the patient uses the patient app"
+              },
+              "flags": {
+                "type": "object",
+                "properties": {
+                  "loyalPatient": {
+                    "type": "boolean"
+                  },
+                  "affordability": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "no_budget_constraints",
+                      "limited_budget",
+                      "unable_to_afford",
+                      null
+                    ]
+                  },
+                  "unaffordableItem": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "medication",
+                      "follow_up_appointment",
+                      "skincare",
+                      "supplements",
+                      null
+                    ]
+                  },
+                  "financialAssistance": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "off_25",
+                      "off_50",
+                      "complimentary",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "loyalPatient",
+                  "affordability",
+                  "unaffordableItem",
+                  "financialAssistance"
+                ],
+                "description": "Patient flags from the latest consultation in this branch"
+              },
+              "lastMessageAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When the patient last wrote in chat to any doctor; null if never"
+              }
+            },
+            "required": [
+              "id",
+              "patientNo",
+              "name",
+              "phone",
+              "city",
+              "occupation",
+              "husbandOccupation",
+              "app",
+              "flags",
+              "lastMessageAt"
+            ]
+          },
+          "followUpDone": {
+            "type": "boolean",
+            "description": "The next appointment after the prescription is completed"
+          },
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "name"
+            ],
+            "description": "Branch of the prescription"
+          },
+          "nextAppointment": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "timeFrom": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "date",
+              "timeFrom",
+              "status"
+            ],
+            "description": "First appointment of the patient in the prescription branch after the prescription, if any"
+          }
+        },
+        "required": [
+          "prescriptionId",
+          "prescriptionNo",
+          "consultationId",
+          "date",
+          "followupDate",
+          "followupChange",
+          "patient",
+          "followUpDone",
+          "doctor",
+          "branch",
+          "nextAppointment"
+        ]
+      },
+      "PrescriptionCatalogItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "lab",
+              "imaging",
+              "genetic",
+              "supplement",
+              "medicine",
+              "glp",
+              "skin_care",
+              "hair_care",
+              "bhrt",
+              "symptom"
+            ]
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "defaultDose": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaultInstructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "productId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "category",
+          "groupName",
+          "name",
+          "defaultDose",
+          "defaultInstructions",
+          "productId",
+          "sortOrder",
+          "isActive"
+        ]
+      },
+      "Prescription": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prescriptionNo": {
+            "type": "integer",
+            "description": "Shown as PRE#<number>"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patient": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "patientNo": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "patientNo",
+              "name",
+              "phone"
+            ]
+          },
+          "doctorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doctor": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "consultationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "diagnosis": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "planTreatment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "followupDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "followupChange": {
+            "$ref": "#/components/schemas/FollowupChange"
+          },
+          "templateVersion": {
+            "type": "string",
+            "enum": [
+              "current",
+              "previous"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "catalogItemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "lab",
+                    "imaging",
+                    "genetic",
+                    "supplement",
+                    "medicine",
+                    "glp",
+                    "skin_care",
+                    "hair_care",
+                    "bhrt",
+                    "symptom"
+                  ]
+                },
+                "groupName": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "dose": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "optional": {
+                  "type": "boolean"
+                },
+                "sortOrder": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "catalogItemId",
+                "category",
+                "groupName",
+                "name",
+                "dose",
+                "instructions",
+                "optional",
+                "sortOrder"
+              ]
+            }
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "prescriptionNo",
+          "branchId",
+          "patientId",
+          "patient",
+          "doctorId",
+          "doctor",
+          "consultationId",
+          "date",
+          "diagnosis",
+          "notes",
+          "planTreatment",
+          "followupDate",
+          "followupChange",
+          "templateVersion",
+          "items",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PrescriptionOverview": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Prescription"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "branch": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "code",
+                  "name"
+                ]
+              }
+            },
+            "required": [
+              "branch"
+            ]
+          }
+        ]
+      },
+      "PrescriptionPrint": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "logoPath": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "phone",
+              "logoPath"
+            ]
+          },
+          "doctor": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "details": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "signatureUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "phone",
+              "details",
+              "signatureUrl"
+            ]
+          },
+          "patient": {
+            "type": "object",
+            "properties": {
+              "patientNo": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "age": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "city": {
+                "type": "string"
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "patientNo",
+              "name",
+              "phone",
+              "age",
+              "city",
+              "country"
+            ]
+          },
+          "prescription": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "prescriptionNo": {
+                "type": "integer",
+                "description": "Shown as PRE#<number>"
+              },
+              "branchId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "patientId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "patient": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "patientNo": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "patientNo",
+                  "name",
+                  "phone"
+                ]
+              },
+              "doctorId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "doctor": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "consultationId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "diagnosis": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "planTreatment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "followupDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "followupChange": {
+                "$ref": "#/components/schemas/FollowupChange"
+              },
+              "templateVersion": {
+                "type": "string",
+                "enum": [
+                  "current",
+                  "previous"
+                ]
+              },
+              "createdBy": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "prescriptionNo",
+              "branchId",
+              "patientId",
+              "patient",
+              "doctorId",
+              "doctor",
+              "consultationId",
+              "date",
+              "diagnosis",
+              "notes",
+              "planTreatment",
+              "followupDate",
+              "followupChange",
+              "templateVersion",
+              "createdBy",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "lab",
+                    "imaging",
+                    "genetic",
+                    "supplement",
+                    "medicine",
+                    "glp",
+                    "skin_care",
+                    "hair_care",
+                    "bhrt",
+                    "symptom"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "groupName": {
+                        "type": "string"
+                      },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "catalogItemId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "uuid"
+                            },
+                            "category": {
+                              "type": "string",
+                              "enum": [
+                                "lab",
+                                "imaging",
+                                "genetic",
+                                "supplement",
+                                "medicine",
+                                "glp",
+                                "skin_care",
+                                "hair_care",
+                                "bhrt",
+                                "symptom"
+                              ]
+                            },
+                            "groupName": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "dose": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "instructions": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "optional": {
+                              "type": "boolean"
+                            },
+                            "sortOrder": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "catalogItemId",
+                            "category",
+                            "groupName",
+                            "name",
+                            "dose",
+                            "instructions",
+                            "optional",
+                            "sortOrder"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "groupName",
+                      "items"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "category",
+                "note",
+                "groups"
+              ]
+            }
+          }
+        },
+        "required": [
+          "company",
+          "doctor",
+          "patient",
+          "prescription",
+          "sections"
+        ]
+      },
       "PatientOtp": {
         "type": "object",
         "properties": {
@@ -16153,1388 +17535,6 @@
           "testDate",
           "results",
           "summary"
-        ]
-      },
-      "FollowupChange": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "via": {
-            "type": "string",
-            "enum": [
-              "dashboard",
-              "app"
-            ],
-            "description": "dashboard or app (the doctor app)"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "by": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Name of the staff member who changed it"
-          }
-        },
-        "required": [
-          "via",
-          "at",
-          "by"
-        ],
-        "description": "Last change of the follow up date after the prescription was written; null if never changed"
-      },
-      "CreatePrescriptionCatalogItem": {
-        "type": "object",
-        "properties": {
-          "category": {
-            "type": "string",
-            "enum": [
-              "lab",
-              "imaging",
-              "genetic",
-              "supplement",
-              "medicine",
-              "glp",
-              "skin_care",
-              "hair_care",
-              "bhrt",
-              "symptom"
-            ]
-          },
-          "groupName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 150
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "defaultDose": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 2000
-          },
-          "defaultInstructions": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 5000
-          },
-          "productId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "sortOrder": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100000
-          },
-          "isActive": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "category",
-          "groupName",
-          "name"
-        ]
-      },
-      "UpdatePrescriptionCatalogItem": {
-        "type": "object",
-        "properties": {
-          "category": {
-            "type": "string",
-            "enum": [
-              "lab",
-              "imaging",
-              "genetic",
-              "supplement",
-              "medicine",
-              "glp",
-              "skin_care",
-              "hair_care",
-              "bhrt",
-              "symptom"
-            ]
-          },
-          "groupName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 150
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255
-          },
-          "defaultDose": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 2000
-          },
-          "defaultInstructions": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 5000
-          },
-          "productId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "sortOrder": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100000
-          },
-          "isActive": {
-            "type": "boolean"
-          }
-        }
-      },
-      "CreatePrescription": {
-        "type": "object",
-        "properties": {
-          "patientId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "doctorId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Required unless the user is a doctor"
-          },
-          "consultationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Patient and doctor are taken from it"
-          },
-          "date": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-30"
-          },
-          "diagnosis": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 5000
-          },
-          "notes": {
-            "type": "object",
-            "properties": {
-              "blood": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              },
-              "imaging": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              },
-              "supplements": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              },
-              "skinCare": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              },
-              "hairCare": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              }
-            },
-            "default": {}
-          },
-          "planTreatment": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 50000
-          },
-          "followupDate": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-30"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "catalogItemId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "category": {
-                  "type": "string",
-                  "enum": [
-                    "lab",
-                    "imaging",
-                    "genetic",
-                    "supplement",
-                    "medicine",
-                    "glp",
-                    "skin_care",
-                    "hair_care",
-                    "bhrt",
-                    "symptom"
-                  ]
-                },
-                "groupName": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 150
-                },
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 255
-                },
-                "dose": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 2000
-                },
-                "instructions": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 5000
-                },
-                "optional": {
-                  "type": "boolean"
-                }
-              }
-            },
-            "maxItems": 200,
-            "default": []
-          }
-        },
-        "required": [
-          "diagnosis",
-          "followupDate"
-        ]
-      },
-      "UpdatePrescription": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-30"
-          },
-          "diagnosis": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 5000
-          },
-          "notes": {
-            "type": "object",
-            "properties": {
-              "blood": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              },
-              "imaging": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              },
-              "supplements": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              },
-              "skinCare": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              },
-              "hairCare": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "maxLength": 5000
-              }
-            }
-          },
-          "planTreatment": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 50000
-          },
-          "followupDate": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-30"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "catalogItemId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "category": {
-                  "type": "string",
-                  "enum": [
-                    "lab",
-                    "imaging",
-                    "genetic",
-                    "supplement",
-                    "medicine",
-                    "glp",
-                    "skin_care",
-                    "hair_care",
-                    "bhrt",
-                    "symptom"
-                  ]
-                },
-                "groupName": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 150
-                },
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 255
-                },
-                "dose": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 2000
-                },
-                "instructions": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "maxLength": 5000
-                },
-                "optional": {
-                  "type": "boolean"
-                }
-              }
-            },
-            "maxItems": 200
-          }
-        }
-      },
-      "FollowUpPatient": {
-        "type": "object",
-        "properties": {
-          "prescriptionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "prescriptionNo": {
-            "type": "integer"
-          },
-          "consultationId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "date": {
-            "type": "string",
-            "format": "date",
-            "description": "Date of the prescription (the visit)"
-          },
-          "followupDate": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date",
-            "description": "null when the prescription has no follow up date"
-          },
-          "followupChange": {
-            "$ref": "#/components/schemas/FollowupChange"
-          },
-          "patient": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "patientNo": {
-                "type": "integer"
-              },
-              "name": {
-                "type": "string"
-              },
-              "phone": {
-                "type": "string"
-              },
-              "city": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "occupation": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "From the latest basic information that has one"
-              },
-              "husbandOccupation": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "app": {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "active",
-                      "invited",
-                      "disabled",
-                      "not_invited"
-                    ]
-                  },
-                  "lastLoginAt": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "date-time"
-                  }
-                },
-                "required": [
-                  "status",
-                  "lastLoginAt"
-                ],
-                "description": "Whether the patient uses the patient app"
-              },
-              "flags": {
-                "type": "object",
-                "properties": {
-                  "loyalPatient": {
-                    "type": "boolean"
-                  },
-                  "affordability": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "no_budget_constraints",
-                      "limited_budget",
-                      "unable_to_afford",
-                      null
-                    ]
-                  },
-                  "unaffordableItem": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "medication",
-                      "follow_up_appointment",
-                      "skincare",
-                      "supplements",
-                      null
-                    ]
-                  },
-                  "financialAssistance": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "off_25",
-                      "off_50",
-                      "complimentary",
-                      null
-                    ]
-                  }
-                },
-                "required": [
-                  "loyalPatient",
-                  "affordability",
-                  "unaffordableItem",
-                  "financialAssistance"
-                ],
-                "description": "Patient flags from the latest consultation in this branch"
-              },
-              "lastMessageAt": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time",
-                "description": "When the patient last wrote in chat to any doctor; null if never"
-              }
-            },
-            "required": [
-              "id",
-              "patientNo",
-              "name",
-              "phone",
-              "city",
-              "occupation",
-              "husbandOccupation",
-              "app",
-              "flags",
-              "lastMessageAt"
-            ]
-          },
-          "followUpDone": {
-            "type": "boolean",
-            "description": "The next appointment after the prescription is completed"
-          },
-          "doctor": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ]
-          },
-          "branch": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "code": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "code",
-              "name"
-            ],
-            "description": "Branch of the prescription"
-          },
-          "nextAppointment": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "date": {
-                "type": "string",
-                "format": "date"
-              },
-              "timeFrom": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "date",
-              "timeFrom",
-              "status"
-            ],
-            "description": "First appointment of the patient in the prescription branch after the prescription, if any"
-          }
-        },
-        "required": [
-          "prescriptionId",
-          "prescriptionNo",
-          "consultationId",
-          "date",
-          "followupDate",
-          "followupChange",
-          "patient",
-          "followUpDone",
-          "doctor",
-          "branch",
-          "nextAppointment"
-        ]
-      },
-      "PrescriptionCatalogItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "lab",
-              "imaging",
-              "genetic",
-              "supplement",
-              "medicine",
-              "glp",
-              "skin_care",
-              "hair_care",
-              "bhrt",
-              "symptom"
-            ]
-          },
-          "groupName": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "defaultDose": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "defaultInstructions": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "productId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "sortOrder": {
-            "type": "integer"
-          },
-          "isActive": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "category",
-          "groupName",
-          "name",
-          "defaultDose",
-          "defaultInstructions",
-          "productId",
-          "sortOrder",
-          "isActive"
-        ]
-      },
-      "Prescription": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "prescriptionNo": {
-            "type": "integer",
-            "description": "Shown as PRE#<number>"
-          },
-          "branchId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "patientId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "patient": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "patientNo": {
-                "type": "integer"
-              },
-              "name": {
-                "type": "string"
-              },
-              "phone": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "patientNo",
-              "name",
-              "phone"
-            ]
-          },
-          "doctorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "doctor": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
-            ]
-          },
-          "consultationId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "diagnosis": {
-            "type": "string"
-          },
-          "notes": {
-            "type": "object",
-            "additionalProperties": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          "planTreatment": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "followupDate": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date"
-          },
-          "followupChange": {
-            "$ref": "#/components/schemas/FollowupChange"
-          },
-          "templateVersion": {
-            "type": "string",
-            "enum": [
-              "current",
-              "previous"
-            ]
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "catalogItemId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "uuid"
-                },
-                "category": {
-                  "type": "string",
-                  "enum": [
-                    "lab",
-                    "imaging",
-                    "genetic",
-                    "supplement",
-                    "medicine",
-                    "glp",
-                    "skin_care",
-                    "hair_care",
-                    "bhrt",
-                    "symptom"
-                  ]
-                },
-                "groupName": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "dose": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "instructions": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "optional": {
-                  "type": "boolean"
-                },
-                "sortOrder": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "id",
-                "catalogItemId",
-                "category",
-                "groupName",
-                "name",
-                "dose",
-                "instructions",
-                "optional",
-                "sortOrder"
-              ]
-            }
-          },
-          "createdBy": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "prescriptionNo",
-          "branchId",
-          "patientId",
-          "patient",
-          "doctorId",
-          "doctor",
-          "consultationId",
-          "date",
-          "diagnosis",
-          "notes",
-          "planTreatment",
-          "followupDate",
-          "followupChange",
-          "templateVersion",
-          "items",
-          "createdBy",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "PrescriptionOverview": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Prescription"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "branch": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "code": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "code",
-                  "name"
-                ]
-              }
-            },
-            "required": [
-              "branch"
-            ]
-          }
-        ]
-      },
-      "PrescriptionPrint": {
-        "type": "object",
-        "properties": {
-          "company": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "phone": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "logoPath": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "name",
-              "phone",
-              "logoPath"
-            ]
-          },
-          "doctor": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "phone": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "details": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "signatureUrl": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "name",
-              "phone",
-              "details",
-              "signatureUrl"
-            ]
-          },
-          "patient": {
-            "type": "object",
-            "properties": {
-              "patientNo": {
-                "type": "integer"
-              },
-              "name": {
-                "type": "string"
-              },
-              "phone": {
-                "type": "string"
-              },
-              "age": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "city": {
-                "type": "string"
-              },
-              "country": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "patientNo",
-              "name",
-              "phone",
-              "age",
-              "city",
-              "country"
-            ]
-          },
-          "prescription": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "prescriptionNo": {
-                "type": "integer",
-                "description": "Shown as PRE#<number>"
-              },
-              "branchId": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "patientId": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "patient": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "patientNo": {
-                    "type": "integer"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "phone": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "patientNo",
-                  "name",
-                  "phone"
-                ]
-              },
-              "doctorId": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "doctor": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "name"
-                ]
-              },
-              "consultationId": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "uuid"
-              },
-              "date": {
-                "type": "string",
-                "format": "date"
-              },
-              "diagnosis": {
-                "type": "string"
-              },
-              "notes": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "planTreatment": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "followupDate": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date"
-              },
-              "followupChange": {
-                "$ref": "#/components/schemas/FollowupChange"
-              },
-              "templateVersion": {
-                "type": "string",
-                "enum": [
-                  "current",
-                  "previous"
-                ]
-              },
-              "createdBy": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "uuid"
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "id",
-              "prescriptionNo",
-              "branchId",
-              "patientId",
-              "patient",
-              "doctorId",
-              "doctor",
-              "consultationId",
-              "date",
-              "diagnosis",
-              "notes",
-              "planTreatment",
-              "followupDate",
-              "followupChange",
-              "templateVersion",
-              "createdBy",
-              "createdAt",
-              "updatedAt"
-            ]
-          },
-          "sections": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "category": {
-                  "type": "string",
-                  "enum": [
-                    "lab",
-                    "imaging",
-                    "genetic",
-                    "supplement",
-                    "medicine",
-                    "glp",
-                    "skin_care",
-                    "hair_care",
-                    "bhrt",
-                    "symptom"
-                  ]
-                },
-                "note": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "groups": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "groupName": {
-                        "type": "string"
-                      },
-                      "items": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid"
-                            },
-                            "catalogItemId": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "format": "uuid"
-                            },
-                            "category": {
-                              "type": "string",
-                              "enum": [
-                                "lab",
-                                "imaging",
-                                "genetic",
-                                "supplement",
-                                "medicine",
-                                "glp",
-                                "skin_care",
-                                "hair_care",
-                                "bhrt",
-                                "symptom"
-                              ]
-                            },
-                            "groupName": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "dose": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "instructions": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "optional": {
-                              "type": "boolean"
-                            },
-                            "sortOrder": {
-                              "type": "integer"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "catalogItemId",
-                            "category",
-                            "groupName",
-                            "name",
-                            "dose",
-                            "instructions",
-                            "optional",
-                            "sortOrder"
-                          ]
-                        }
-                      }
-                    },
-                    "required": [
-                      "groupName",
-                      "items"
-                    ]
-                  }
-                }
-              },
-              "required": [
-                "category",
-                "note",
-                "groups"
-              ]
-            }
-          }
-        },
-        "required": [
-          "company",
-          "doctor",
-          "patient",
-          "prescription",
-          "sections"
         ]
       },
       "WriteOff": {
@@ -45894,6 +45894,1954 @@
         }
       }
     },
+    "/branch/prescription-catalog": {
+      "get": {
+        "tags": [
+          "Prescription catalog"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Prescription items of the branch in form order (active only unless includeInactive=true)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lab",
+                "imaging",
+                "genetic",
+                "supplement",
+                "medicine",
+                "glp",
+                "skin_care",
+                "hair_care",
+                "bhrt",
+                "symptom"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "includeInactive",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PrescriptionCatalogItem"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Prescription catalog"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add a catalog item (Branch Admin)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePrescriptionCatalogItem"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PrescriptionCatalogItem"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/prescription-catalog/{id}": {
+      "patch": {
+        "tags": [
+          "Prescription catalog"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit or deactivate a catalog item (Branch Admin)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePrescriptionCatalogItem"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PrescriptionCatalogItem"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Prescription catalog"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remove a catalog item (Branch Admin); old prescriptions keep their copy",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/prescriptions": {
+      "get": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List prescriptions (doctors see only their own); search by PRE# or patient",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "date",
+                "-date",
+                "createdAt",
+                "-createdAt",
+                "prescriptionNo",
+                "-prescriptionNo"
+              ],
+              "default": "-date"
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "patientId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "consultationId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current",
+                "previous"
+              ]
+            },
+            "required": false,
+            "name": "templateVersion",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Prescription"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Write a prescription. Catalog items copy their name, dose and instructions unless overridden.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePrescription"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Prescription"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/prescriptions/follow-ups": {
+      "get": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Follow-up patients: the latest prescription of each patient with its follow up date, oldest date first, and whether the next appointment is booked (doctors see only their own; a super admin without branchId sees every branch)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "followupDate",
+                "-followupDate",
+                "date",
+                "-date",
+                "lastMessageAt",
+                "-lastMessageAt"
+              ],
+              "default": "followupDate"
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "overdue",
+                "not_booked",
+                "booked",
+                "done"
+              ],
+              "description": "upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)"
+            },
+            "required": false,
+            "description": "upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "perimenopause",
+                "early_menopause",
+                "menopause",
+                "late_menopause",
+                "postmenopause"
+              ],
+              "description": "Super admin only: menopause stage in the latest Clinical Remarks of the patient in the branch"
+            },
+            "required": false,
+            "description": "Super admin only: menopause stage in the latest Clinical Remarks of the patient in the branch",
+            "name": "menopauseStage",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "natural",
+                "surgical",
+                "induced",
+                "poi"
+              ],
+              "description": "Super admin only: menopause type in the latest Clinical Remarks of the patient in the branch"
+            },
+            "required": false,
+            "description": "Super admin only: menopause type in the latest Clinical Remarks of the patient in the branch",
+            "name": "menopauseType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vasomotor",
+                "gsm",
+                "musculoskeletal_disorder",
+                "hsdd",
+                "mood",
+                "sleep_disorder",
+                "cognitive",
+                "weight_metabolic",
+                "hair_loss",
+                "acne",
+                "other"
+              ],
+              "description": "Super admin only: complaint in the latest Clinical Remarks of the patient in the branch"
+            },
+            "required": false,
+            "description": "Super admin only: complaint in the latest Clinical Remarks of the patient in the branch",
+            "name": "complaint",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fully_adherent",
+                "partially_adherent",
+                "non_adherent",
+                "adherence_not_assessed"
+              ],
+              "description": "Super admin only: treatment adherence in the latest Clinical Remarks of the patient in the branch"
+            },
+            "required": false,
+            "description": "Super admin only: treatment adherence in the latest Clinical Remarks of the patient in the branch",
+            "name": "adherence",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "improved",
+                "partially_improved",
+                "not_improved",
+                "stable_after_improvement",
+                "deteriorated_after_improvement",
+                "deteriorated",
+                "fluctuating"
+              ],
+              "description": "Super admin only: clinical progress in the latest Clinical Remarks of the patient in the branch"
+            },
+            "required": false,
+            "description": "Super admin only: clinical progress in the latest Clinical Remarks of the patient in the branch",
+            "name": "progress",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start_ert",
+                "stop_ert",
+                "ert_dose_change",
+                "continue_ert",
+                "start_trt",
+                "stop_trt",
+                "trt_dose_change",
+                "continue_trt",
+                "start_progesterone",
+                "stop_progesterone",
+                "progesterone_dose_change",
+                "continue_progesterone",
+                "start_bhrt",
+                "stop_bhrt",
+                "start_vaginal",
+                "stop_vaginal",
+                "vaginal_dose_change",
+                "continue_vaginal",
+                "start_glp1",
+                "stop_glp1",
+                "glp1_dose_change",
+                "continue_glp1",
+                "continue_bhrt",
+                "stop_therapy",
+                "change_formulation"
+              ],
+              "description": "Super admin only: treatment plan (therapies only) in the latest Clinical Remarks of the patient in the branch"
+            },
+            "required": false,
+            "description": "Super admin only: treatment plan (therapies only) in the latest Clinical Remarks of the patient in the branch",
+            "name": "treatment",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "with_date",
+                "no_date",
+                "all"
+              ],
+              "default": "with_date",
+              "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both"
+            },
+            "required": false,
+            "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both",
+            "name": "followup",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Part of the patient city"
+            },
+            "required": false,
+            "description": "Part of the patient city",
+            "name": "city",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 150,
+              "description": "Occupation, any case"
+            },
+            "required": false,
+            "description": "Occupation, any case",
+            "name": "occupation",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 150,
+              "description": "Husband's occupation, any case"
+            },
+            "required": false,
+            "description": "Husband's occupation, any case",
+            "name": "husbandOccupation",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Last visit (the latest prescription date) on or after this date"
+            },
+            "required": false,
+            "description": "Last visit (the latest prescription date) on or after this date",
+            "name": "visitFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Last visit (the latest prescription date) on or before this date"
+            },
+            "required": false,
+            "description": "Last visit (the latest prescription date) on or before this date",
+            "name": "visitTo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Next appointment on or after this date (hides rows without one)"
+            },
+            "required": false,
+            "description": "Next appointment on or after this date (hides rows without one)",
+            "name": "appointmentFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Next appointment on or before this date (hides rows without one)"
+            },
+            "required": false,
+            "description": "Next appointment on or before this date (hides rows without one)",
+            "name": "appointmentTo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "booked",
+                "not_booked",
+                "visited"
+              ],
+              "description": "booked: the next appointment is booked and not done yet; not_booked: no appointment after the prescription; visited: the next appointment is completed"
+            },
+            "required": false,
+            "description": "booked: the next appointment is booked and not done yet; not_booked: no appointment after the prescription; visited: the next appointment is completed",
+            "name": "appointment",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "invited",
+                "disabled",
+                "not_invited"
+              ],
+              "description": "active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off"
+            },
+            "required": false,
+            "description": "active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off",
+            "name": "app",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "loyal_patient",
+                "financial_assistance",
+                "financial_assistance:off_25",
+                "financial_assistance:off_50",
+                "financial_assistance:complimentary",
+                "affordability:no_budget_constraints",
+                "affordability:limited_budget",
+                "affordability:unable_to_afford",
+                "unaffordable:medication",
+                "unaffordable:follow_up_appointment",
+                "unaffordable:skincare",
+                "unaffordable:supplements"
+              ],
+              "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>"
+            },
+            "required": false,
+            "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>",
+            "name": "flag",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "week",
+                "month",
+                "older",
+                "never"
+              ],
+              "description": "When the patient last wrote in chat (to any doctor): today, week (last 7 days), month (last 30 days), older (more than 30 days ago) or never"
+            },
+            "required": false,
+            "description": "When the patient last wrote in chat (to any doctor): today, week (last 7 days), month (last 30 days), older (more than 30 days ago) or never",
+            "name": "lastMessage",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FollowUpPatient"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/prescriptions": {
+      "get": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "All-branches access: prescriptions across every branch, with a branch filter",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "date",
+                "-date",
+                "createdAt",
+                "-createdAt",
+                "prescriptionNo",
+                "-prescriptionNo"
+              ],
+              "default": "-date"
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "patientId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "consultationId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current",
+                "previous"
+              ]
+            },
+            "required": false,
+            "name": "templateVersion",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PrescriptionOverview"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/prescriptions/{id}": {
+      "get": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a prescription",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prescription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Prescription"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a prescription; \"items\" replaces the item list. Audited.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePrescription"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Prescription"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remove a prescription (soft delete, audited)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/prescriptions/{id}/print": {
+      "get": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Data for the printed prescription, grouped in posSoft order, with a signed signature URL. Read only: any doctor (not only the writer) and anyone with consultations.view can open it, for prescriptions of this branch or of a patient who visited this branch",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Print data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PrescriptionPrint"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/prescriptions/{id}/print": {
+      "get": {
+        "tags": [
+          "Prescriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "All-branches access: print data for a prescription in any branch",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Print data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PrescriptionPrint"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/patient/auth/otp": {
       "post": {
         "tags": [
@@ -60657,1826 +62605,6 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/ReadBloodReport"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/branch/prescription-catalog": {
-      "get": {
-        "tags": [
-          "Prescription catalog"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Prescription items of the branch in form order (active only unless includeInactive=true)",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "lab",
-                "imaging",
-                "genetic",
-                "supplement",
-                "medicine",
-                "glp",
-                "skin_care",
-                "hair_care",
-                "bhrt",
-                "symptom"
-              ]
-            },
-            "required": false,
-            "name": "category",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "required": false,
-            "name": "includeInactive",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Catalog",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/PrescriptionCatalogItem"
-                      }
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Prescription catalog"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Add a catalog item (Branch Admin)",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePrescriptionCatalogItem"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/PrescriptionCatalogItem"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/branch/prescription-catalog/{id}": {
-      "patch": {
-        "tags": [
-          "Prescription catalog"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Edit or deactivate a catalog item (Branch Admin)",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePrescriptionCatalogItem"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/PrescriptionCatalogItem"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Prescription catalog"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Remove a catalog item (Branch Admin); old prescriptions keep their copy",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Removed"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/branch/prescriptions": {
-      "get": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "List prescriptions (doctors see only their own); search by PRE# or patient",
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1
-            },
-            "required": false,
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            },
-            "required": false,
-            "name": "pageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            },
-            "required": false,
-            "name": "search",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "date",
-                "-date",
-                "createdAt",
-                "-createdAt",
-                "prescriptionNo",
-                "-prescriptionNo"
-              ],
-              "default": "-date"
-            },
-            "required": false,
-            "name": "sort",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "patientId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0
-            },
-            "required": false,
-            "name": "patientNo",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "doctorId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "consultationId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "current",
-                "previous"
-              ]
-            },
-            "required": false,
-            "name": "templateVersion",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30"
-            },
-            "required": false,
-            "name": "from",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30"
-            },
-            "required": false,
-            "name": "to",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Prescription"
-                      }
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Write a prescription. Catalog items copy their name, dose and instructions unless overridden.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePrescription"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Prescription"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/branch/prescriptions/follow-ups": {
-      "get": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Follow-up patients: the latest prescription of each patient with its follow up date, oldest date first, and whether the next appointment is booked (doctors see only their own; a super admin without branchId sees every branch)",
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1
-            },
-            "required": false,
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            },
-            "required": false,
-            "name": "pageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            },
-            "required": false,
-            "name": "search",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "followupDate",
-                "-followupDate",
-                "date",
-                "-date",
-                "lastMessageAt",
-                "-lastMessageAt"
-              ],
-              "default": "followupDate"
-            },
-            "required": false,
-            "name": "sort",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30"
-            },
-            "required": false,
-            "name": "from",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30"
-            },
-            "required": false,
-            "name": "to",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "doctorId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "upcoming",
-                "overdue",
-                "not_booked",
-                "booked",
-                "done"
-              ],
-              "description": "upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)"
-            },
-            "required": false,
-            "description": "upcoming: the follow up date is today or later; overdue: the date has passed and no appointment was booked; not_booked: no appointment after the prescription yet; booked: the next appointment is booked; done: the next appointment is completed (the follow up happened)",
-            "name": "state",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "with_date",
-                "no_date",
-                "all"
-              ],
-              "default": "with_date",
-              "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both"
-            },
-            "required": false,
-            "description": "with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both",
-            "name": "followup",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 100,
-              "description": "Part of the patient city"
-            },
-            "required": false,
-            "description": "Part of the patient city",
-            "name": "city",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 150,
-              "description": "Occupation, any case"
-            },
-            "required": false,
-            "description": "Occupation, any case",
-            "name": "occupation",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 150,
-              "description": "Husband's occupation, any case"
-            },
-            "required": false,
-            "description": "Husband's occupation, any case",
-            "name": "husbandOccupation",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30",
-              "description": "Last visit (the latest prescription date) on or after this date"
-            },
-            "required": false,
-            "description": "Last visit (the latest prescription date) on or after this date",
-            "name": "visitFrom",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30",
-              "description": "Last visit (the latest prescription date) on or before this date"
-            },
-            "required": false,
-            "description": "Last visit (the latest prescription date) on or before this date",
-            "name": "visitTo",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30",
-              "description": "Next appointment on or after this date (hides rows without one)"
-            },
-            "required": false,
-            "description": "Next appointment on or after this date (hides rows without one)",
-            "name": "appointmentFrom",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30",
-              "description": "Next appointment on or before this date (hides rows without one)"
-            },
-            "required": false,
-            "description": "Next appointment on or before this date (hides rows without one)",
-            "name": "appointmentTo",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "booked",
-                "not_booked",
-                "visited"
-              ],
-              "description": "booked: the next appointment is booked and not done yet; not_booked: no appointment after the prescription; visited: the next appointment is completed"
-            },
-            "required": false,
-            "description": "booked: the next appointment is booked and not done yet; not_booked: no appointment after the prescription; visited: the next appointment is completed",
-            "name": "appointment",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "active",
-                "invited",
-                "disabled",
-                "not_invited"
-              ],
-              "description": "active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off"
-            },
-            "required": false,
-            "description": "active: uses the patient app; invited: has a clinic code but has not logged in yet; not_invited: no app and no valid code; disabled: app access turned off",
-            "name": "app",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "loyal_patient",
-                "financial_assistance",
-                "financial_assistance:off_25",
-                "financial_assistance:off_50",
-                "financial_assistance:complimentary",
-                "affordability:no_budget_constraints",
-                "affordability:limited_budget",
-                "affordability:unable_to_afford",
-                "unaffordable:medication",
-                "unaffordable:follow_up_appointment",
-                "unaffordable:skincare",
-                "unaffordable:supplements"
-              ],
-              "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>"
-            },
-            "required": false,
-            "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>",
-            "name": "flag",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "today",
-                "week",
-                "month",
-                "older",
-                "never"
-              ],
-              "description": "When the patient last wrote in chat (to any doctor): today, week (last 7 days), month (last 30 days), older (more than 30 days ago) or never"
-            },
-            "required": false,
-            "description": "When the patient last wrote in chat (to any doctor): today, week (last 7 days), month (last 30 days), older (more than 30 days ago) or never",
-            "name": "lastMessage",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/FollowUpPatient"
-                      }
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/admin/prescriptions": {
-      "get": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "All-branches access: prescriptions across every branch, with a branch filter",
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1
-            },
-            "required": false,
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            },
-            "required": false,
-            "name": "pageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            },
-            "required": false,
-            "name": "search",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "date",
-                "-date",
-                "createdAt",
-                "-createdAt",
-                "prescriptionNo",
-                "-prescriptionNo"
-              ],
-              "default": "-date"
-            },
-            "required": false,
-            "name": "sort",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "patientId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0
-            },
-            "required": false,
-            "name": "patientNo",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "doctorId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "consultationId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "current",
-                "previous"
-              ]
-            },
-            "required": false,
-            "name": "templateVersion",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30"
-            },
-            "required": false,
-            "name": "from",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "example": "2026-09-30"
-            },
-            "required": false,
-            "name": "to",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/PrescriptionOverview"
-                      }
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/branch/prescriptions/{id}": {
-      "get": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Get a prescription",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Prescription",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Prescription"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Edit a prescription; \"items\" replaces the item list. Audited.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePrescription"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Prescription"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Remove a prescription (soft delete, audited)",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Removed"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/branch/prescriptions/{id}/print": {
-      "get": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Data for the printed prescription, grouped in posSoft order, with a signed signature URL. Read only: any doctor (not only the writer) and anyone with consultations.view can open it, for prescriptions of this branch or of a patient who visited this branch",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "branchId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Print data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/PrescriptionPrint"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/admin/prescriptions/{id}/print": {
-      "get": {
-        "tags": [
-          "Prescriptions"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "All-branches access: print data for a prescription in any branch",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Print data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/PrescriptionPrint"
                     }
                   },
                   "required": [
