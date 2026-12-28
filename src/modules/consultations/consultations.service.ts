@@ -89,6 +89,8 @@ function staffFormRequirements(
   const picked = (field: string) => (Array.isArray(data[field]) ? (data[field] as string[]) : []);
   if (key === 'clinical_assessment') {
     if (picked('menopauseStage').length === 0) need('menopauseStage', 'Menopause stage is required');
+    if (picked('menopauseStage').includes('other_diagnoses') && picked('diagnoses').length === 0)
+      need('diagnoses', 'Other clinical diagnoses is required when it is ticked in Menopause stage');
     const plan = picked('treatmentPlan');
     if (followUp && !plan.some((v) => (ERT_PLAN as readonly string[]).includes(v)))
       need('treatmentPlan', 'ERT is required on a follow up visit');

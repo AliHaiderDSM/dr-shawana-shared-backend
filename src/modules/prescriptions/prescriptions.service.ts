@@ -392,6 +392,7 @@ const LATEST_CLINICAL_REMARKS = `
 const CLINICAL_FILTER_FIELDS: Record<(typeof CLINICAL_FILTER_KEYS)[number], string> = {
   menopauseStage: 'menopauseStage',
   menopauseType: 'menopauseType',
+  diagnosis: 'diagnoses',
   complaint: 'complaints',
   adherence: 'clinicalStatus',
   progress: 'clinicalStatus',

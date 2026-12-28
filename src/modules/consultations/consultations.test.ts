@@ -263,6 +263,13 @@ describe('consultations and clinical records', () => {
       expect(
         (await section('clinical_assessment', { menopauseStage: ['menopause'], treatmentPlan: [] })).status,
       ).toBe(200);
+      const noDiagnosis = await section('clinical_assessment', { menopauseStage: ['other_diagnoses'] });
+      expect(noDiagnosis.status).toBe(400);
+      expect(paths(noDiagnosis)).toEqual(['body.diagnoses']);
+      expect(
+        (await section('clinical_assessment', { menopauseStage: ['other_diagnoses'], diagnoses: ['pcos'] }))
+          .status,
+      ).toBe(200);
 
       const followup = (key: string, body: object) => section(key, body, doctorUser, followupConsultationId);
       const noTherapy = await followup('clinical_assessment', {

@@ -418,8 +418,9 @@ describe('prescriptions', () => {
         [
           consultationId,
           JSON.stringify({
-            menopauseStage: ['perimenopause'],
+            menopauseStage: ['perimenopause', 'other_diagnoses'],
             menopauseType: ['natural'],
+            diagnoses: ['pcos'],
             complaints: ['gsm', 'mood'],
             clinicalStatus: ['fully_adherent', 'improved'],
             treatmentPlan: ['start_ert', 'labs_ordered'],
@@ -434,6 +435,10 @@ describe('prescriptions', () => {
         ),
       ).toHaveLength(1);
       expect(await followUps(superAdmin, `${lahore}&menopauseStage=menopause`)).toHaveLength(0);
+      expect(
+        await followUps(superAdmin, `${lahore}&menopauseStage=other_diagnoses&diagnosis=pcos`),
+      ).toHaveLength(1);
+      expect(await followUps(superAdmin, `${lahore}&diagnosis=osteoporosis`)).toHaveLength(0);
       expect(await followUps(superAdmin, `${lahore}&progress=deteriorated`)).toHaveLength(0);
       expect(await followUps(superAdmin, '?complaint=gsm')).toHaveLength(1);
       expect(

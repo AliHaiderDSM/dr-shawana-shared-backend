@@ -19,6 +19,7 @@ import {
   COMPLAINTS,
   MENOPAUSE_STAGES,
   MENOPAUSE_TYPES,
+  DIAGNOSES,
   THERAPY_PLAN,
   TREATMENT_ADHERENCE,
 } from '../consultations/section-schemas';
@@ -155,6 +156,7 @@ export const FOLLOW_UP_FLAGS = [
 export const CLINICAL_FILTER_KEYS = [
   'menopauseStage',
   'menopauseType',
+  'diagnosis',
   'complaint',
   'adherence',
   'progress',
@@ -182,6 +184,7 @@ export const followUpListQuerySchema = listQuerySchema(
   }),
   menopauseStage: clinicalFilter(MENOPAUSE_STAGES, 'menopause stage'),
   menopauseType: clinicalFilter(MENOPAUSE_TYPES, 'menopause type'),
+  diagnosis: clinicalFilter(DIAGNOSES, 'other clinical diagnosis'),
   complaint: clinicalFilter(COMPLAINTS, 'complaint'),
   adherence: clinicalFilter(TREATMENT_ADHERENCE, 'treatment adherence'),
   progress: clinicalFilter(CLINICAL_PROGRESS, 'clinical progress'),
@@ -238,11 +241,9 @@ export const followUpSchema = registry.register(
     prescriptionId: z.uuid().nullable().openapi({ description: 'Null for a patient without a prescription' }),
     prescriptionNo: z.number().int().nullable(),
     consultationId: z.uuid().nullable(),
-    date: z.iso
-      .date()
-      .openapi({
-        description: 'Date of the latest prescription, or of the latest appointment when there is none',
-      }),
+    date: z.iso.date().openapi({
+      description: 'Date of the latest prescription, or of the latest appointment when there is none',
+    }),
     followupDate: z.iso
       .date()
       .nullable()

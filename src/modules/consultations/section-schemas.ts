@@ -523,6 +523,24 @@ export const MENOPAUSE_STAGES = [
   'menopause',
   'late_menopause',
   'postmenopause',
+  'other_diagnoses',
+] as const;
+
+export const DIAGNOSES = [
+  'osteopenia',
+  'osteoporosis',
+  'pcos',
+  'pms_pmdd',
+  'endometriosis',
+  'adenomyosis',
+  'ovarian_cyst',
+  'aub',
+  'dub',
+  'uterine_fibroids',
+  'endometrial_polyp',
+  'cervical_polyp',
+  'thickened_endometrium',
+  'other',
 ] as const;
 
 export const MENOPAUSE_TYPES = ['natural', 'surgical', 'induced', 'poi'] as const;
@@ -580,22 +598,7 @@ export const clinicalAssessmentSchema = z
   .object({
     menopauseStage: flags(MENOPAUSE_STAGES),
     menopauseType: flags(MENOPAUSE_TYPES),
-    diagnoses: flags([
-      'osteopenia',
-      'osteoporosis',
-      'pcos',
-      'pms_pmdd',
-      'endometriosis',
-      'adenomyosis',
-      'ovarian_cyst',
-      'aub',
-      'dub',
-      'uterine_fibroids',
-      'endometrial_polyp',
-      'cervical_polyp',
-      'thickened_endometrium',
-      'other',
-    ]),
+    diagnoses: flags(DIAGNOSES),
     diagnosesOther: text(1000),
     complaints: flags(COMPLAINTS),
     complaintsOther: text(1000),
