@@ -27,6 +27,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 - Migration `AskDoctorRequests`: request category `ask_doctor`, and `branches.doctor_questions` (one branch at most, partial unique index); the migration turns it on for the branch with code `DRS`. `PATCH /admin/branches/:id` `doctorQuestions: true` moves it to that branch (409 for a non-clinic branch).
 - `POST /patient/requests` with `category: ask_doctor` goes to that branch (422 when none is set), not the patient's home branch. Staff see an `ask_doctor` request only in that branch or as Super Admin, also when they work across branches (list, detail, update; others get 404). Test: `patient-app.test.ts`.
 
+## Patient Chats tags per doctor (2026-12-28)
+
+- `GET /admin/chats/overview?doctorId=` lists only the tags that doctor created on patients of their chats, and `GET /admin/chats?tag=&doctorId=` matches only that doctor's own tag. Without `doctorId` it stays every same-named tag together. Test in `chat.test.ts`.
+
 ## Super Admin replies in patient chats and filters by tag (2026-12-28)
 
 - `POST /admin/chats/:conversationId/messages`: the Super Admin replies as the doctor of the chat (patient sees the doctor, gets a push; audit `create` / `chat_message`). Messages read by staff carry `fromAdmin`; the Super Admin view also carries `mine`. Patient routes are unchanged. `GET /admin/chats?tag=` filters by patient tag (`appointment_tag_links.patient_id`, matched by tag name across doctors and branches); the overview lists the tags with chat counts. Test: `chat.test.ts`.

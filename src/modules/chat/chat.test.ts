@@ -604,5 +604,18 @@ describe('patient and doctor chat', () => {
     const tagged = await staff('get', '/admin/chats?tag=VIP%20care', owner);
     expect(tagged.body.data.map((c: { id: string }) => c.id)).toEqual([conversationId]);
     expect((await staff('get', '/admin/chats?tag=nothing', owner)).body.data).toHaveLength(0);
+
+    const byDoctor = `doctorId=${doctorId}`;
+    expect((await staff('get', `/admin/chats/overview?${byDoctor}`, owner)).body.data.tags).toEqual([]);
+    expect((await staff('get', `/admin/chats?tag=VIP%20care&${byDoctor}`, owner)).body.data).toHaveLength(0);
+    await AppDataSource.query(
+      `UPDATE appointment_tags SET created_by = (SELECT staff_id FROM doctors WHERE id = $2) WHERE id = $1`,
+      [tag!.id, doctorId],
+    );
+    expect((await staff('get', `/admin/chats/overview?${byDoctor}`, owner)).body.data.tags).toEqual([
+      { key: 'vip care', name: 'VIP Care', color: '#7c3aed', conversations: 1 },
+    ]);
+    const doctorTagged = await staff('get', `/admin/chats?tag=VIP%20care&${byDoctor}`, owner);
+    expect(doctorTagged.body.data.map((c: { id: string }) => c.id)).toEqual([conversationId]);
   });
 });

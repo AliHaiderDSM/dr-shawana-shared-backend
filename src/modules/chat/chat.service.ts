@@ -681,9 +681,12 @@ const AWAITING_REPLY = `c.last_message_sender = 'patient'`;
 
 const tagNameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
-const TAGGED_PATIENT = (param: string) => `EXISTS (
+const DOCTOR_OWNS_TAG = `t.created_by = (SELECT od.staff_id FROM doctors od WHERE od.id = c.doctor_id)`;
+
+const TAGGED_PATIENT = (param: string, doctorsOwn: boolean) => `EXISTS (
   SELECT 1 FROM appointment_tag_links tl JOIN appointment_tags t ON t.id = tl.tag_id AND t.deleted_at IS NULL
-   WHERE tl.patient_id = c.patient_id AND tl.deleted_at IS NULL AND t.name_key = ${param})`;
+   WHERE tl.patient_id = c.patient_id AND tl.deleted_at IS NULL AND t.name_key = ${param}
+     ${doctorsOwn ? `AND ${DOCTOR_OWNS_TAG}` : ''})`;
 
 async function adminConversation(conversationId: string) {
   const [row] = (await AppDataSource.query(
@@ -696,7 +699,7 @@ async function adminConversation(conversationId: string) {
 }
 
 export const adminChat = {
-  async overview() {
+  async overview(doctorId?: string) {
     const [totals] = (await AppDataSource.query(
       `SELECT COUNT(*)::int AS conversations,
               COUNT(*) FILTER (WHERE ${AWAITING_REPLY})::int AS "awaitingReply",
@@ -727,8 +730,10 @@ export const adminChat = {
          JOIN appointment_tag_links tl ON tl.patient_id = c.patient_id AND tl.deleted_at IS NULL
          JOIN appointment_tags t ON t.id = tl.tag_id AND t.deleted_at IS NULL
         WHERE c.last_message_at IS NOT NULL
+          ${doctorId ? `AND c.doctor_id = $1 AND ${DOCTOR_OWNS_TAG}` : ''}
         GROUP BY t.name_key
         ORDER BY MIN(t.name)`,
+      doctorId ? [doctorId] : [],
     )) as { key: string; name: string; color: string; conversations: number }[];
     return {
       conversations: totals?.conversations ?? 0,
@@ -749,7 +754,7 @@ export const adminChat = {
     if (query.status === 'awaiting_reply') where.push(AWAITING_REPLY);
     if (query.tag) {
       params.push(tagNameKey(query.tag));
-      where.push(TAGGED_PATIENT(`$${params.length}`));
+      where.push(TAGGED_PATIENT(`$${params.length}`, Boolean(query.doctorId)));
     }
     const term = query.search?.trim();
     if (term) {

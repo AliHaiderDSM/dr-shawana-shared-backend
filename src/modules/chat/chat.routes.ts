@@ -170,6 +170,7 @@ const realtimeConfig = registry.register(
       'Supabase Realtime broadcast channel that pings when a new message arrives (no message content). Null when realtime is off; then poll slowly.',
   }),
 );
+const adminChatOverviewQuery = z.object({ doctorId: z.uuid().optional() });
 const adminChatQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(30),
@@ -424,7 +425,9 @@ registry.registerPath({
   ...adminDocs,
   method: 'get',
   path: '/admin/chats/overview',
-  summary: 'Super Admin only: totals of every patient chat and the doctors who have chats',
+  summary:
+    "Super Admin only: totals of every patient chat, the doctors who have chats and the patient tags. With doctorId the tags are only that doctor's own tags on their chats.",
+  request: { query: adminChatOverviewQuery },
   responses: ok('Overview', adminChatOverview),
 });
 registry.registerPath({
@@ -736,9 +739,9 @@ chatRouter.get(
 
 chatRouter.use('/admin/chats', authenticate, requireRole('super_admin'));
 
-chatRouter.get('/admin/chats/overview', async (_req, res) => {
+chatRouter.get('/admin/chats/overview', validate({ query: adminChatOverviewQuery }), async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  sendOk(res, await adminChat.overview());
+  sendOk(res, await adminChat.overview(validQuery(req, adminChatOverviewQuery).doctorId));
 });
 
 chatRouter.get('/admin/chats', validate({ query: adminChatQuery }), async (req, res) => {
