@@ -15,6 +15,7 @@ import {
   Consultation,
   type Affordability,
   type FinancialAssistance,
+  type StoredConsultationCategory,
   type UnaffordableItem,
 } from '../consultations/consultation.entity';
 import { Doctor } from '../doctors/doctor.entity';
@@ -362,7 +363,7 @@ const FOLLOW_UP_SORT: Record<string, string> = {
 };
 
 const LATEST_FLAGS = `
-  SELECT c.loyal_patient, c.affordability, c.unaffordable_item, c.financial_assistance
+  SELECT c.loyal_patient, c.affordability, c.unaffordable_item, c.financial_assistance, c.category
     FROM consultations c
    WHERE c.patient_id = l.patient_id AND c.branch_id = l.branch_id AND c.deleted_at IS NULL
    ORDER BY c.created_at DESC
@@ -376,7 +377,8 @@ function flagFilter(flag: string, add: (value: unknown) => string) {
     financial_assistance: 'financial_assistance',
     affordability: 'affordability',
     unaffordable: 'unaffordable_item',
-  }[kind as 'financial_assistance' | 'affordability' | 'unaffordable'];
+    category: 'category',
+  }[kind as 'financial_assistance' | 'affordability' | 'unaffordable' | 'category'];
   return `fl.${column} = ${add(value)}`;
 }
 
@@ -521,7 +523,8 @@ export const prescriptionsService = {
               n.status::text AS "nextStatus", ${appStatusSql('l.patient_id', 'acc')} AS "appStatus",
               acc.last_login_at AS "lastLoginAt", lm.at AS "lastMessageAt",
               COALESCE(fl.loyal_patient, false) AS "loyalPatient", fl.affordability,
-              fl.unaffordable_item AS "unaffordableItem", fl.financial_assistance AS "financialAssistance"
+              fl.unaffordable_item AS "unaffordableItem", fl.financial_assistance AS "financialAssistance",
+              fl.category::text AS category
        ${from}
        ORDER BY ${FOLLOW_UP_SORT[query.sort] ?? FOLLOW_UP_SORT.followupDate}
        LIMIT ${limit} OFFSET ${offset}`,
@@ -559,6 +562,7 @@ export const prescriptionsService = {
             affordability: (r.affordability ?? null) as Affordability | null,
             unaffordableItem: (r.unaffordableItem ?? null) as UnaffordableItem | null,
             financialAssistance: (r.financialAssistance ?? null) as FinancialAssistance | null,
+            category: (r.category ?? null) as StoredConsultationCategory | null,
           },
           lastMessageAt: r.lastMessageAt ? new Date(r.lastMessageAt).toISOString() : null,
         },

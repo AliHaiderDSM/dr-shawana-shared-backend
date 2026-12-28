@@ -25,7 +25,9 @@ import {
 } from '../consultations/section-schemas';
 import {
   AFFORDABILITY_LEVELS,
+  CONSULTATION_CATEGORIES,
   FINANCIAL_ASSISTANCE_LEVELS,
+  STORED_CONSULTATION_CATEGORIES,
   UNAFFORDABLE_ITEMS,
 } from '../consultations/consultation.entity';
 
@@ -151,6 +153,7 @@ export const FOLLOW_UP_FLAGS = [
   ...FINANCIAL_ASSISTANCE_LEVELS.map((level) => `financial_assistance:${level}` as const),
   ...AFFORDABILITY_LEVELS.map((level) => `affordability:${level}` as const),
   ...UNAFFORDABLE_ITEMS.map((item) => `unaffordable:${item}` as const),
+  ...CONSULTATION_CATEGORIES.map((category) => `category:${category}` as const),
 ] as const;
 
 export const CLINICAL_FILTER_KEYS = [
@@ -227,7 +230,7 @@ export const followUpListQuerySchema = listQuerySchema(
   }),
   flag: z.enum(FOLLOW_UP_FLAGS).optional().openapi({
     description:
-      'Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>',
+      'Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>, category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging>',
   }),
   lastMessage: z.enum(LAST_MESSAGE_WINDOWS).optional().openapi({
     description:
@@ -269,6 +272,7 @@ export const followUpSchema = registry.register(
           affordability: z.enum(AFFORDABILITY_LEVELS).nullable(),
           unaffordableItem: z.enum(UNAFFORDABLE_ITEMS).nullable(),
           financialAssistance: z.enum(FINANCIAL_ASSISTANCE_LEVELS).nullable(),
+          category: z.enum(STORED_CONSULTATION_CATEGORIES).nullable(),
         })
         .openapi({ description: 'Patient flags from the latest consultation in this branch' }),
       lastMessageAt: z.iso

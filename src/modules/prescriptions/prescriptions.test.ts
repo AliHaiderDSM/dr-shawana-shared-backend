@@ -529,11 +529,13 @@ describe('prescriptions', () => {
         affordability: null,
         unaffordableItem: null,
         financialAssistance: null,
+        category: null,
       });
       expect(await followUps(doctorUser, '?flag=loyal_patient')).toHaveLength(0);
       await AppDataSource.query(
         `UPDATE consultations SET loyal_patient = true, affordability = 'unable_to_afford',
-           unaffordable_item = 'skincare', financial_assistance = 'off_50' WHERE patient_id = $1`,
+           unaffordable_item = 'skincare', financial_assistance = 'off_50', category = 'vip'
+         WHERE patient_id = $1`,
         [rowPatient],
       );
       for (const flag of [
@@ -542,12 +544,14 @@ describe('prescriptions', () => {
         'financial_assistance:off_50',
         'affordability:unable_to_afford',
         'unaffordable:skincare',
+        'category:vip',
       ])
         expect(await followUps(doctorUser, `?flag=${flag}`)).toHaveLength(1);
       for (const flag of [
         'financial_assistance:off_25',
         'affordability:limited_budget',
         'unaffordable:medication',
+        'category:celebrity',
       ])
         expect(await followUps(doctorUser, `?flag=${flag}`)).toHaveLength(0);
       expect((await api('get', '/branch/prescriptions/follow-ups?flag=vip', doctorUser)).status).toBe(400);
@@ -558,6 +562,7 @@ describe('prescriptions', () => {
         affordability: 'unable_to_afford',
         unaffordableItem: 'skincare',
         financialAssistance: 'off_50',
+        category: 'vip',
       });
       await AppDataSource.query(
         `UPDATE consultations SET loyal_patient = false, affordability = NULL, unaffordable_item = NULL,

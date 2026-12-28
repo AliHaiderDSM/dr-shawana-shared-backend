@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## All patient flags on Follow-up Patients (2026-12-28)
+
+- `GET /branch/prescriptions/follow-ups?flag=category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging>` matches the latest consultation's flag; `patient.flags.category` is returned. Test: `prescriptions.test.ts`.
+- Dashboard: the Patient flag filter lists every Patient Flags option, and the Patient flags column shows the category badge.
+
 ## Required clinical fields and None complaint (2026-12-28)
 
 - Menopause stage has a new option Other clinical diagnoses (`other_diagnoses`). When ticked, Other clinical diagnoses (`diagnoses`) is required (dashboard form and staff saves). Follow-up Patients: picking it in the Menopause stage filter shows an "Other clinical diagnosis" filter (`diagnosis`, super admin only). The stage filter also matches older remarks with any Other clinical diagnosis ticked, so no data change is needed. Tests: `consultations.test.ts`, `prescriptions.test.ts`.
