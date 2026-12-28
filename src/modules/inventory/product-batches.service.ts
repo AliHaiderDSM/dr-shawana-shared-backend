@@ -47,6 +47,8 @@ interface BatchRow {
   received: string;
   quantity: string;
   createdAt: string;
+  earlyDispatchAt: string | null;
+  earlyDispatchBy: string | null;
 }
 
 function statusOf(expiryDate: string | null, on: string) {
@@ -58,8 +60,12 @@ function statusOf(expiryDate: string | null, on: string) {
 }
 
 function toBatchDto(row: BatchRow, on = today()) {
+  const { earlyDispatchAt, earlyDispatchBy, ...rest } = row;
   return {
-    ...row,
+    ...rest,
+    earlyDispatch: earlyDispatchAt
+      ? { at: new Date(earlyDispatchAt).toISOString(), by: earlyDispatchBy }
+      : null,
     unitCost: row.unitCost === null ? null : toMoney(row.unitCost),
     received: toQuantity(row.received),
     quantity: toQuantity(row.quantity),
@@ -124,14 +130,17 @@ const BATCH_SELECT = `
          to_char(b.expiry_date, 'YYYY-MM-DD') AS "expiryDate",
          b.supplier_id AS "supplierId", s.name AS "supplierName", b.unit_cost::text AS "unitCost",
          COALESCE(SUM(m.qty) FILTER (WHERE m.qty > 0 AND m.reversal_of_id IS NULL), 0)::text AS received,
-         COALESCE(SUM(m.qty), 0)::text AS quantity, b.created_at AS "createdAt"
+         COALESCE(SUM(m.qty), 0)::text AS quantity, b.created_at AS "createdAt",
+         b.early_dispatch_at AS "earlyDispatchAt",
+         NULLIF(TRIM(CONCAT(ed.first_name, ' ', ed.last_name)), '') AS "earlyDispatchBy"
     FROM product_batches b
     JOIN products p ON p.id = b.product_id
     JOIN branches br ON br.id = b.branch_id
     LEFT JOIN suppliers s ON s.id = b.supplier_id
+    LEFT JOIN staff_profiles ed ON ed.id = b.early_dispatch_by
     LEFT JOIN stock_movements m ON m.batch_id = b.id`;
 
-const BATCH_GROUP = 'GROUP BY b.id, br.name, p.name, p.unit, s.name';
+const BATCH_GROUP = 'GROUP BY b.id, br.name, p.name, p.unit, s.name, ed.first_name, ed.last_name';
 
 export const productBatchesService = {
   async resolve(
@@ -258,6 +267,36 @@ export const productBatchesService = {
       ...toBatchDto(row),
       movements: movements.map((m) => ({ ...m, qty: toQuantity(m.qty) })),
     };
+  },
+
+  async setEarlyDispatch(actor: Actor, id: string, allow: boolean) {
+    const branchId = await withTransaction(async (em) => {
+      const [batch] = (await em.query(
+        `SELECT b.id, b.branch_id AS "branchId", b.batch_no AS "batchNo", b.early_dispatch_at AS "earlyDispatchAt"
+           FROM product_batches b WHERE b.id = $1 AND b.deleted_at IS NULL FOR NO KEY UPDATE`,
+        [id],
+      )) as { id: string; branchId: string; batchNo: string; earlyDispatchAt: Date | null }[];
+      if (!batch) throw AppError.notFound('Batch');
+      if (Boolean(batch.earlyDispatchAt) === allow) return batch.branchId;
+      await em.query(
+        `UPDATE product_batches SET early_dispatch_at = $2, early_dispatch_by = $3, updated_by = $4, updated_at = now()
+          WHERE id = $1`,
+        [id, allow ? new Date() : null, allow ? actor.userId : null, actor.userId],
+      );
+      await auditService.record(
+        {
+          actor,
+          branchId: batch.branchId,
+          action: allow ? 'allow_early_dispatch' : 'stop_early_dispatch',
+          entity: 'product_batch',
+          entityId: id,
+          after: { batchNo: batch.batchNo, earlyDispatch: allow },
+        },
+        em,
+      );
+      return batch.branchId;
+    });
+    return this.get(branchId, id);
   },
 
   async writeOffs(branchId: string | null, query: WriteOffListQuery) {

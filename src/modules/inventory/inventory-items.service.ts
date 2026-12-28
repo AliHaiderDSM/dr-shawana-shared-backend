@@ -286,6 +286,7 @@ export const inventoryItemsService = {
          JOIN product_batches ob ON ob.id = o.batch_id
         WHERE i.id = ANY($1::uuid[])
           AND (ob.expiry_date IS NULL OR ob.expiry_date >= $3::date)
+          AND b.early_dispatch_at IS NULL
           AND (i.batch_id IS NULL OR (ob.id <> b.id
                AND (COALESCE(ob.expiry_date, 'infinity'::date), ob.created_at)
                  < (COALESCE(b.expiry_date, 'infinity'::date), b.created_at)))

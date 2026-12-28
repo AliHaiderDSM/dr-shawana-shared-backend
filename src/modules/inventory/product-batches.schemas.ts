@@ -127,7 +127,13 @@ const batchSchema = z.object({
   quantity: quantityOutput,
   status: z.enum(BATCH_STATUSES),
   createdAt: z.iso.datetime(),
+  earlyDispatch: z.object({ at: z.iso.datetime(), by: z.string().nullable() }).nullable().openapi({
+    description:
+      'Set when the super admin allowed this batch to go out before older batches (labels of this batch skip the earliest-batch-first check)',
+  }),
 });
+
+export const earlyDispatchSchema = registry.register('BatchEarlyDispatch', z.object({ allow: z.boolean() }));
 
 export const productBatchSchema = registry.register('ProductBatch', batchSchema);
 
@@ -184,6 +190,21 @@ registry.registerPath({
   path: '/branch/inventory/batches/{batchId}',
   summary: 'One batch with every stock movement that touched it',
   request: { params: batchParamsSchema, query: branchQuerySchema },
+  responses: {
+    200: { description: 'Batch', ...jsonContent(dataEnvelope(productBatchDetailSchema)) },
+    ...errorResponses,
+  },
+});
+registry.registerPath({
+  ...common,
+  method: 'put',
+  path: '/admin/inventory/batches/{batchId}/early-dispatch',
+  summary:
+    'Super admin: allow (or stop allowing) labels of this batch to be sold or dispatched while older batches are still in stock (audited)',
+  request: {
+    params: batchParamsSchema,
+    body: { content: { 'application/json': { schema: earlyDispatchSchema } } },
+  },
   responses: {
     200: { description: 'Batch', ...jsonContent(dataEnvelope(productBatchDetailSchema)) },
     ...errorResponses,

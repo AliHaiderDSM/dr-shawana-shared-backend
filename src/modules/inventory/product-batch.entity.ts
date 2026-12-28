@@ -40,4 +40,10 @@ export class ProductBatch extends BranchScopedEntity {
 
   @Column({ name: 'unit_cost', ...moneyColumn({ nullable: true }) })
   unitCost: Decimal | null;
+
+  @Column({ name: 'early_dispatch_at', type: 'timestamptz', nullable: true })
+  earlyDispatchAt: Date | null;
+
+  @Column({ name: 'early_dispatch_by', type: 'uuid', nullable: true })
+  earlyDispatchBy: string | null;
 }

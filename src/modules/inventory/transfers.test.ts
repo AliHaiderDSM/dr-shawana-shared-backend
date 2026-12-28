@@ -463,7 +463,9 @@ describe('Main Warehouse transfers to branches', () => {
     expect(detail.status).toBe(200);
     expect(detail.body.data.movements.length).toBeGreaterThan(0);
     const own = await asBranch('get', '/branch/inventory/batches');
-    expect(new Set(own.body.data.map((b: { branchName: string }) => b.branchName))).toEqual(new Set(['Lahore']));
+    expect(new Set(own.body.data.map((b: { branchName: string }) => b.branchName))).toEqual(
+      new Set(['Lahore']),
+    );
   });
 
   it('reports per branch what was received, sold and is left, like the posSoft inventory report', async () => {

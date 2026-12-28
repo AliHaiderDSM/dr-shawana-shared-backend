@@ -30,6 +30,7 @@ import {
   batchListQuerySchema,
   batchParamsSchema,
   decideWriteOffSchema,
+  earlyDispatchSchema,
   reportWriteOffsSchema,
   writeOffListQuerySchema,
   writeOffSchema,
@@ -183,6 +184,23 @@ for (const action of ['approve', 'reject'] as const) {
     },
   );
 }
+
+inventoryRouter.put(
+  '/admin/inventory/batches/:batchId/early-dispatch',
+  authenticate,
+  requireRole(),
+  validate({ params: batchParamsSchema, body: earlyDispatchSchema }),
+  async (req: Request, res: Response) => {
+    sendOk(
+      res,
+      await productBatchesService.setEarlyDispatch(
+        actorFrom(req),
+        validParams(req, batchParamsSchema).batchId,
+        validBody(req, earlyDispatchSchema).allow,
+      ),
+    );
+  },
+);
 
 inventoryRouter.post(
   `${path}/batches/:batchId/write-off`,

@@ -22,10 +22,17 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Early dispatch of a newer batch (2026-12-28)
+
+- Migration `BatchEarlyDispatch`: `product_batches.early_dispatch_at` / `early_dispatch_by`.
+- `PUT /admin/inventory/batches/:batchId/early-dispatch` `{allow}`, super admin only, audited (`allow_early_dispatch` / `stop_early_dispatch`). While allowed, labels of the batch are not blocked by older batches still in stock (sales, Dispatch, stock outs, replacements; the label lookup shows no "goes first" batch). Batch list and detail return `earlyDispatch`. Test: `serials.test.ts`.
+- Dashboard batch detail: super admin button "Allow early dispatch" / "Stop early dispatch" with a confirm; an "Early dispatch" badge in the batch list and detail.
+- Note: two `batches.test.ts` checks fail since 2026-12-28 because their batch (expiry 2027-03-01) is now within 90 days; not related to this change.
+
 ## New patients on Follow-up Patients (2026-12-27)
 
 - `GET /branch/prescriptions/follow-ups?patients=` `prescribed` (default, as before), `new` or `all`. `new` lists patients with a non-cancelled appointment up to today but no prescription yet (in the branch, or for a doctor: no prescription of theirs, own appointments only). Their row uses the latest such appointment as `date`, and `prescriptionId`, `prescriptionNo` and `followupDate` are null. `followup=with_date` does not hide them. Test: `prescriptions.test.ts`.
-- Dashboard Follow-up Patients: new filter "Prescribed patients" (default) / "New (no prescription)" / "All patients", for every role. The follow up date and status filters hide for New; new rows show a "No prescription yet" badge and no Print action.
+- Dashboard Follow-up Patients: one dropdown "With follow up date" (default) / "No follow up date" / "New (no prescription)" / "All patients" (everyone, sends `patients=all&followup=all`), for every role. The follow up date range and status filters hide for New and All patients; new rows show a "No prescription yet" badge and no Print action.
 
 ## Clinical Remarks filters on Follow-up Patients (2026-12-27)
 

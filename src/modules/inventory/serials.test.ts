@@ -216,6 +216,29 @@ describe('labelled pieces: DSM serials from stock in to sale and return', () => 
     expect(first.body.data.firstBatch).toBeNull();
   });
 
+  it('lets the super admin allow a newer batch to go out before older ones', async () => {
+    const batchId = (await api('get', '/branch/inventory/items/serial/DSM-000500')).body.data.batchId;
+    const allow = (who: { id: string }, value: boolean) =>
+      request(app)
+        .put(`/api/v1/admin/inventory/batches/${batchId}/early-dispatch`)
+        .set(bearer(who))
+        .send({ allow: value });
+    expect((await allow(admin, true)).status).toBe(403);
+    const allowed = await allow(owner, true);
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.data.earlyDispatch).toMatchObject({ at: expect.any(String) });
+    expect((await api('get', '/branch/inventory/items/serial/DSM-000500')).body.data.firstBatch).toBeNull();
+    const early = await sell({ items: [{ productId: serum, qty: '1' }], serials: ['DSM-000500'] });
+    expect(early.status).toBe(201);
+    expect((await api('delete', `/branch/sales/${early.body.data.id}`, admin)).status).toBe(204);
+
+    const stopped = await allow(owner, false);
+    expect(stopped.body.data.earlyDispatch).toBeNull();
+    const blocked = await sell({ items: [{ productId: serum, qty: '1' }], serials: ['DSM-000500'] });
+    expect(blocked.status).toBe(422);
+    expect((await allow(owner, 'yes' as unknown as boolean)).status).toBe(400);
+  });
+
   it('refuses to sell a piece of a batch with less than 45 days left', async () => {
     const res = await stockIn([
       { productId: serum, qty: '2', batch: 'OLD', expiryDate: '2027-06-30', labels: 'generate' },

@@ -43,11 +43,9 @@ const transferSchema = registry.register(
         product: z.string(),
         qty: z.string(),
         serials: z.array(z.string()),
-        issues: z
-          .array(z.object({ serial: z.string(), reason: z.string() }))
-          .openapi({
-            description: 'Labels the branch marked missing or damaged on receipt; the rest arrived',
-          }),
+        issues: z.array(z.object({ serial: z.string(), reason: z.string() })).openapi({
+          description: 'Labels the branch marked missing or damaged on receipt; the rest arrived',
+        }),
       }),
     ),
   }),
