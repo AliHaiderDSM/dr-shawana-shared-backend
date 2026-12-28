@@ -417,6 +417,13 @@ export const prescriptionsService = {
     const doctorOfList = viewer.doctorId ?? query.doctorId ?? null;
     const doctor = doctorOfList ? add(doctorOfList) : null;
     const own = doctor ? `AND rx.doctor_id = ${doctor}` : '';
+    const byAppointment = query.patients === 'all' && Boolean(query.visitFrom || query.visitTo);
+    const rangeFrom = byAppointment && query.visitFrom ? add(query.visitFrom) : null;
+    const rangeTo = byAppointment && query.visitTo ? add(query.visitTo) : null;
+    const inRange = [
+      rangeFrom ? `AND a.date >= ${rangeFrom}::date` : '',
+      rangeTo ? `AND a.date <= ${rangeTo}::date` : '',
+    ].join(' ');
     const prescribed = `
       SELECT DISTINCT ON (rx.patient_id) rx.id, rx.prescription_no, rx.consultation_id, rx.patient_id,
              rx.branch_id, rx.doctor_id, rx.date, rx.followup_date, rx.followup_changed_at,
@@ -431,7 +438,7 @@ export const prescriptionsService = {
              NULL::uuid AS followup_changed_by, NULL::varchar AS followup_changed_via
         FROM appointments a
        WHERE ($1::uuid IS NULL OR a.branch_id = $1::uuid) AND a.deleted_at IS NULL
-         AND a.status <> 'cancelled' AND a.date <= ${add(today())}::date
+         ${byAppointment ? inRange : `AND a.status <> 'cancelled' AND a.date <= ${add(today())}::date`}
          ${doctor ? `AND a.doctor_id = ${doctor}` : ''}
          AND NOT EXISTS (SELECT 1 FROM prescriptions rx
                           WHERE rx.patient_id = a.patient_id AND rx.deleted_at IS NULL
@@ -457,8 +464,11 @@ export const prescriptionsService = {
     if (query.city) where.push(`p.city ILIKE ${add(`%${escapeLike(query.city)}%`)}`);
     if (query.occupation) where.push(`lower(o.occupation) = lower(${add(query.occupation)})`);
     if (query.husbandOccupation) where.push(`lower(h.occupation) = lower(${add(query.husbandOccupation)})`);
-    if (query.visitFrom) where.push(`COALESCE(lv.date, l.date) >= ${add(query.visitFrom)}::date`);
-    if (query.visitTo) where.push(`COALESCE(lv.date, l.date) <= ${add(query.visitTo)}::date`);
+    if (byAppointment) where.push('ra.id IS NOT NULL');
+    if (query.visitFrom && !byAppointment)
+      where.push(`COALESCE(lv.date, l.date) >= ${add(query.visitFrom)}::date`);
+    if (query.visitTo && !byAppointment)
+      where.push(`COALESCE(lv.date, l.date) <= ${add(query.visitTo)}::date`);
     if (query.appointmentFrom) where.push(`n.date >= ${add(query.appointmentFrom)}::date`);
     if (query.appointmentTo) where.push(`n.date <= ${add(query.appointmentTo)}::date`);
     if (query.appointment === 'booked') where.push("n.id IS NOT NULL AND n.status <> 'completed'");
@@ -500,6 +510,14 @@ export const prescriptionsService = {
       LEFT JOIN LATERAL (SELECT MAX(a.date) AS date FROM appointments a
                           WHERE a.patient_id = l.patient_id AND a.branch_id = l.branch_id AND a.deleted_at IS NULL
                             AND a.status = 'completed' ${doctor ? `AND a.doctor_id = ${doctor}` : ''}) lv ON true
+      ${
+        byAppointment
+          ? `LEFT JOIN LATERAL (SELECT a.id, a.date, a.time_from, a.status FROM appointments a
+                          WHERE a.patient_id = l.patient_id AND ($1::uuid IS NULL OR a.branch_id = $1::uuid)
+                            AND a.deleted_at IS NULL ${doctor ? `AND a.doctor_id = ${doctor}` : ''} ${inRange}
+                          ORDER BY a.date DESC, a.time_from DESC LIMIT 1) ra ON true`
+          : ''
+      }
       LEFT JOIN staff_profiles fc ON fc.id = l.followup_changed_by
       LEFT JOIN LATERAL (${latestBasicInfo('occupation')}) o ON true
       LEFT JOIN LATERAL (${latestBasicInfo('husbandOccupation')}) h ON true
@@ -529,7 +547,13 @@ export const prescriptionsService = {
               acc.last_login_at AS "lastLoginAt", lm.at AS "lastMessageAt",
               COALESCE(fl.loyal_patient, false) AS "loyalPatient", fl.affordability,
               fl.unaffordable_item AS "unaffordableItem", fl.financial_assistance AS "financialAssistance",
-              fl.category::text AS category
+              fl.category::text AS category,
+              ${
+                byAppointment
+                  ? `ra.id AS "rangeId", to_char(ra.date, 'YYYY-MM-DD') AS "rangeDate",
+              to_char(ra.time_from, 'HH24:MI') AS "rangeTime", ra.status::text AS "rangeStatus"`
+                  : `NULL AS "rangeId"`
+              }
        ${from}
        ORDER BY ${FOLLOW_UP_SORT[query.sort] ?? FOLLOW_UP_SORT.followupDate}
        LIMIT ${limit} OFFSET ${offset}`,
@@ -575,6 +599,14 @@ export const prescriptionsService = {
         followUpDone: r.nextStatus === 'completed',
         doctor: { id: String(r.doctorId), name: String(r.doctorName) },
         branch: { id: String(r.branchId), code: String(r.branchCode), name: String(r.branchName) },
+        rangeAppointment: r.rangeId
+          ? {
+              id: String(r.rangeId),
+              date: String(r.rangeDate),
+              timeFrom: String(r.rangeTime),
+              status: String(r.rangeStatus),
+            }
+          : null,
         nextAppointment: r.nextId
           ? {
               id: String(r.nextId),

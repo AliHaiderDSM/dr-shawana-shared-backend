@@ -9117,6 +9117,35 @@
               "status"
             ],
             "description": "First appointment of the patient in the prescription branch after the prescription, if any"
+          },
+          "rangeAppointment": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "timeFrom": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "date",
+              "timeFrom",
+              "status"
+            ],
+            "description": "With patients=all and visitFrom or visitTo: the latest appointment of the patient in that range (any status, cancelled too). Otherwise null"
           }
         },
         "required": [
@@ -9131,7 +9160,8 @@
           "followUpDone",
           "doctor",
           "branch",
-          "nextAppointment"
+          "nextAppointment",
+          "rangeAppointment"
         ]
       },
       "PrescriptionCatalogItem": {
@@ -47270,10 +47300,10 @@
               "type": "string",
               "format": "date",
               "example": "2026-09-30",
-              "description": "Last visit (lastVisit: the latest completed appointment) on or after this date"
+              "description": "Last visit (lastVisit: the latest completed appointment) on or after this date. With patients=all it is the appointment date instead: every patient with an appointment of any status, cancelled too, in the range"
             },
             "required": false,
-            "description": "Last visit (lastVisit: the latest completed appointment) on or after this date",
+            "description": "Last visit (lastVisit: the latest completed appointment) on or after this date. With patients=all it is the appointment date instead: every patient with an appointment of any status, cancelled too, in the range",
             "name": "visitFrom",
             "in": "query"
           },

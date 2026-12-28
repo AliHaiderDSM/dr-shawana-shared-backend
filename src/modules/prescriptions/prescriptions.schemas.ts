@@ -208,16 +208,13 @@ export const followUpListQuerySchema = listQuerySchema(
     .max(150)
     .optional()
     .openapi({ description: "Husband's occupation, any case" }),
-  visitFrom: dateInput
-    .optional()
-    .openapi({
-      description: 'Last visit (lastVisit: the latest completed appointment) on or after this date',
-    }),
-  visitTo: dateInput
-    .optional()
-    .openapi({
-      description: 'Last visit (lastVisit: the latest completed appointment) on or before this date',
-    }),
+  visitFrom: dateInput.optional().openapi({
+    description:
+      'Last visit (lastVisit: the latest completed appointment) on or after this date. With patients=all it is the appointment date instead: every patient with an appointment of any status, cancelled too, in the range',
+  }),
+  visitTo: dateInput.optional().openapi({
+    description: 'Last visit (lastVisit: the latest completed appointment) on or before this date',
+  }),
   appointmentFrom: dateInput
     .optional()
     .openapi({ description: 'Next appointment on or after this date (hides rows without one)' }),
@@ -301,6 +298,13 @@ export const followUpSchema = registry.register(
       .openapi({
         description:
           'First appointment of the patient in the prescription branch after the prescription, if any',
+      }),
+    rangeAppointment: z
+      .object({ id: z.uuid(), date: z.iso.date(), timeFrom: z.string(), status: z.string() })
+      .nullable()
+      .openapi({
+        description:
+          'With patients=all and visitFrom or visitTo: the latest appointment of the patient in that range (any status, cancelled too). Otherwise null',
       }),
   }),
 );

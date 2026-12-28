@@ -585,6 +585,33 @@ describe('prescriptions', () => {
       expect(latest.patient.lastMessageAt).not.toBeNull();
       await AppDataSource.query('DELETE FROM chat_conversations WHERE id = $1', [chatId]);
       await AppDataSource.query('DELETE FROM patient_accounts WHERE patient_id = $1', [rowPatient]);
+      await AppDataSource.query(
+        `UPDATE appointments SET deleted_at = NULL, status = 'cancelled' WHERE id = $1`,
+        [newAppointmentId],
+      );
+      const september = 'visitFrom=2026-09-01&visitTo=2026-09-30';
+      const ranged = (await api('get', `/branch/prescriptions/follow-ups?patients=all&${september}`, admin))
+        .body.data as { patient: { name: string }; rangeAppointment: { date: string; status: string } }[];
+      expect(
+        ranged.map((r) => [r.patient.name, r.rangeAppointment.date, r.rangeAppointment.status]).sort(),
+      ).toEqual([
+        ['Ayesha', '2026-09-20', 'completed'],
+        ['Bushra', '2026-09-02', 'cancelled'],
+      ]);
+      expect(await followUps(admin, `?patients=new&${september}`)).toHaveLength(0);
+      expect(await followUps(admin, `?patients=all&visitFrom=2026-10-01&visitTo=2026-10-31`)).toHaveLength(0);
+      expect(
+        (await followUps(admin, `?patients=all&${september}&doctorId=${otherDoctorId}`)).map(
+          (r) => r.patient.name,
+        ),
+      ).toEqual(['Bushra']);
+      expect((await followUps(doctorUser, `?patients=all&${september}`)).map((r) => r.patient.name)).toEqual([
+        'Ayesha',
+      ]);
+      expect((await followUps(admin, '?patients=all'))[0]).toMatchObject({ rangeAppointment: null });
+      await AppDataSource.query('UPDATE appointments SET deleted_at = now() WHERE id = $1', [
+        newAppointmentId,
+      ]);
       await AppDataSource.query('DELETE FROM appointments WHERE id = $1', [nextId]);
     });
 
