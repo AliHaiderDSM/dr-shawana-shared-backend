@@ -647,6 +647,13 @@ describe('patient app', () => {
       ).map((r) => r.id),
     ).not.toContain(id);
     expect((await staff('get', '/branch/patient-requests?category=nope', superAdmin)).status).toBe(400);
+    const everyBranch = await staff(
+      'get',
+      '/branch/patient-requests?branchId=&category=ask_doctor',
+      superAdmin,
+    );
+    expect(everyBranch.status).toBe(200);
+    expect((everyBranch.body.data as { id: string }[]).map((r) => r.id)).toEqual([id]);
     for (const who of [frontDesk, islamabadAdmin, booker]) {
       expect(await ids(who)).not.toContain(id);
       expect((await staff('get', `/branch/patient-requests/${id}`, who)).status).toBe(404);

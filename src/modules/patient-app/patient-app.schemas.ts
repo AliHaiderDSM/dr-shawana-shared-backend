@@ -96,7 +96,10 @@ export const patientFileParamsSchema = z.object({ fileId: z.uuid() });
 export const patientRequestListQuerySchema = z.object({
   status: z.enum([...PATIENT_REQUEST_STATUSES, 'open']).optional(),
   patientId: z.uuid().optional(),
-  branchId: z.uuid().optional(),
+  branchId: z
+    .union([z.uuid(), z.literal('')])
+    .optional()
+    .openapi({ description: 'Empty or left out = every branch the viewer may see' }),
   repliedBy: z.uuid().optional(),
   category: z.enum(PATIENT_REQUEST_CATEGORIES).optional(),
   from: z.iso.date().optional(),

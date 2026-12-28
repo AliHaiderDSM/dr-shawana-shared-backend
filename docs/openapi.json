@@ -50969,10 +50969,22 @@
           },
           {
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    ""
+                  ]
+                }
+              ],
+              "description": "Empty or left out = every branch the viewer may see"
             },
             "required": false,
+            "description": "Empty or left out = every branch the viewer may see",
             "name": "branchId",
             "in": "query"
           },
