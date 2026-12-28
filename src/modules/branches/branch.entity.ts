@@ -13,6 +13,10 @@ export type BranchKind = (typeof BRANCH_KINDS)[number];
   `"code" ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$' AND char_length("code") BETWEEN 2 AND 12`,
 )
 @Index('UQ_branches_code', ['code'], { unique: true, where: '"deleted_at" IS NULL' })
+@Index('UQ_branches_doctor_questions', ['doctorQuestions'], {
+  unique: true,
+  where: `"doctor_questions" AND "deleted_at" IS NULL`,
+})
 @Index('UQ_branches_single_warehouse', ['kind'], {
   unique: true,
   where: `"kind" = 'warehouse' AND "deleted_at" IS NULL`,
@@ -48,4 +52,7 @@ export class Branch extends BaseEntity {
 
   @Column({ name: 'online_sales', type: 'boolean', default: false })
   onlineSales: boolean;
+
+  @Column({ name: 'doctor_questions', type: 'boolean', default: false })
+  doctorQuestions: boolean;
 }

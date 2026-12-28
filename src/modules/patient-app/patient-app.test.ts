@@ -593,6 +593,71 @@ describe('patient app', () => {
     expect(invalid.status).toBe(400);
   });
 
+  it('sends Ask Dr. Shawana requests only to her branch and the Super Admin', async () => {
+    const ask = () =>
+      asPatient('post', '/patient/requests').send({
+        category: 'ask_doctor',
+        subject: 'Question for Dr. Shawana',
+        message: 'Can I take my HRT patch at night instead of morning?',
+      });
+    expect((await ask()).status).toBe(422);
+
+    const drsId = (await createBranch({ code: 'DRS' })).id;
+    const lahoreBookingId = (await createBranch({ code: 'LHR' })).id;
+    const drsAdmin = await createStaff(fake, { role: 'branch_admin', branchId: drsId });
+    const booker = await createStaff(fake, { role: 'front_desk', branchId: lahoreBookingId });
+    await AppDataSource.query(`UPDATE staff_profiles SET can_book_all_branches = true WHERE id = $1`, [
+      booker.id,
+    ]);
+    const [islamabad] = (await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISP'`)) as {
+      id: string;
+    }[];
+    const turnOn = (id: string) =>
+      staff('patch', `/admin/branches/${id}`, superAdmin).send({ doctorQuestions: true });
+    expect((await turnOn(islamabad!.id)).body.data.doctorQuestions).toBe(true);
+    expect((await turnOn(drsId)).body.data.doctorQuestions).toBe(true);
+    expect(
+      (await staff('get', `/admin/branches/${islamabad!.id}`, superAdmin)).body.data.doctorQuestions,
+    ).toBe(false);
+    const [warehouse] = (await AppDataSource.query(
+      `SELECT id FROM branches WHERE kind::text = 'warehouse' AND deleted_at IS NULL LIMIT 1`,
+    )) as { id: string }[];
+    if (warehouse) expect((await turnOn(warehouse.id)).status).toBe(409);
+
+    const created = await ask();
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      category: 'ask_doctor',
+      requestNo: expect.stringMatching(/^DRS-PR-/),
+    });
+    const id = created.body.data.id as string;
+    const ids = async (who: { id: string }) =>
+      ((await staff('get', '/branch/patient-requests', who)).body.data as { id: string }[]).map((r) => r.id);
+
+    expect(await ids(drsAdmin)).toEqual([id]);
+    expect(await ids(superAdmin)).toContain(id);
+    for (const who of [frontDesk, islamabadAdmin, booker]) {
+      expect(await ids(who)).not.toContain(id);
+      expect((await staff('get', `/branch/patient-requests/${id}`, who)).status).toBe(404);
+    }
+    expect((await staff('get', `/branch/patient-requests?branchId=${drsId}`, booker)).body.data).toEqual([]);
+    expect((await staff('get', '/branch/badges', drsAdmin)).body.data.patientRequests).toBe(1);
+
+    const replied = await staff('patch', `/branch/patient-requests/${id}`, drsAdmin).send({
+      status: 'resolved',
+      reply: 'Yes, at night is fine.',
+    });
+    expect(replied.status).toBe(200);
+    expect(
+      (await staff('patch', `/branch/patient-requests/${id}`, booker).send({ status: 'closed' })).status,
+    ).toBe(404);
+    const mine = (await asPatient('get', '/patient/requests')).body.data as {
+      id: string;
+      category: string;
+    }[];
+    expect(mine.find((r) => r.id === id)).toMatchObject({ category: 'ask_doctor' });
+  });
+
   it('rotates refresh tokens, logs out and honours disabled access', async () => {
     const refreshed = await request(app)
       .post('/api/v1/patient/auth/refresh')

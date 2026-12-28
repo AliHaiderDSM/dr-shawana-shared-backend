@@ -23,6 +23,7 @@ export function toBranchDto(branch: Branch) {
     kind: branch.kind,
     status: branch.status,
     onlineSales: branch.onlineSales,
+    doctorQuestions: branch.doctorQuestions,
     createdAt: branch.createdAt,
     updatedAt: branch.updatedAt,
   };
@@ -37,6 +38,12 @@ async function getBranch(id: string, manager?: EntityManager) {
 async function assertCodeAvailable(code: string, excludeId?: string, manager?: EntityManager) {
   const existing = await branchesRepository.findByCode(code, manager);
   if (existing && existing.id !== excludeId) throw AppError.conflict(`Branch code ${code} is already used`);
+}
+
+async function takeDoctorQuestions(kind: string, input: { doctorQuestions?: boolean }, em: EntityManager) {
+  if (!input.doctorQuestions) return;
+  if (kind !== 'branch') throw AppError.conflict('Only a clinic branch can receive questions for the doctor');
+  await em.query(`UPDATE branches SET doctor_questions = false, updated_at = now() WHERE doctor_questions`);
 }
 
 function assertNotWarehouse(branch: Branch, action: string) {
@@ -66,6 +73,7 @@ export const branchesService = {
         )) as { name: string }[];
         if (existing) throw AppError.conflict(`${existing.name} is already the Dispatch Department`);
       }
+      await takeDoctorQuestions(input.kind ?? 'branch', input, em);
       const branch = await branchesRepository.create(
         { ...input, kind: input.kind ?? 'branch', status: 'active', createdBy: actor.userId },
         em,
@@ -99,6 +107,7 @@ export const branchesService = {
       const branch = await getBranch(id, em);
       if (input.code && input.code !== branch.code) await assertCodeAvailable(input.code, id, em);
       const before = toBranchDto(branch);
+      await takeDoctorQuestions(branch.kind, input, em);
       Object.assign(branch, input, { updatedBy: actor.userId });
       const saved = await branchesRepository.save(branch, em);
       await auditService.record(

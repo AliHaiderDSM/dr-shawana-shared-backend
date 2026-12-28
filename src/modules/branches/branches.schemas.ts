@@ -29,6 +29,10 @@ const branchFields = z.object({
     .boolean()
     .optional()
     .openapi({ description: 'The branch may book online orders (shipped by the Dispatch Department)' }),
+  doctorQuestions: z.boolean().optional().openapi({
+    description:
+      'This branch receives the "Ask Dr. Shawana" requests from the patient app. Only one branch at a time; turning it on here turns it off on the other branch.',
+  }),
 });
 
 export const createBranchSchema = registry.register(
@@ -67,6 +71,7 @@ export const branchSchema = registry.register(
     }),
     status: z.enum(BRANCH_STATUSES),
     onlineSales: z.boolean(),
+    doctorQuestions: z.boolean().openapi({ description: 'Receives the "Ask Dr. Shawana" requests' }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   }),

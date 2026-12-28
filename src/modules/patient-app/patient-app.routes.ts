@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { actorFrom } from '../../lib/actor';
 import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/http';
 import { branchIdOf, idOf } from '../../lib/request';
@@ -26,7 +26,7 @@ import {
 } from './patient-app.schemas';
 import { patientAppService } from './patient-app.service';
 import { announcementsService } from '../announcements/announcements.service';
-import { patientRequestsService } from './patient-requests.service';
+import { patientRequestsService, type RequestViewer } from './patient-requests.service';
 import { recordScanService } from '../clinical-records/record-scan.service';
 import { patientIntakeService } from './patient-intake.service';
 import { limiter, loginGuard } from '../../lib/rate-limit';
@@ -255,6 +255,11 @@ patientAppRouter.get('/patient/requests/:id', byId, async (req, res) => {
 
 const staffAccess = [authenticate, branchScope()];
 
+const requestViewerOf = (req: Request): RequestViewer => ({
+  isSuperAdmin: Boolean(req.auth?.isSuperAdmin),
+  ownBranchId: req.auth?.branchId ?? null,
+});
+
 patientAppRouter.get(
   '/branch/patients/:id/app-access',
   ...staffAccess,
@@ -298,7 +303,11 @@ patientAppRouter.get(
   async (req, res) => {
     sendOk(
       res,
-      await patientRequestsService.list(req.branchId ?? null, validQuery(req, patientRequestListQuerySchema)),
+      await patientRequestsService.list(
+        requestViewerOf(req),
+        req.branchId ?? null,
+        validQuery(req, patientRequestListQuerySchema),
+      ),
     );
   },
 );
@@ -320,7 +329,7 @@ patientAppRouter.get(
   requirePermission('patients.view'),
   byId,
   async (req, res) => {
-    sendOk(res, await patientRequestsService.get(req.branchId ?? null, idOf(req)));
+    sendOk(res, await patientRequestsService.get(requestViewerOf(req), req.branchId ?? null, idOf(req)));
   },
 );
 
@@ -335,6 +344,7 @@ patientAppRouter.patch(
       res,
       await patientRequestsService.update(
         actorFrom(req),
+        requestViewerOf(req),
         req.branchId ?? null,
         idOf(req),
         validBody(req, updatePatientRequestSchema),

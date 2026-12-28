@@ -146,6 +146,11 @@ Base URL: `/api/v1`. The interactive docs are at `/api/docs`, and the machine-re
 
 A sale saved without a doctor counts in full for every doctor the patient has an appointment with, so its commission is counted more than once. `npm run record:sale-doctors` previews the commission of each doctor before and after; `--apply` saves the doctor. Sales moved with a doctor get that doctor, the others the doctor of the patient's nearest visit. A sale of a patient with no visit stays without a doctor.
 
+## Ask Dr. Shawana rules
+
+- `POST /patient/requests` with `category: ask_doctor` (from the app's Ask Dr. Shawana screen) is saved in the branch that has `doctorQuestions: true` (Super Admin turns it on in `PATCH /admin/branches/:id`; only one branch, turning it on moves it; 409 for a non-clinic branch). Without such a branch it returns 422. Other categories still go to the patient's home branch.
+- `GET /branch/patient-requests` (and `/:id`, `PATCH /:id`) shows an `ask_doctor` request only to staff of that branch and the Super Admin, also when staff work across branches; others get 404. `Branch` carries `doctorQuestions`.
+
 ## Consultation rules
 
 - Section bodies follow `docs/CLINICAL_FIELDS.md` (OpenAPI schemas `Section_<key>`). A section save replaces the whole section; fields left out are stored as `null`.

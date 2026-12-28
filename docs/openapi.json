@@ -808,6 +808,10 @@
             "type": "boolean",
             "description": "The branch may book online orders (shipped by the Dispatch Department)"
           },
+          "doctorQuestions": {
+            "type": "boolean",
+            "description": "This branch receives the \"Ask Dr. Shawana\" requests from the patient app. Only one branch at a time; turning it on here turns it off on the other branch."
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -876,6 +880,10 @@
           "onlineSales": {
             "type": "boolean",
             "description": "The branch may book online orders (shipped by the Dispatch Department)"
+          },
+          "doctorQuestions": {
+            "type": "boolean",
+            "description": "This branch receives the \"Ask Dr. Shawana\" requests from the patient app. Only one branch at a time; turning it on here turns it off on the other branch."
           }
         }
       },
@@ -938,6 +946,10 @@
           "onlineSales": {
             "type": "boolean"
           },
+          "doctorQuestions": {
+            "type": "boolean",
+            "description": "Receives the \"Ask Dr. Shawana\" requests"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -959,6 +971,7 @@
           "kind",
           "status",
           "onlineSales",
+          "doctorQuestions",
           "createdAt",
           "updatedAt"
         ]
@@ -10017,7 +10030,8 @@
               "billing",
               "profile_correction",
               "general",
-              "other"
+              "other",
+              "ask_doctor"
             ]
           },
           "subject": {
@@ -10203,7 +10217,8 @@
               "billing",
               "profile_correction",
               "general",
-              "other"
+              "other",
+              "ask_doctor"
             ]
           },
           "subject": {

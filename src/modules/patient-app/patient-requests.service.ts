@@ -13,6 +13,7 @@ export const PATIENT_REQUEST_CATEGORIES = [
   'profile_correction',
   'general',
   'other',
+  'ask_doctor',
 ] as const;
 export type PatientRequestCategory = (typeof PATIENT_REQUEST_CATEGORIES)[number];
 
@@ -153,6 +154,28 @@ async function homeBranchOf(patientId: string) {
   return row.branchId;
 }
 
+export interface RequestViewer {
+  isSuperAdmin: boolean;
+  ownBranchId: string | null;
+}
+
+function doctorQuestionsVisibleTo(viewer: RequestViewer, params: unknown[]) {
+  if (viewer.isSuperAdmin) return '';
+  params.push(viewer.ownBranchId);
+  return ` AND (r.category::text <> 'ask_doctor' OR r.branch_id = $${params.length})`;
+}
+
+async function doctorQuestionsBranch() {
+  const [row] = (await AppDataSource.query(
+    `SELECT id FROM branches WHERE doctor_questions AND deleted_at IS NULL AND status::text = 'active' LIMIT 1`,
+  )) as { id: string }[];
+  if (!row)
+    throw AppError.unprocessable(
+      'Questions for Dr. Shawana are not open right now. Please send a general request.',
+    );
+  return row.id;
+}
+
 export const patientRequestsService = {
   homeBranchOf,
 
@@ -177,7 +200,8 @@ export const patientRequestsService = {
     patientId: string,
     input: { category: PatientRequestCategory; subject: string; message: string },
   ) {
-    const branchId = await homeBranchOf(patientId);
+    const branchId =
+      input.category === 'ask_doctor' ? await doctorQuestionsBranch() : await homeBranchOf(patientId);
     const id = await withTransaction(async (em) => {
       const [branch] = (await em.query(`SELECT code FROM branches WHERE id = $1`, [branchId])) as {
         code: string;
@@ -199,6 +223,7 @@ export const patientRequestsService = {
   },
 
   async list(
+    viewer: RequestViewer,
     branchId: string | null,
     query: {
       status?: PatientRequestStatus | 'open';
@@ -209,7 +234,7 @@ export const patientRequestsService = {
     },
   ) {
     const params: unknown[] = [];
-    let where = '';
+    let where = doctorQuestionsVisibleTo(viewer, params);
     if (branchId) {
       params.push(branchId);
       where += ` AND r.branch_id = $${params.length}`;
@@ -256,24 +281,27 @@ export const patientRequestsService = {
     return rows.filter((r) => r.name).map((r) => ({ id: r.id, name: r.name as string }));
   },
 
-  async get(branchId: string | null, id: string) {
+  async get(viewer: RequestViewer, branchId: string | null, id: string) {
     const params: unknown[] = [id];
-    if (branchId) params.push(branchId);
-    const [row] = (await AppDataSource.query(
-      `${SELECT} AND r.id = $1${branchId ? ' AND r.branch_id = $2' : ''}`,
-      params,
-    )) as Row[];
+    let where = ' AND r.id = $1';
+    if (branchId) {
+      params.push(branchId);
+      where += ` AND r.branch_id = $${params.length}`;
+    }
+    where += doctorQuestionsVisibleTo(viewer, params);
+    const [row] = (await AppDataSource.query(`${SELECT}${where}`, params)) as Row[];
     if (!row) throw AppError.notFound('Patient request');
     return toStaffDto(row, await eventsOf(row.id));
   },
 
   async update(
     actor: Actor,
+    viewer: RequestViewer,
     branchId: string | null,
     id: string,
     input: { status?: PatientRequestStatus; reply?: string | null; note?: string | null },
   ) {
-    const before = await this.get(branchId, id);
+    const before = await this.get(viewer, branchId, id);
     const status = input.status ?? before.status;
     const replyChanged = input.reply !== undefined && (input.reply ?? null) !== before.reply;
     if (status === before.status && !replyChanged && !input.note) {
@@ -304,7 +332,7 @@ export const patientRequestsService = {
         em,
       );
     });
-    return this.get(branchId, id);
+    return this.get(viewer, branchId, id);
   },
 
   async openCount(branchId: string | null) {
