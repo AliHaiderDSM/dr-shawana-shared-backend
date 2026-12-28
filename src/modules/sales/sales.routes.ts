@@ -10,7 +10,6 @@ import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
 import {
   approvesEveryBranchSalePayment,
-  isCrossBranchReportRole,
   seesEveryBranchSale,
 } from '../../middleware/requireAllBranchAppointmentAccess';
 import { requirePermission } from '../../middleware/requirePermission';
@@ -64,7 +63,7 @@ salesRouter.use(path, authenticate, (req, res, next) =>
       req.method === 'GET' && (ALL_BRANCH_PATHS.has(req.path) || req.path === '/delivery-slips'),
     allowAllFor: (auth) =>
       req.method === 'GET' && ALL_BRANCH_PATHS.has(req.path) && seesEveryBranchSale(auth),
-    readOtherBranchFor: (auth) => isCrossBranchReportRole(auth) || seesEveryBranchSale(auth),
+    readOtherBranchFor: seesEveryBranchSale,
     branchOfRecord: saleBranchOf,
     otherBranchBooking: changesOtherBranchSale,
     changeOtherBranchFor: (auth, { method, path: subPath }) =>
