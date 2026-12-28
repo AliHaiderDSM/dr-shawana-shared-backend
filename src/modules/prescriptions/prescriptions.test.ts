@@ -375,6 +375,12 @@ describe('prescriptions', () => {
       expect(await followUps(doctorUser, '?patients=all')).toHaveLength(1);
       expect(await followUps(superAdmin, '?patients=new')).toHaveLength(1);
       expect(await followUps(islamabadAdmin, '?patients=new')).toHaveLength(0);
+      const doctorFiltered = await followUps(admin, `?doctorId=${doctorId}`);
+      expect(doctorFiltered).toHaveLength(1);
+      expect(doctorFiltered[0]).toMatchObject({ prescriptionId, followupDate: '2026-10-01' });
+      expect(await followUps(superAdmin, `?patients=all&doctorId=${doctorId}`)).toHaveLength(
+        (await followUps(doctorUser, '?patients=all')).length,
+      );
       expect((await api('get', '/branch/prescriptions/follow-ups?patients=some', admin)).status).toBe(400);
       await AppDataSource.query('UPDATE appointments SET deleted_at = now() WHERE id = $1', [
         newAppointmentId,

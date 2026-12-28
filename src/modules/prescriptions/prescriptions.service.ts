@@ -414,7 +414,8 @@ export const prescriptionsService = {
       params.push(value);
       return `$${params.length}`;
     };
-    const doctor = viewer.doctorId ? add(viewer.doctorId) : null;
+    const doctorOfList = viewer.doctorId ?? query.doctorId ?? null;
+    const doctor = doctorOfList ? add(doctorOfList) : null;
     const own = doctor ? `AND rx.doctor_id = ${doctor}` : '';
     const prescribed = `
       SELECT DISTINCT ON (rx.patient_id) rx.id, rx.prescription_no, rx.consultation_id, rx.patient_id,
