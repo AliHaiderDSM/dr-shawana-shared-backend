@@ -254,7 +254,7 @@ describe('consultations and clinical records', () => {
       expect(wrongVisit.status).toBe(422);
     });
 
-    it('requires the menopause stage always, and ERT, TRT and affordability on a follow up visit', async () => {
+    it('requires the menopause stage always, and affordability on a follow up visit', async () => {
       const paths = (res: { body: { error: { details: { path: string }[] } } }) =>
         res.body.error.details.map((d) => d.path);
       const noStage = await section('clinical_assessment', { complaints: ['vasomotor'] });
@@ -272,12 +272,9 @@ describe('consultations and clinical records', () => {
       ).toBe(200);
 
       const followup = (key: string, body: object) => section(key, body, doctorUser, followupConsultationId);
-      const noTherapy = await followup('clinical_assessment', {
-        menopauseStage: ['menopause'],
-        treatmentPlan: ['continue_ert'],
-      });
-      expect(noTherapy.status).toBe(400);
-      expect(noTherapy.body.error.details[0].message).toBe('TRT is required on a follow up visit');
+      expect(
+        (await followup('clinical_assessment', { menopauseStage: ['menopause'], treatmentPlan: [] })).status,
+      ).toBe(200);
       expect(
         (
           await followup('clinical_assessment', {

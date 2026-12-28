@@ -17,8 +17,6 @@ import { Consultation, type ConsultationCategory, type ConsultationStatus } from
 import { type ConsultationListQuery, type PatientFlagsChange } from './consultations.schemas';
 import {
   bmiOf,
-  ERT_PLAN,
-  TRT_PLAN,
   MRS_ITEMS,
   mrsScores,
   PATIENT_FIELDS_BY_SECTION,
@@ -91,11 +89,6 @@ function staffFormRequirements(
     if (picked('menopauseStage').length === 0) need('menopauseStage', 'Menopause stage is required');
     if (picked('menopauseStage').includes('other_diagnoses') && picked('diagnoses').length === 0)
       need('diagnoses', 'Other clinical diagnoses is required when it is ticked in Menopause stage');
-    const plan = picked('treatmentPlan');
-    if (followUp && !plan.some((v) => (ERT_PLAN as readonly string[]).includes(v)))
-      need('treatmentPlan', 'ERT is required on a follow up visit');
-    if (followUp && !plan.some((v) => (TRT_PLAN as readonly string[]).includes(v)))
-      need('treatmentPlan', 'TRT is required on a follow up visit');
   }
   if (key === 'basic_info' && followUp && !affordability)
     need('affordability', 'Choose Treatment Affordability in Patient Flags (required on a follow up visit)');
