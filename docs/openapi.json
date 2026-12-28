@@ -50988,6 +50988,24 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "appointment",
+                "prescription",
+                "medicine_order",
+                "billing",
+                "profile_correction",
+                "general",
+                "other",
+                "ask_doctor"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "date"
             },
             "required": false,

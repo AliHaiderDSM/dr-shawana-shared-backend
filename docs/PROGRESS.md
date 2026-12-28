@@ -27,6 +27,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 - Migration `AskDoctorRequests`: request category `ask_doctor`, and `branches.doctor_questions` (one branch at most, partial unique index); the migration turns it on for the branch with code `DRS`. `PATCH /admin/branches/:id` `doctorQuestions: true` moves it to that branch (409 for a non-clinic branch).
 - `POST /patient/requests` with `category: ask_doctor` goes to that branch (422 when none is set), not the patient's home branch. Staff see an `ask_doctor` request only in that branch or as Super Admin, also when they work across branches (list, detail, update; others get 404). Test: `patient-app.test.ts`.
 
+## Patient Requests category filter (2026-12-28)
+
+- `GET /branch/patient-requests` takes `category` (one request category, `ask_doctor` too; 400 for an unknown one). Test in `patient-app.test.ts`.
+
 ## Follow-up Patients: All patients by appointment date (2026-12-28)
 
 - With `patients=all`, `visitFrom`/`visitTo` filter on the appointment date instead of the last visit: every patient with an appointment in the range (booked, completed or cancelled; of that doctor for a doctor list) shows, the same patients as All Appointments for that range. Patients without a prescription show from that appointment, even a cancelled or upcoming one. Rows carry `rangeAppointment` (latest appointment in the range). The other modes keep the last visit filter. Test in `prescriptions.test.ts`.

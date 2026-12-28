@@ -229,6 +229,7 @@ export const patientRequestsService = {
       status?: PatientRequestStatus | 'open';
       patientId?: string;
       repliedBy?: string;
+      category?: PatientRequestCategory;
       from?: string;
       to?: string;
     },
@@ -251,6 +252,10 @@ export const patientRequestsService = {
     if (query.repliedBy) {
       params.push(query.repliedBy);
       where += ` AND r.replied_by = $${params.length}`;
+    }
+    if (query.category) {
+      params.push(query.category);
+      where += ` AND r.category::text = $${params.length}`;
     }
     if (query.from) {
       params.push(query.from);

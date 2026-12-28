@@ -149,7 +149,7 @@ A sale saved without a doctor counts in full for every doctor the patient has an
 ## Ask Dr. Shawana rules
 
 - `POST /patient/requests` with `category: ask_doctor` (from the app's Ask Dr. Shawana screen) is saved in the branch that has `doctorQuestions: true` (Super Admin turns it on in `PATCH /admin/branches/:id`; only one branch, turning it on moves it; 409 for a non-clinic branch). Without such a branch it returns 422. Other categories still go to the patient's home branch.
-- `GET /branch/patient-requests` (and `/:id`, `PATCH /:id`) shows an `ask_doctor` request only to staff of that branch and the Super Admin, also when staff work across branches; others get 404. `Branch` carries `doctorQuestions`.
+- `GET /branch/patient-requests` (and `/:id`, `PATCH /:id`) shows an `ask_doctor` request only to staff of that branch and the Super Admin, also when staff work across branches; others get 404. The list takes `category` (any request category, `ask_doctor` too). `Branch` carries `doctorQuestions`.
 
 ## Consultation rules
 

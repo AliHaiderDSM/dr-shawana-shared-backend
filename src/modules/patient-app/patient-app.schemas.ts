@@ -98,6 +98,7 @@ export const patientRequestListQuerySchema = z.object({
   patientId: z.uuid().optional(),
   branchId: z.uuid().optional(),
   repliedBy: z.uuid().optional(),
+  category: z.enum(PATIENT_REQUEST_CATEGORIES).optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
 });
