@@ -480,9 +480,13 @@ describe('prescriptions', () => {
         await followUps(doctorUser, '?appointmentFrom=2026-09-21&appointmentTo=2026-09-27'),
       ).toHaveLength(0);
       expect(await followUps(admin, '?appointmentFrom=2026-01-01')).toHaveLength(0);
-      const visited = (await api('get', '/branch/prescriptions/follow-ups', doctorUser)).body.data[0]
-        .date as string;
-      expect(await followUps(doctorUser, `?visitFrom=${visited}&visitTo=${visited}`)).toHaveLength(1);
+      const visitedRow = (await api('get', '/branch/prescriptions/follow-ups', doctorUser)).body.data[0];
+      expect(visitedRow.lastVisit).toBe('2026-09-20');
+      expect(visitedRow.date).not.toBe('2026-09-20');
+      expect(await followUps(doctorUser, '?visitFrom=2026-09-20&visitTo=2026-09-20')).toHaveLength(1);
+      expect(
+        await followUps(doctorUser, `?visitFrom=${visitedRow.date}&visitTo=${visitedRow.date}`),
+      ).toHaveLength(0);
       expect(await followUps(doctorUser, '?visitFrom=2099-01-01')).toHaveLength(0);
       expect(await followUps(doctorUser, '?appointment=booked')).toHaveLength(0);
       expect(await followUps(doctorUser, '?appointment=not_booked')).toHaveLength(0);

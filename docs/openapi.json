@@ -8875,6 +8875,11 @@
             "format": "date",
             "description": "Date of the latest prescription, or of the latest appointment when there is none"
           },
+          "lastVisit": {
+            "type": "string",
+            "format": "date",
+            "description": "Last visit: date of the latest completed appointment of the patient in the branch (with that doctor when the list is one doctor). Falls back to date when there is none. visitFrom, visitTo and sort=date use it"
+          },
           "followupDate": {
             "type": [
               "string",
@@ -9119,6 +9124,7 @@
           "prescriptionNo",
           "consultationId",
           "date",
+          "lastVisit",
           "followupDate",
           "followupChange",
           "patient",
@@ -47264,10 +47270,10 @@
               "type": "string",
               "format": "date",
               "example": "2026-09-30",
-              "description": "Last visit (the latest prescription date) on or after this date"
+              "description": "Last visit (lastVisit: the latest completed appointment) on or after this date"
             },
             "required": false,
-            "description": "Last visit (the latest prescription date) on or after this date",
+            "description": "Last visit (lastVisit: the latest completed appointment) on or after this date",
             "name": "visitFrom",
             "in": "query"
           },
@@ -47276,10 +47282,10 @@
               "type": "string",
               "format": "date",
               "example": "2026-09-30",
-              "description": "Last visit (the latest prescription date) on or before this date"
+              "description": "Last visit (lastVisit: the latest completed appointment) on or before this date"
             },
             "required": false,
-            "description": "Last visit (the latest prescription date) on or before this date",
+            "description": "Last visit (lastVisit: the latest completed appointment) on or before this date",
             "name": "visitTo",
             "in": "query"
           },

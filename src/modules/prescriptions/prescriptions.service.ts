@@ -356,8 +356,8 @@ interface FollowUpViewer {
 const FOLLOW_UP_SORT: Record<string, string> = {
   followupDate: 'l.followup_date ASC NULLS LAST, p.name ASC',
   '-followupDate': 'l.followup_date DESC NULLS LAST, p.name ASC',
-  date: 'l.date ASC, p.name ASC',
-  '-date': 'l.date DESC, p.name ASC',
+  date: 'COALESCE(lv.date, l.date) ASC, p.name ASC',
+  '-date': 'COALESCE(lv.date, l.date) DESC, p.name ASC',
   lastMessageAt: 'lm.at ASC NULLS LAST, p.name ASC',
   '-lastMessageAt': 'lm.at DESC NULLS LAST, p.name ASC',
 };
@@ -457,8 +457,8 @@ export const prescriptionsService = {
     if (query.city) where.push(`p.city ILIKE ${add(`%${escapeLike(query.city)}%`)}`);
     if (query.occupation) where.push(`lower(o.occupation) = lower(${add(query.occupation)})`);
     if (query.husbandOccupation) where.push(`lower(h.occupation) = lower(${add(query.husbandOccupation)})`);
-    if (query.visitFrom) where.push(`l.date >= ${add(query.visitFrom)}::date`);
-    if (query.visitTo) where.push(`l.date <= ${add(query.visitTo)}::date`);
+    if (query.visitFrom) where.push(`COALESCE(lv.date, l.date) >= ${add(query.visitFrom)}::date`);
+    if (query.visitTo) where.push(`COALESCE(lv.date, l.date) <= ${add(query.visitTo)}::date`);
     if (query.appointmentFrom) where.push(`n.date >= ${add(query.appointmentFrom)}::date`);
     if (query.appointmentTo) where.push(`n.date <= ${add(query.appointmentTo)}::date`);
     if (query.appointment === 'booked') where.push("n.id IS NOT NULL AND n.status <> 'completed'");
@@ -497,6 +497,9 @@ export const prescriptionsService = {
                           WHERE a.patient_id = l.patient_id AND a.branch_id = l.branch_id AND a.deleted_at IS NULL
                             AND a.status <> 'cancelled' AND a.date > l.date
                           ORDER BY a.date, a.time_from LIMIT 1) n ON true
+      LEFT JOIN LATERAL (SELECT MAX(a.date) AS date FROM appointments a
+                          WHERE a.patient_id = l.patient_id AND a.branch_id = l.branch_id AND a.deleted_at IS NULL
+                            AND a.status = 'completed' ${doctor ? `AND a.doctor_id = ${doctor}` : ''}) lv ON true
       LEFT JOIN staff_profiles fc ON fc.id = l.followup_changed_by
       LEFT JOIN LATERAL (${latestBasicInfo('occupation')}) o ON true
       LEFT JOIN LATERAL (${latestBasicInfo('husbandOccupation')}) h ON true
@@ -513,7 +516,8 @@ export const prescriptionsService = {
     const offset = add((query.page - 1) * query.pageSize);
     const rows = (await AppDataSource.query(
       `SELECT l.id, l.prescription_no AS "prescriptionNo", l.consultation_id AS "consultationId",
-              to_char(l.date, 'YYYY-MM-DD') AS date, to_char(l.followup_date, 'YYYY-MM-DD') AS "followupDate",
+              to_char(l.date, 'YYYY-MM-DD') AS date, to_char(COALESCE(lv.date, l.date), 'YYYY-MM-DD') AS "lastVisit",
+              to_char(l.followup_date, 'YYYY-MM-DD') AS "followupDate",
               l.followup_changed_at AS "followupChangedAt", l.followup_changed_via AS "followupChangedVia",
               NULLIF(TRIM(CONCAT(fc.first_name, ' ', fc.last_name)), '') AS "followupChangedBy",
               p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName", p.phone, p.city,
@@ -537,6 +541,7 @@ export const prescriptionsService = {
         prescriptionNo: r.prescriptionNo === null ? null : Number(r.prescriptionNo),
         consultationId: r.consultationId === null ? null : String(r.consultationId),
         date: String(r.date),
+        lastVisit: String(r.lastVisit),
         followupDate: r.followupDate === null ? null : String(r.followupDate),
         followupChange:
           r.followupChangedVia && r.followupChangedAt

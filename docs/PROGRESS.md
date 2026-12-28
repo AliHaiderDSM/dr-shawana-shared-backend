@@ -27,6 +27,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 - Migration `AskDoctorRequests`: request category `ask_doctor`, and `branches.doctor_questions` (one branch at most, partial unique index); the migration turns it on for the branch with code `DRS`. `PATCH /admin/branches/:id` `doctorQuestions: true` moves it to that branch (409 for a non-clinic branch).
 - `POST /patient/requests` with `category: ask_doctor` goes to that branch (422 when none is set), not the patient's home branch. Staff see an `ask_doctor` request only in that branch or as Super Admin, also when they work across branches (list, detail, update; others get 404). Test: `patient-app.test.ts`.
 
+## Follow-up Patients last visit from appointments (2026-12-28)
+
+- Follow-up rows carry `lastVisit`: the date of the patient's latest completed appointment in the branch (with that doctor when the list is one doctor's), falling back to the prescription or appointment `date` when there is none. `visitFrom`, `visitTo` and `sort=date` now use it instead of the latest prescription date. Test in `prescriptions.test.ts`.
+
 ## ERT and TRT optional in Clinical Remarks (2026-12-28)
 
 - A follow up visit no longer requires an ERT and a TRT option in `treatmentPlan`; every therapy in the treatment plan is optional. The menopause stage (every visit) and Treatment Affordability (follow up) stay required. Test in `consultations.test.ts`.

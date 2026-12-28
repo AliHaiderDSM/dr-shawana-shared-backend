@@ -210,10 +210,14 @@ export const followUpListQuerySchema = listQuerySchema(
     .openapi({ description: "Husband's occupation, any case" }),
   visitFrom: dateInput
     .optional()
-    .openapi({ description: 'Last visit (the latest prescription date) on or after this date' }),
+    .openapi({
+      description: 'Last visit (lastVisit: the latest completed appointment) on or after this date',
+    }),
   visitTo: dateInput
     .optional()
-    .openapi({ description: 'Last visit (the latest prescription date) on or before this date' }),
+    .openapi({
+      description: 'Last visit (lastVisit: the latest completed appointment) on or before this date',
+    }),
   appointmentFrom: dateInput
     .optional()
     .openapi({ description: 'Next appointment on or after this date (hides rows without one)' }),
@@ -246,6 +250,10 @@ export const followUpSchema = registry.register(
     consultationId: z.uuid().nullable(),
     date: z.iso.date().openapi({
       description: 'Date of the latest prescription, or of the latest appointment when there is none',
+    }),
+    lastVisit: z.iso.date().openapi({
+      description:
+        'Last visit: date of the latest completed appointment of the patient in the branch (with that doctor when the list is one doctor). Falls back to date when there is none. visitFrom, visitTo and sort=date use it',
     }),
     followupDate: z.iso
       .date()
