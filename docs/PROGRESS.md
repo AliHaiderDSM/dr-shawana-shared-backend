@@ -22,6 +22,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Super Admin reads every patient chat (2026-12-28)
+
+- New read-only routes for the Super Admin: `GET /admin/chats/overview`, `GET /admin/chats` (search, doctor, awaiting reply, paged), `GET /admin/chats/:conversationId/messages` and its file link. Reading never marks a chat read for the doctor and shows the full history; opening a chat writes an audit row (`view`, `chat_conversation`). Other roles get 403. Test: `chat.test.ts`.
+
 ## Early dispatch follows the batch everywhere (2026-12-28)
 
 - Allowing or stopping early dispatch now updates the same batch number of the product in every branch (Main Warehouse product and its copies). A branch batch created later by a transfer inherits it. Unlabelled stock (FEFO allocation) takes an allowed batch first. Test: `transfers.test.ts`.
