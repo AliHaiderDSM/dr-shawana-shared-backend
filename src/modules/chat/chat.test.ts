@@ -470,4 +470,76 @@ describe('patient and doctor chat', () => {
     expect(rows).toHaveLength(0);
     expect((await patient('get', '/patient/chats')).status).toBe(401);
   });
+
+  it('lets only the Super Admin read every patient chat without marking it read', async () => {
+    const owner = await createStaff(fake, { role: 'super_admin', branchId: null });
+    for (const who of [admin, doctorUser]) {
+      expect((await staff('get', '/admin/chats', who)).status).toBe(403);
+      expect((await staff('get', `/admin/chats/${conversationId}/messages`, who)).status).toBe(403);
+    }
+
+    const [counted] = (await AppDataSource.query(
+      `SELECT COUNT(*)::int AS total FROM chat_conversations WHERE last_message_at IS NOT NULL`,
+    )) as { total: number }[];
+    const total = counted!.total;
+    const overview = await staff('get', '/admin/chats/overview', owner);
+    expect(overview.status).toBe(200);
+    expect(overview.body.data.conversations).toBe(total);
+    expect(overview.body.data.doctors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: doctorId, name: 'Dr. Shawana' })]),
+    );
+
+    const list = await staff('get', '/admin/chats', owner);
+    expect(list.status).toBe(200);
+    expect(list.body.meta).toMatchObject({ page: 1, total });
+    const hina = (await staff('get', '/admin/chats?search=hina', owner)).body.data;
+    expect(hina).toEqual([
+      expect.objectContaining({
+        id: conversationId,
+        patient: expect.objectContaining({ id: patientId, name: 'Hina' }),
+        doctor: expect.objectContaining({ id: doctorId, name: 'Dr. Shawana' }),
+      }),
+    ]);
+    expect(hina[0].messageCount).toBeGreaterThan(0);
+    const byDoctor = (await staff('get', `/admin/chats?doctorId=${doctorId}`, owner)).body.data as {
+      doctor: { id: string };
+    }[];
+    expect(byDoctor.length).toBeGreaterThan(0);
+    expect(byDoctor.every((c) => c.doctor.id === doctorId)).toBe(true);
+    expect((await staff('get', '/admin/chats?search=nobody', owner)).body.data).toHaveLength(0);
+    expect((await staff('get', '/admin/chats?pageSize=1', owner)).body.data).toHaveLength(1);
+    const awaiting = await staff('get', '/admin/chats?status=awaiting_reply', owner);
+    expect(awaiting.body.data).toHaveLength(overview.body.data.awaitingReply);
+    expect((await staff('get', '/admin/chats?status=other', owner)).status).toBe(400);
+
+    await AppDataSource.query(`UPDATE chat_conversations SET doctor_unread = 2 WHERE id = $1`, [
+      conversationId,
+    ]);
+
+    const thread = await staff('get', `/admin/chats/${conversationId}/messages`, owner);
+    expect(thread.status).toBe(200);
+    expect(thread.body.data.items.length).toBeGreaterThan(0);
+    const unreadAfter = (
+      (await AppDataSource.query(`SELECT doctor_unread AS n FROM chat_conversations WHERE id = $1`, [
+        conversationId,
+      ])) as { n: number }[]
+    )[0]!.n;
+    expect(unreadAfter).toBe(2);
+    const audit = (await AppDataSource.query(
+      `SELECT actor_id AS "actorId" FROM audit_logs WHERE action = 'view' AND entity = 'chat_conversation' AND entity_id = $1`,
+      [conversationId],
+    )) as { actorId: string }[];
+    expect(audit).toEqual([{ actorId: owner.id }]);
+
+    const withFile = (thread.body.data.items as { id: string; file: { type: string } | null }[]).find(
+      (m) => m.file?.type === 'image/jpeg',
+    );
+    expect(withFile).toBeDefined();
+    expect(
+      (await staff('get', `/admin/chats/${conversationId}/messages/${withFile!.id}/file`, owner)).status,
+    ).toBe(200);
+    expect(
+      (await staff('get', '/admin/chats/00000000-0000-4000-8000-000000000000/messages', owner)).status,
+    ).toBe(404);
+  });
 });

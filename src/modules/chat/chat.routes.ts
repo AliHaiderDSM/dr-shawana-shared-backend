@@ -5,6 +5,7 @@ import {
   dataEnvelope,
   errorResponses,
   jsonContent,
+  pageEnvelope,
   sendCreated,
   sendNoContent,
   sendOk,
@@ -14,10 +15,12 @@ import { securedDocs } from '../../lib/openapi-crud';
 import { doctorChatUpload, patientChatUpload } from '../../lib/upload';
 import { actorFrom } from '../../lib/actor';
 import { authenticate } from '../../middleware/auth';
+import { requireRole } from '../../middleware/requireRole';
+import { MAX_PAGE_SIZE, pageMeta } from '../../lib/pagination';
 import { validate, validBody, validParams, validQuery } from '../../middleware/validate';
 import { authenticatePatient, patientOf } from '../patient-app/patient-auth';
 import { chatMeetings, MEETING_DURATIONS } from './chat-meetings.service';
-import { doctorChat, MAX_PINNED_CHATS, patientChat } from './chat.service';
+import { adminChat, doctorChat, MAX_PINNED_CHATS, patientChat } from './chat.service';
 import { limiter } from '../../lib/rate-limit';
 
 const doctorParams = z.object({ doctorId: z.uuid() });
@@ -162,6 +165,53 @@ const realtimeConfig = registry.register(
       'Supabase Realtime broadcast channel that pings when a new message arrives (no message content). Null when realtime is off; then poll slowly.',
   }),
 );
+const adminChatQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(30),
+  search: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .openapi({ description: 'Patient name, phone, patient number or doctor name' }),
+  doctorId: z.uuid().optional(),
+  status: z
+    .enum(['all', 'awaiting_reply'])
+    .default('all')
+    .openapi({ description: 'awaiting_reply: the patient sent the last message' }),
+});
+const adminConversation = registry.register(
+  'AdminChatConversation',
+  z.object({
+    id: z.uuid(),
+    patient: z.object({ id: z.uuid(), patientNo: z.number().int(), name: z.string(), phone: z.string() }),
+    doctor: z.object({ id: z.uuid(), name: z.string(), branchName: z.string().nullable() }),
+    lastMessage: z.string().nullable(),
+    lastMessageAt: z.string(),
+    lastSender: z.enum(['patient', 'doctor']).nullable(),
+    awaitingReply: z.boolean().openapi({ description: 'The patient sent the last message' }),
+    doctorUnread: z.number().int().openapi({ description: 'Patient messages the doctor has not opened yet' }),
+    messageCount: z.number().int(),
+  }),
+);
+const adminChatOverview = registry.register(
+  'AdminChatOverview',
+  z.object({
+    conversations: z.number().int(),
+    awaitingReply: z.number().int(),
+    patients: z.number().int(),
+    doctors: z.array(
+      z.object({
+        id: z.uuid(),
+        name: z.string(),
+        branchName: z.string().nullable(),
+        conversations: z.number().int(),
+        awaitingReply: z.number().int(),
+      }),
+    ),
+  }),
+);
+const adminDocs = securedDocs('Admin chats');
 const patientDocs = { tags: ['Patient app'], security: [{ bearerAuth: [] }] };
 const doctorDocs = securedDocs('Doctor chat');
 const ok = (description: string, schema: z.ZodType) => ({
@@ -344,6 +394,42 @@ registry.registerPath({
   method: 'get',
   path: '/branch/chats/{conversationId}/messages/{messageId}/file',
   summary: 'Doctor only: ten-minute link to a file or voice note in the chat',
+  request: { params: conversationFileParams },
+  responses: ok('Signed URL', signed),
+});
+
+registry.registerPath({
+  ...adminDocs,
+  method: 'get',
+  path: '/admin/chats/overview',
+  summary: 'Super Admin only: totals of every patient chat and the doctors who have chats',
+  responses: ok('Overview', adminChatOverview),
+});
+registry.registerPath({
+  ...adminDocs,
+  method: 'get',
+  path: '/admin/chats',
+  summary: 'Super Admin only: every patient chat with every doctor, newest first. Read only.',
+  request: { query: adminChatQuery },
+  responses: {
+    200: { description: 'Conversations', ...jsonContent(pageEnvelope(adminConversation)) },
+    ...errorResponses,
+  },
+});
+registry.registerPath({
+  ...adminDocs,
+  method: 'get',
+  path: '/admin/chats/{conversationId}/messages',
+  summary:
+    'Super Admin only: messages of one chat, oldest first (50 per page; ?before= for older). Read only: does not mark anything read for the doctor. Opening a chat is written to the audit log.',
+  request: { params: conversationParams, query: pageQuery },
+  responses: ok('Messages', page),
+});
+registry.registerPath({
+  ...adminDocs,
+  method: 'get',
+  path: '/admin/chats/{conversationId}/messages/{messageId}/file',
+  summary: 'Super Admin only: ten-minute link to a file or voice note in the chat',
   request: { params: conversationFileParams },
   responses: ok('Signed URL', signed),
 });
@@ -615,5 +701,38 @@ chatRouter.get(
   async (req, res) => {
     const { conversationId, messageId } = validParams(req, conversationFileParams);
     sendOk(res, await doctorChat.fileUrl(req.auth!.userId, conversationId, messageId));
+  },
+);
+
+chatRouter.use('/admin/chats', authenticate, requireRole('super_admin'));
+
+chatRouter.get('/admin/chats/overview', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  sendOk(res, await adminChat.overview());
+});
+
+chatRouter.get('/admin/chats', validate({ query: adminChatQuery }), async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const query = validQuery(req, adminChatQuery);
+  const { items, total } = await adminChat.conversations(query);
+  sendOk(res, items, pageMeta(query, total));
+});
+
+chatRouter.get(
+  '/admin/chats/:conversationId/messages',
+  validate({ params: conversationParams, query: pageQuery }),
+  async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { conversationId } = validParams(req, conversationParams);
+    sendOk(res, await adminChat.messages(actorFrom(req), conversationId, validQuery(req, pageQuery).before));
+  },
+);
+
+chatRouter.get(
+  '/admin/chats/:conversationId/messages/:messageId/file',
+  validate({ params: conversationFileParams }),
+  async (req, res) => {
+    const { conversationId, messageId } = validParams(req, conversationFileParams);
+    sendOk(res, await adminChat.fileUrl(conversationId, messageId));
   },
 );

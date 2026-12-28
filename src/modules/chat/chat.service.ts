@@ -3,6 +3,7 @@ import { AppDataSource } from '../../database/data-source';
 import { withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
+import { escapeLike } from '../../lib/pagination';
 import { discardUploads, uploadMany } from '../../lib/file-uploads';
 import { sendExpoPush } from '../../lib/push';
 import { realtime } from '../../lib/realtime';
@@ -627,5 +628,142 @@ export const doctorChat = {
 
   async realtime(staffId: string) {
     return realtime.config('doctor', await doctorOf(staffId));
+  },
+};
+
+export interface AdminChatQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  doctorId?: string;
+  status: 'all' | 'awaiting_reply';
+}
+
+interface AdminConversationRow {
+  id: string;
+  patientId: string;
+  patientNo: number;
+  patientName: string;
+  patientPhone: string;
+  doctorId: string;
+  doctorName: string;
+  branchName: string | null;
+  lastMessageAt: Date;
+  lastMessage: string | null;
+  lastSender: Sender | null;
+  doctorUnread: number;
+  messageCount: number;
+  total: number;
+}
+
+const AWAITING_REPLY = `c.last_message_sender = 'patient'`;
+
+async function adminConversation(conversationId: string) {
+  const [row] = (await AppDataSource.query(
+    `SELECT c.id, d.branch_id AS "branchId" FROM chat_conversations c JOIN doctors d ON d.id = c.doctor_id
+      WHERE c.id = $1`,
+    [conversationId],
+  )) as { id: string; branchId: string | null }[];
+  if (!row) throw AppError.notFound('Conversation');
+  return row;
+}
+
+export const adminChat = {
+  async overview() {
+    const [totals] = (await AppDataSource.query(
+      `SELECT COUNT(*)::int AS conversations,
+              COUNT(*) FILTER (WHERE ${AWAITING_REPLY})::int AS "awaitingReply",
+              COUNT(DISTINCT c.patient_id)::int AS patients,
+              COUNT(DISTINCT c.doctor_id)::int AS doctors
+         FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
+        WHERE c.last_message_at IS NOT NULL`,
+    )) as { conversations: number; awaitingReply: number; patients: number; doctors: number }[];
+    const doctors = (await AppDataSource.query(
+      `SELECT d.id, d.display_name AS name, b.name AS "branchName", COUNT(*)::int AS conversations,
+              COUNT(*) FILTER (WHERE ${AWAITING_REPLY})::int AS "awaitingReply"
+         FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
+         JOIN doctors d ON d.id = c.doctor_id LEFT JOIN branches b ON b.id = d.branch_id
+        WHERE c.last_message_at IS NOT NULL
+        GROUP BY d.id, d.display_name, b.name
+        ORDER BY d.display_name`,
+    )) as {
+      id: string;
+      name: string;
+      branchName: string | null;
+      conversations: number;
+      awaitingReply: number;
+    }[];
+    return {
+      conversations: totals?.conversations ?? 0,
+      awaitingReply: totals?.awaitingReply ?? 0,
+      patients: totals?.patients ?? 0,
+      doctors,
+    };
+  },
+
+  async conversations(query: AdminChatQuery) {
+    const params: unknown[] = [];
+    const where = ['c.last_message_at IS NOT NULL'];
+    if (query.doctorId) {
+      params.push(query.doctorId);
+      where.push(`c.doctor_id = $${params.length}`);
+    }
+    if (query.status === 'awaiting_reply') where.push(AWAITING_REPLY);
+    const term = query.search?.trim();
+    if (term) {
+      params.push(`%${escapeLike(term)}%`);
+      const like = `$${params.length}`;
+      params.push(term.replace(/^(#|P-?)/i, ''));
+      where.push(
+        `(p.name ILIKE ${like} OR p.phone ILIKE ${like} OR d.display_name ILIKE ${like} OR p.patient_no::text = $${params.length})`,
+      );
+    }
+    params.push(query.pageSize, (query.page - 1) * query.pageSize);
+    const rows = (await AppDataSource.query(
+      `SELECT c.id, p.id AS "patientId", p.patient_no AS "patientNo", p.name AS "patientName",
+              p.phone AS "patientPhone", d.id AS "doctorId", d.display_name AS "doctorName", b.name AS "branchName",
+              c.last_message_at AS "lastMessageAt", c.last_message_preview AS "lastMessage",
+              c.last_message_sender AS "lastSender", c.doctor_unread AS "doctorUnread",
+              (SELECT COUNT(*) FROM chat_messages m WHERE m.conversation_id = c.id)::int AS "messageCount",
+              COUNT(*) OVER ()::int AS total
+         FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
+         JOIN doctors d ON d.id = c.doctor_id LEFT JOIN branches b ON b.id = d.branch_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY c.last_message_at DESC, c.id
+        LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params,
+    )) as AdminConversationRow[];
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        patient: { id: r.patientId, patientNo: r.patientNo, name: r.patientName, phone: r.patientPhone },
+        doctor: { id: r.doctorId, name: r.doctorName, branchName: r.branchName },
+        lastMessage: r.lastMessage,
+        lastMessageAt: r.lastMessageAt.toISOString(),
+        lastSender: r.lastSender,
+        awaitingReply: r.lastSender === 'patient',
+        doctorUnread: Number(r.doctorUnread),
+        messageCount: r.messageCount,
+      })),
+      total: rows[0]?.total ?? 0,
+    };
+  },
+
+  async messages(actor: Actor, conversationId: string, before?: string) {
+    const conversation = await adminConversation(conversationId);
+    if (!before)
+      await auditService.record({
+        actor,
+        branchId: conversation.branchId,
+        action: 'view',
+        entity: 'chat_conversation',
+        entityId: conversation.id,
+      });
+    return messages(conversation.id, before);
+  },
+
+  async fileUrl(conversationId: string, messageId: string) {
+    const conversation = await adminConversation(conversationId);
+    return fileUrl(conversation.id, messageId);
   },
 };
