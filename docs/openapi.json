@@ -15041,10 +15041,11 @@
                 "weight_metabolic",
                 "hair_loss",
                 "acne",
-                "other"
+                "other",
+                "no_complaints"
               ]
             },
-            "maxItems": 11,
+            "maxItems": 12,
             "default": []
           },
           "complaintsOther": {
@@ -46857,7 +46858,8 @@
                 "weight_metabolic",
                 "hair_loss",
                 "acne",
-                "other"
+                "other",
+                "no_complaints"
               ],
               "description": "Super admin only: complaint in the latest Clinical Remarks of the patient in the branch"
             },

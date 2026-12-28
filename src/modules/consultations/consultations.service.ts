@@ -17,6 +17,8 @@ import { Consultation, type ConsultationCategory, type ConsultationStatus } from
 import { type ConsultationListQuery, type PatientFlagsChange } from './consultations.schemas';
 import {
   bmiOf,
+  ERT_PLAN,
+  TRT_PLAN,
   MRS_ITEMS,
   mrsScores,
   PATIENT_FIELDS_BY_SECTION,
@@ -73,6 +75,29 @@ async function sectionsOf(
     .andWhere('s.consultationId = :consultationId', { consultationId })
     .getMany();
   return Object.fromEntries(rows.map((r) => [r.sectionKey, r]));
+}
+
+function staffFormRequirements(
+  key: SectionKey,
+  data: Record<string, unknown>,
+  followUp: boolean,
+  affordability: string | null,
+) {
+  const missing: { path: string; message: string; code: string }[] = [];
+  const need = (field: string, message: string) =>
+    missing.push({ path: `body.${field}`, message, code: 'custom' });
+  const picked = (field: string) => (Array.isArray(data[field]) ? (data[field] as string[]) : []);
+  if (key === 'clinical_assessment') {
+    if (picked('menopauseStage').length === 0) need('menopauseStage', 'Menopause stage is required');
+    const plan = picked('treatmentPlan');
+    if (followUp && !plan.some((v) => (ERT_PLAN as readonly string[]).includes(v)))
+      need('treatmentPlan', 'ERT is required on a follow up visit');
+    if (followUp && !plan.some((v) => (TRT_PLAN as readonly string[]).includes(v)))
+      need('treatmentPlan', 'TRT is required on a follow up visit');
+  }
+  if (key === 'basic_info' && followUp && !affordability)
+    need('affordability', 'Choose Treatment Affordability in Patient Flags (required on a follow up visit)');
+  return missing;
 }
 
 function availableSections(consultation: Consultation, map: SectionMap): SectionKey[] {
@@ -448,7 +473,14 @@ export const consultationsService = {
     return toDetail(viewer, existing.id);
   },
 
-  async saveSection(actor: Actor | null, viewer: Viewer, id: string, key: SectionKey, body: unknown) {
+  async saveSection(
+    actor: Actor | null,
+    viewer: Viewer,
+    id: string,
+    key: SectionKey,
+    body: unknown,
+    options: { staffForm?: boolean } = {},
+  ) {
     const parsed = SECTION_SCHEMAS[key].safeParse(body);
     if (!parsed.success) {
       throw AppError.validation(
@@ -467,6 +499,15 @@ export const consultationsService = {
       }
       if (key === 'referral' && !availableSections(consultation, map).includes('referral')) {
         throw AppError.unprocessable('Tick "Referred to specialist" in the clinical assessment first');
+      }
+      if (options.staffForm) {
+        const missing = staffFormRequirements(
+          key,
+          parsed.data as Record<string, unknown>,
+          consultation.appointment?.visitType === 'followup',
+          consultation.affordability,
+        );
+        if (missing.length > 0) throw AppError.validation(missing);
       }
 
       const { patient, shared, data } = prepareData(key, parsed.data as Record<string, unknown>);

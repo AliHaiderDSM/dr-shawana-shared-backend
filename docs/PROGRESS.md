@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Required clinical fields and None complaint (2026-12-28)
+
+- Dashboard consultation saves (`PUT /branch/consultations/:id/sections/:key`, `staffForm`): Menopause stage is always required; on a follow up visit ERT and TRT in the treatment plan and Treatment Affordability (Patient Flags, checked when Basic info is saved) are required. Patient app, patient links and the doctor app remarks save skip these rules. Complaints have a new `no_complaints` (None) option that cannot be combined. Test: `consultations.test.ts`.
+- Dashboard: red stars on Menopause stage, on ERT and TRT (follow up) and on Treatment Affordability (follow up); the form shows the errors before saving; Complaints end with None.
+- Note: `patient-links.test.ts` "creates a signed link" fails on an extra `patientNo` in the history patient; not related to this change.
+
 ## Early dispatch of a newer batch (2026-12-28)
 
 - Migration `BatchEarlyDispatch`: `product_batches.early_dispatch_at` / `early_dispatch_by`.

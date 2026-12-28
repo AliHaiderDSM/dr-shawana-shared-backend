@@ -108,7 +108,9 @@ consultationsRouter.put(
     const { id, key } = validParams(req, sectionParamsSchema);
     sendOk(
       res,
-      await consultationsService.saveSection(actorFrom(req), await viewerOf(req), id, key, req.body),
+      await consultationsService.saveSection(actorFrom(req), await viewerOf(req), id, key, req.body, {
+        staffForm: true,
+      }),
     );
   },
 );

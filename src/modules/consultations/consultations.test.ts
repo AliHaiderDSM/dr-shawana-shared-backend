@@ -254,6 +254,56 @@ describe('consultations and clinical records', () => {
       expect(wrongVisit.status).toBe(422);
     });
 
+    it('requires the menopause stage always, and ERT, TRT and affordability on a follow up visit', async () => {
+      const paths = (res: { body: { error: { details: { path: string }[] } } }) =>
+        res.body.error.details.map((d) => d.path);
+      const noStage = await section('clinical_assessment', { complaints: ['vasomotor'] });
+      expect(noStage.status).toBe(400);
+      expect(paths(noStage)).toEqual(['body.menopauseStage']);
+      expect(
+        (await section('clinical_assessment', { menopauseStage: ['menopause'], treatmentPlan: [] })).status,
+      ).toBe(200);
+
+      const followup = (key: string, body: object) => section(key, body, doctorUser, followupConsultationId);
+      const noTherapy = await followup('clinical_assessment', {
+        menopauseStage: ['menopause'],
+        treatmentPlan: ['continue_ert'],
+      });
+      expect(noTherapy.status).toBe(400);
+      expect(noTherapy.body.error.details[0].message).toBe('TRT is required on a follow up visit');
+      expect(
+        (
+          await followup('clinical_assessment', {
+            menopauseStage: ['menopause'],
+            treatmentPlan: ['continue_ert', 'stop_trt'],
+          })
+        ).status,
+      ).toBe(200);
+
+      const noAffordability = await followup('basic_info', basicInfo);
+      expect(noAffordability.status).toBe(400);
+      expect(paths(noAffordability)).toEqual(['body.affordability']);
+      await api('patch', `/branch/consultations/${followupConsultationId}/flags`, doctorUser).send({
+        affordability: 'limited_budget',
+      });
+      expect((await followup('basic_info', basicInfo)).status).toBe(200);
+      expect((await section('basic_info', basicInfo)).status).toBe(200);
+
+      const none = await section('clinical_assessment', {
+        menopauseStage: ['menopause'],
+        complaints: ['no_complaints'],
+      });
+      expect(none.body.data.section.data.complaints).toEqual(['no_complaints']);
+      expect(
+        (
+          await section('clinical_assessment', {
+            menopauseStage: ['menopause'],
+            complaints: ['no_complaints', 'gsm'],
+          })
+        ).status,
+      ).toBe(400);
+    });
+
     it('keeps the year of each imaging scan', async () => {
       const res = await section('imaging_results', {
         pelvicScan: { status: 'normal', year: '2024' },

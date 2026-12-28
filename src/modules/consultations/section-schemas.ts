@@ -539,7 +539,11 @@ export const COMPLAINTS = [
   'hair_loss',
   'acne',
   'other',
+  'no_complaints',
 ] as const;
+
+export const ERT_PLAN = ['start_ert', 'stop_ert', 'ert_dose_change', 'continue_ert'] as const;
+export const TRT_PLAN = ['start_trt', 'stop_trt', 'trt_dose_change', 'continue_trt'] as const;
 
 export const TREATMENT_ADHERENCE = [
   'fully_adherent',
@@ -607,6 +611,10 @@ export const clinicalAssessmentSchema = z
     bloodLevels: flags(['increased', 'not_increased', 'same_no_effect', 'same_increased_results']),
     treatmentPlan: flags(TREATMENT_PLAN),
     plan: text(50000),
+  })
+  .superRefine((v, ctx) => {
+    if (v.complaints.includes('no_complaints') && v.complaints.length > 1)
+      ctx.addIssue({ ...required('None cannot be ticked with other complaints'), path: ['complaints'] });
   })
   .transform((v) => ({
     ...v,
