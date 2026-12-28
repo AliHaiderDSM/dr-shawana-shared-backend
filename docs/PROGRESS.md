@@ -24,7 +24,7 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ## Required clinical fields and None complaint (2026-12-28)
 
-- Menopause stage has a new option Other clinical diagnoses (`other_diagnoses`). When ticked, Other clinical diagnoses (`diagnoses`) is required (dashboard form and staff saves). Follow-up Patients: picking it in the Menopause stage filter shows an "Other clinical diagnosis" filter (`diagnosis`, super admin only). Tests: `consultations.test.ts`, `prescriptions.test.ts`.
+- Menopause stage has a new option Other clinical diagnoses (`other_diagnoses`). When ticked, Other clinical diagnoses (`diagnoses`) is required (dashboard form and staff saves). Follow-up Patients: picking it in the Menopause stage filter shows an "Other clinical diagnosis" filter (`diagnosis`, super admin only). The stage filter also matches older remarks with any Other clinical diagnosis ticked, so no data change is needed. Tests: `consultations.test.ts`, `prescriptions.test.ts`.
 
 - Dashboard consultation saves (`PUT /branch/consultations/:id/sections/:key`, `staffForm`): Menopause stage is always required; on a follow up visit ERT and TRT in the treatment plan and Treatment Affordability (Patient Flags, checked when Basic info is saved) are required. Patient app, patient links and the doctor app remarks save skip these rules. Complaints have a new `no_complaints` (None) option that cannot be combined. Test: `consultations.test.ts`.
 - Dashboard: red stars on Menopause stage, on ERT and TRT (follow up) and on Treatment Affordability (follow up); the form shows the errors before saving; Complaints end with None.

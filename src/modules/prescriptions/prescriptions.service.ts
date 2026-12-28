@@ -464,8 +464,14 @@ export const prescriptionsService = {
     if (query.app) where.push(`${appStatusSql('l.patient_id', 'acc')} = ${add(query.app)}`);
     if (query.flag) where.push(flagFilter(query.flag, add));
     const clinical = CLINICAL_FILTER_KEYS.filter((key) => query[key]);
-    for (const key of clinical)
-      where.push(`ca.data->'${CLINICAL_FILTER_FIELDS[key]}' @> jsonb_build_array(${add(query[key])}::text)`);
+    for (const key of clinical) {
+      const match = `ca.data->'${CLINICAL_FILTER_FIELDS[key]}' @> jsonb_build_array(${add(query[key])}::text)`;
+      where.push(
+        key === 'menopauseStage' && query[key] === 'other_diagnoses'
+          ? `(${match} OR jsonb_array_length(COALESCE(ca.data->'diagnoses', '[]'::jsonb)) > 0)`
+          : match,
+      );
+    }
     if (query.lastMessage === 'today')
       where.push(`lm.at >= (${add(today())}::date::timestamp AT TIME ZONE ${add(region.timeZone)})`);
     if (query.lastMessage === 'week') where.push(`lm.at >= now() - interval '7 days'`);

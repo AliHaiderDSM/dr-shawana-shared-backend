@@ -439,6 +439,20 @@ describe('prescriptions', () => {
         await followUps(superAdmin, `${lahore}&menopauseStage=other_diagnoses&diagnosis=pcos`),
       ).toHaveLength(1);
       expect(await followUps(superAdmin, `${lahore}&diagnosis=osteoporosis`)).toHaveLength(0);
+      await AppDataSource.query(
+        `UPDATE consultation_sections SET data = jsonb_set(data, '{menopauseStage}', '["perimenopause"]')
+          WHERE consultation_id = $1 AND section_key = 'clinical_assessment'`,
+        [consultationId],
+      );
+      expect(
+        await followUps(superAdmin, `${lahore}&menopauseStage=other_diagnoses&diagnosis=pcos`),
+      ).toHaveLength(1);
+      await AppDataSource.query(
+        `UPDATE consultation_sections SET data = jsonb_set(data, '{diagnoses}', '[]')
+          WHERE consultation_id = $1 AND section_key = 'clinical_assessment'`,
+        [consultationId],
+      );
+      expect(await followUps(superAdmin, `${lahore}&menopauseStage=other_diagnoses`)).toHaveLength(0);
       expect(await followUps(superAdmin, `${lahore}&progress=deteriorated`)).toHaveLength(0);
       expect(await followUps(superAdmin, '?complaint=gsm')).toHaveLength(1);
       expect(
