@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Early dispatch follows the batch everywhere (2026-12-28)
+
+- Allowing or stopping early dispatch now updates the same batch number of the product in every branch (Main Warehouse product and its copies). A branch batch created later by a transfer inherits it. Unlabelled stock (FEFO allocation) takes an allowed batch first. Test: `transfers.test.ts`.
+- Note: `transfers.test.ts` "filters the inventory report by stock to…" fails on `GET /branch/sales?branchId=` for a branch admin (200, expected 403) with or without this change.
+
 ## All patient flags on Follow-up Patients (2026-12-28)
 
 - `GET /branch/prescriptions/follow-ups?flag=category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging>` matches the latest consultation's flag; `patient.flags.category` is returned. Test: `prescriptions.test.ts`.

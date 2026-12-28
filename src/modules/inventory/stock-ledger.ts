@@ -41,6 +41,7 @@ interface Lot {
   qty: Decimal;
   expiryDate: string | null;
   createdAt: string;
+  early?: boolean;
 }
 
 interface Posting {
@@ -60,6 +61,7 @@ const lotRank = (lot: Lot) => (lot.expiryDate ? 0 : lot.batchId === null ? 1 : 2
 
 function fefo(a: Lot, b: Lot) {
   return (
+    Number(Boolean(b.early)) - Number(Boolean(a.early)) ||
     lotRank(a) - lotRank(b) ||
     (a.expiryDate ?? '').localeCompare(b.expiryDate ?? '') ||
     a.createdAt.localeCompare(b.createdAt)
@@ -108,14 +110,16 @@ class LotPool {
       qty: string;
       expiryDate: string | null;
       createdAt: string;
+      early: boolean;
     }[] = await manager.query(
       `SELECT m.product_id AS "productId", m.batch_id AS "batchId", SUM(m.qty)::text AS qty,
               to_char(b.expiry_date, 'YYYY-MM-DD') AS "expiryDate",
-              COALESCE(to_char(b.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.US'), '') AS "createdAt"
+              COALESCE(to_char(b.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.US'), '') AS "createdAt",
+              (b.early_dispatch_at IS NOT NULL) AS early
          FROM stock_movements m
          LEFT JOIN product_batches b ON b.id = m.batch_id
         WHERE m.branch_id = $1 AND m.product_id = ANY($2)
-        GROUP BY m.product_id, m.batch_id, b.expiry_date, b.created_at`,
+        GROUP BY m.product_id, m.batch_id, b.expiry_date, b.created_at, b.early_dispatch_at`,
       [branchId, productIds],
     );
     for (const row of rows) pool.add(row.productId, { ...row, qty: new Decimal(row.qty) });

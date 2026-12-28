@@ -140,6 +140,24 @@ const BATCH_SELECT = `
     LEFT JOIN staff_profiles ed ON ed.id = b.early_dispatch_by
     LEFT JOIN stock_movements m ON m.batch_id = b.id`;
 
+const LINKED_BATCHES = `
+  SELECT c.id FROM product_batches c
+    JOIN products cp ON cp.id = c.product_id
+    JOIN products sp ON sp.id = $1
+   WHERE c.batch_no = $2 AND c.deleted_at IS NULL
+     AND COALESCE(cp.origin_product_id, cp.id) = COALESCE(sp.origin_product_id, sp.id)`;
+
+async function inheritEarlyDispatch(manager: EntityManager, batch: ProductBatch) {
+  await manager.query(
+    `UPDATE product_batches b SET early_dispatch_at = s.early_dispatch_at, early_dispatch_by = s.early_dispatch_by
+       FROM (SELECT early_dispatch_at, early_dispatch_by FROM product_batches
+              WHERE id IN (${LINKED_BATCHES}) AND id <> $3 AND early_dispatch_at IS NOT NULL
+              ORDER BY early_dispatch_at DESC LIMIT 1) s
+      WHERE b.id = $3`,
+    [batch.productId, batch.batchNo, batch.id],
+  );
+}
+
 const BATCH_GROUP = 'GROUP BY b.id, br.name, p.name, p.unit, s.name, ed.first_name, ed.last_name';
 
 export const productBatchesService = {
@@ -159,7 +177,7 @@ export const productBatchesService = {
     ]);
     const existing = await batches.findOneBy(branchId, { productId, batchNo }, manager);
     if (!existing) {
-      return batches.create(
+      const created = await batches.create(
         branchId,
         actor.userId,
         {
@@ -173,6 +191,8 @@ export const productBatchesService = {
         },
         manager,
       );
+      await inheritEarlyDispatch(manager, created);
+      return created;
     }
     mergeDate(existing, 'manufacturingDate', details.manufacturingDate, overwrite);
     mergeDate(existing, 'expiryDate', details.expiryDate, overwrite);
@@ -272,17 +292,26 @@ export const productBatchesService = {
   async setEarlyDispatch(actor: Actor, id: string, allow: boolean) {
     const branchId = await withTransaction(async (em) => {
       const [batch] = (await em.query(
-        `SELECT b.id, b.branch_id AS "branchId", b.batch_no AS "batchNo", b.early_dispatch_at AS "earlyDispatchAt"
+        `SELECT b.id, b.branch_id AS "branchId", b.product_id AS "productId", b.batch_no AS "batchNo"
            FROM product_batches b WHERE b.id = $1 AND b.deleted_at IS NULL FOR NO KEY UPDATE`,
         [id],
-      )) as { id: string; branchId: string; batchNo: string; earlyDispatchAt: Date | null }[];
+      )) as { id: string; branchId: string; productId: string; batchNo: string }[];
       if (!batch) throw AppError.notFound('Batch');
-      if (Boolean(batch.earlyDispatchAt) === allow) return batch.branchId;
-      await em.query(
-        `UPDATE product_batches SET early_dispatch_at = $2, early_dispatch_by = $3, updated_by = $4, updated_at = now()
-          WHERE id = $1`,
-        [id, allow ? new Date() : null, allow ? actor.userId : null, actor.userId],
-      );
+      const changed = (await em.query(
+        `UPDATE product_batches SET early_dispatch_at = $3, early_dispatch_by = $4, updated_by = $5, updated_at = now()
+          WHERE id IN (${LINKED_BATCHES}) AND (early_dispatch_at IS NULL) = $6
+          RETURNING id, branch_id AS "branchId"`,
+        [
+          batch.productId,
+          batch.batchNo,
+          allow ? new Date() : null,
+          allow ? actor.userId : null,
+          actor.userId,
+          allow,
+        ],
+      )) as [{ id: string; branchId: string }[], number];
+      const rows = changed[0];
+      if (rows.length === 0) return batch.branchId;
       await auditService.record(
         {
           actor,
@@ -290,7 +319,7 @@ export const productBatchesService = {
           action: allow ? 'allow_early_dispatch' : 'stop_early_dispatch',
           entity: 'product_batch',
           entityId: id,
-          after: { batchNo: batch.batchNo, earlyDispatch: allow },
+          after: { batchNo: batch.batchNo, earlyDispatch: allow, batches: rows.length },
         },
         em,
       );

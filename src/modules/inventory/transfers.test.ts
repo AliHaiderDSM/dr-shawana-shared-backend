@@ -698,4 +698,44 @@ describe('Main Warehouse transfers to branches', () => {
     expect((await syncCopyNames(AppDataSource, { dryRun: true })).renamed).toBe(0);
     await asAdmin('patch', `/branch/products/${serum}`).send({ name: 'Vitamin C Serum' });
   });
+
+  it('allows early dispatch of a batch in the warehouse and in every branch it went to', async () => {
+    const warehouseBatches = (await asAdmin('get', `/branch/inventory/batches?productId=${toner}`)).body.data;
+    const t01 = warehouseBatches.find((b: { batchNo: string }) => b.batchNo === 'T-01');
+    const allow = (batchId: string, value: boolean) =>
+      request(app)
+        .put(`/api/v1/admin/inventory/batches/${batchId}/early-dispatch`)
+        .set(bearer(superAdmin))
+        .send({ allow: value });
+    expect((await allow(t01.id, true)).status).toBe(200);
+    const lahoreBatch = async (batchNo: string) =>
+      (await asBranch('get', `/branch/inventory/batches?productId=${lahoreToner}`)).body.data.find(
+        (b: { batchNo: string }) => b.batchNo === batchNo,
+      );
+    expect((await lahoreBatch('T-01')).earlyDispatch).toMatchObject({ at: expect.any(String) });
+
+    const later = await asAdmin('post', '/branch/stock-ins').send({
+      date: '2026-10-02',
+      items: [{ unitCost: '100', productId: toner, qty: '5', batch: 'T-02', expiryDate: '2029-01-31' }],
+    });
+    expect(later.status).toBe(201);
+    await confirmReceipts(app, keeper);
+    const t02 = (await asAdmin('get', `/branch/inventory/batches?productId=${toner}`)).body.data.find(
+      (b: { batchNo: string }) => b.batchNo === 'T-02',
+    );
+    expect((await allow(t02.id, true)).status).toBe(200);
+    expect((await allow(t01.id, false)).body.data.earlyDispatch).toBeNull();
+    expect((await lahoreBatch('T-01')).earlyDispatch).toBeNull();
+
+    const sent = await received(
+      await sendOut({ toBranchId: lahoreId, date: '2026-10-03', items: [{ productId: toner, qty: '2' }] }),
+    );
+    expect(sent.status).toBe(201);
+    expect(await lahoreBatch('T-02')).toMatchObject({
+      quantity: '2.000',
+      earlyDispatch: { at: expect.any(String) },
+    });
+    expect((await allow(t02.id, false)).status).toBe(200);
+    expect((await lahoreBatch('T-02')).earlyDispatch).toBeNull();
+  });
 });
