@@ -542,4 +542,67 @@ describe('patient and doctor chat', () => {
       (await staff('get', '/admin/chats/00000000-0000-4000-8000-000000000000/messages', owner)).status,
     ).toBe(404);
   });
+
+  it('lets the Super Admin reply as the doctor and filter chats by appointment tag', async () => {
+    const owner = await createStaff(fake, { role: 'super_admin', branchId: null });
+    expect(
+      (await staff('post', `/admin/chats/${conversationId}/messages`, doctorUser).send({ body: 'Hi' }))
+        .status,
+    ).toBe(403);
+    const reply = await staff('post', `/admin/chats/${conversationId}/messages`, owner).send({
+      body: 'Please book a follow up',
+    });
+    expect(reply.status).toBe(201);
+    expect(reply.body.data).toMatchObject({
+      sender: 'doctor',
+      body: 'Please book a follow up',
+      fromAdmin: true,
+      mine: true,
+    });
+
+    const { code } = (await staff('post', `/branch/patients/${patientId}/app-access/code`, frontDesk)).body
+      .data;
+    token = (await request(app).post('/api/v1/patient/auth/login').send({ phone: '03005550001', code })).body
+      .data.accessToken;
+    const forPatient = (await patient('get', `/patient/chats/${doctorId}/messages`)).body.data
+      .items as Record<string, unknown>[];
+    const seen = forPatient.find((m) => m.id === reply.body.data.id)!;
+    expect(seen).toMatchObject({ sender: 'doctor', body: 'Please book a follow up' });
+    expect(seen).not.toHaveProperty('fromAdmin');
+    expect(seen).not.toHaveProperty('mine');
+
+    const forDoctor = (await staff('get', `/branch/chats/${conversationId}/messages`, doctorUser)).body.data
+      .items as { id: string; fromAdmin: boolean }[];
+    expect(forDoctor.find((m) => m.id === reply.body.data.id)?.fromAdmin).toBe(true);
+    expect(forDoctor.find((m) => m.id !== reply.body.data.id && !m.fromAdmin)).toBeDefined();
+
+    const forAdmin = (await staff('get', `/admin/chats/${conversationId}/messages`, owner)).body.data
+      .items as { id: string; mine: boolean }[];
+    expect(forAdmin.find((m) => m.id === reply.body.data.id)?.mine).toBe(true);
+    expect(forAdmin.filter((m) => m.mine)).toHaveLength(1);
+    const otherOwner = await createStaff(fake, { role: 'super_admin', branchId: null });
+    const forOther = (await staff('get', `/admin/chats/${conversationId}/messages`, otherOwner)).body.data
+      .items as { id: string; mine: boolean; fromAdmin: boolean }[];
+    expect(forOther.find((m) => m.id === reply.body.data.id)).toMatchObject({ mine: false, fromAdmin: true });
+
+    const [branch] = (await AppDataSource.query(`SELECT branch_id AS id FROM doctors WHERE id = $1`, [
+      doctorId,
+    ])) as { id: string }[];
+    const [tag] = (await AppDataSource.query(
+      `INSERT INTO appointment_tags (branch_id, name, name_key, color) VALUES ($1, 'VIP Care', 'vip care', '#7c3aed')
+       RETURNING id`,
+      [branch!.id],
+    )) as { id: string }[];
+    await AppDataSource.query(`INSERT INTO appointment_tag_links (tag_id, patient_id) VALUES ($1, $2)`, [
+      tag!.id,
+      patientId,
+    ]);
+    const overview = await staff('get', '/admin/chats/overview', owner);
+    expect(overview.body.data.tags).toEqual([
+      { key: 'vip care', name: 'VIP Care', color: '#7c3aed', conversations: 1 },
+    ]);
+    const tagged = await staff('get', '/admin/chats?tag=VIP%20care', owner);
+    expect(tagged.body.data.map((c: { id: string }) => c.id)).toEqual([conversationId]);
+    expect((await staff('get', '/admin/chats?tag=nothing', owner)).body.data).toHaveLength(0);
+  });
 });

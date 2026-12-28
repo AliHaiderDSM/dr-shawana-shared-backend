@@ -22,6 +22,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Super Admin replies in patient chats and filters by tag (2026-12-28)
+
+- `POST /admin/chats/:conversationId/messages`: the Super Admin replies as the doctor of the chat (patient sees the doctor, gets a push; audit `create` / `chat_message`). Messages read by staff carry `fromAdmin`; the Super Admin view also carries `mine`. Patient routes are unchanged. `GET /admin/chats?tag=` filters by patient tag (`appointment_tag_links.patient_id`, matched by tag name across doctors and branches); the overview lists the tags with chat counts. Test: `chat.test.ts`.
+
 ## Super Admin reads every patient chat (2026-12-28)
 
 - New read-only routes for the Super Admin: `GET /admin/chats/overview`, `GET /admin/chats` (search, doctor, awaiting reply, paged), `GET /admin/chats/:conversationId/messages` and its file link. Reading never marks a chat read for the doctor and shows the full history; opening a chat writes an audit row (`view`, `chat_conversation`). Other roles get 403. Test: `chat.test.ts`.

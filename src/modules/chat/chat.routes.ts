@@ -121,6 +121,11 @@ const message = registry.register(
         description:
           'The video consultation as it is now (a later change shows on every card of it). Join through the join endpoint; the link is never in the message.',
       }),
+    fromAdmin: z.boolean().optional().openapi({
+      description:
+        'Staff views only: the Super Admin sent it on behalf of the doctor (the patient sees it as the doctor)',
+    }),
+    mine: z.boolean().optional().openapi({ description: 'Super Admin view only: you sent it (show "You")' }),
     deleted: z.boolean().openapi({
       description:
         'The doctor deleted this message for everyone. Body, file, reply, plan and meeting are null; show "This message was deleted".',
@@ -175,6 +180,9 @@ const adminChatQuery = z.object({
     .optional()
     .openapi({ description: 'Patient name, phone, patient number or doctor name' }),
   doctorId: z.uuid().optional(),
+  tag: z.string().trim().min(1).max(100).optional().openapi({
+    description: 'Tag key from the overview: chats of patients with an appointment that has this tag',
+  }),
   status: z
     .enum(['all', 'awaiting_reply'])
     .default('all')
@@ -209,6 +217,20 @@ const adminChatOverview = registry.register(
         awaitingReply: z.number().int(),
       }),
     ),
+    tags: z
+      .array(
+        z.object({
+          key: z
+            .string()
+            .openapi({ description: 'Tag name in lower case; same-named tags of every doctor and branch' }),
+          name: z.string(),
+          color: z.string(),
+          conversations: z.number().int(),
+        }),
+      )
+      .openapi({
+        description: 'Appointment tags of patients who have a chat, with the number of those chats',
+      }),
   }),
 );
 const adminDocs = securedDocs('Admin chats');
@@ -409,7 +431,7 @@ registry.registerPath({
   ...adminDocs,
   method: 'get',
   path: '/admin/chats',
-  summary: 'Super Admin only: every patient chat with every doctor, newest first. Read only.',
+  summary: 'Super Admin only: every patient chat with every doctor, newest first.',
   request: { query: adminChatQuery },
   responses: {
     200: { description: 'Conversations', ...jsonContent(pageEnvelope(adminConversation)) },
@@ -421,9 +443,17 @@ registry.registerPath({
   method: 'get',
   path: '/admin/chats/{conversationId}/messages',
   summary:
-    'Super Admin only: messages of one chat, oldest first (50 per page; ?before= for older). Read only: does not mark anything read for the doctor. Opening a chat is written to the audit log.',
+    'Super Admin only: messages of one chat, oldest first (50 per page; ?before= for older). Does not mark anything read for the doctor; messages carry fromAdmin and mine. Opening a chat is written to the audit log.',
   request: { params: conversationParams, query: pageQuery },
   responses: ok('Messages', page),
+});
+registry.registerPath({
+  ...adminDocs,
+  method: 'post',
+  path: '/admin/chats/{conversationId}/messages',
+  summary: `Super Admin only: reply in a patient chat. The patient sees it from the doctor and gets a push notification; the doctor sees it marked as sent by the Super Admin. Written to the audit log. ${upload}`,
+  request: { params: conversationParams },
+  responses: { 201: { description: 'Sent', ...jsonContent(dataEnvelope(message)) }, ...errorResponses },
 });
 registry.registerPath({
   ...adminDocs,
@@ -725,6 +755,28 @@ chatRouter.get(
     res.setHeader('Cache-Control', 'no-store');
     const { conversationId } = validParams(req, conversationParams);
     sendOk(res, await adminChat.messages(actorFrom(req), conversationId, validQuery(req, pageQuery).before));
+  },
+);
+
+chatRouter.post(
+  '/admin/chats/:conversationId/messages',
+  messageLimiter,
+  doctorChatUpload('file'),
+  validate({ params: conversationParams, body: messageBody }),
+  async (req, res) => {
+    const { conversationId } = validParams(req, conversationParams);
+    const input = validBody(req, messageBody);
+    sendCreated(
+      res,
+      await adminChat.send(
+        actorFrom(req),
+        conversationId,
+        input.body ?? null,
+        req.file,
+        input.replyToId ?? null,
+        input.durationMs ?? null,
+      ),
+    );
   },
 );
 

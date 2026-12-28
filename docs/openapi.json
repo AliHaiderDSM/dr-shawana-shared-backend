@@ -10537,6 +10537,14 @@
             ],
             "description": "The video consultation as it is now (a later change shows on every card of it). Join through the join endpoint; the link is never in the message."
           },
+          "fromAdmin": {
+            "type": "boolean",
+            "description": "Staff views only: the Super Admin sent it on behalf of the doctor (the patient sees it as the doctor)"
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "Super Admin view only: you sent it (show \"You\")"
+          },
           "deleted": {
             "type": "boolean",
             "description": "The doctor deleted this message for everyone. Body, file, reply, plan and meeting are null; show \"This message was deleted\"."
@@ -10811,13 +10819,42 @@
                 "awaitingReply"
               ]
             }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Tag name in lower case; same-named tags of every doctor and branch"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string"
+                },
+                "conversations": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "color",
+                "conversations"
+              ]
+            },
+            "description": "Appointment tags of patients who have a chat, with the number of those chats"
           }
         },
         "required": [
           "conversations",
           "awaitingReply",
           "patients",
-          "doctors"
+          "doctors",
+          "tags"
         ]
       },
       "ReportStockHold": {
@@ -53374,7 +53411,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Super Admin only: every patient chat with every doctor, newest first. Read only.",
+        "summary": "Super Admin only: every patient chat with every doctor, newest first.",
         "parameters": [
           {
             "schema": {
@@ -53415,6 +53452,18 @@
             },
             "required": false,
             "name": "doctorId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Tag key from the overview: chats of patients with an appointment that has this tag"
+            },
+            "required": false,
+            "description": "Tag key from the overview: chats of patients with an appointment that has this tag",
+            "name": "tag",
             "in": "query"
           },
           {
@@ -53522,7 +53571,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Super Admin only: messages of one chat, oldest first (50 per page; ?before= for older). Read only: does not mark anything read for the doctor. Opening a chat is written to the audit log.",
+        "summary": "Super Admin only: messages of one chat, oldest first (50 per page; ?before= for older). Does not mark anything read for the doctor; messages carry fromAdmin and mine. Opening a chat is written to the audit log.",
         "parameters": [
           {
             "schema": {
@@ -53568,6 +53617,98 @@
                         "items",
                         "hasMore"
                       ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin chats"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Super Admin only: reply in a patient chat. The patient sees it from the doctor and gets a push notification; the doctor sees it marked as sent by the Super Admin. Written to the audit log. Send text in \"body\" and/or one PDF, photo (JPG, PNG, WebP) or voice note (M4A, AAC, MP3, WebM, OGG) up to 10 MB in \"file\" (multipart).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChatMessage"
                     }
                   },
                   "required": [

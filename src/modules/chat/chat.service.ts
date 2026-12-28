@@ -36,7 +36,11 @@ interface MessageRow {
   meetingStatus: string | null;
   deletedAt: Date | null;
   replyDeletedAt: Date | null;
+  staffId: string | null;
+  fromAdmin: boolean | null;
 }
+
+export type MessageViewer = 'patient' | 'doctor' | { adminId: string };
 
 export type MessageKind = 'record_upload' | 'meeting';
 
@@ -48,9 +52,11 @@ const MESSAGE_SELECT = `SELECT m.id, m.sender, m.body, m.file_name AS "fileName"
   m.file_size AS "fileSize", m.duration_ms AS "durationMs", m.created_at AS "createdAt", r.id AS "replyId", r.sender AS "replySender",
   LEFT(r.body, 200) AS "replyBody", r.file_name AS "replyFileName", r.file_type AS "replyFileType",
   m.treatment_plan_id AS "planId", m.kind AS "kind", mt.id AS "meetingId", mt.starts_at AS "meetingStartsAt",
-  mt.ends_at AS "meetingEndsAt", mt.status AS "meetingStatus", m.deleted_at AS "deletedAt", r.deleted_at AS "replyDeletedAt"
+  mt.ends_at AS "meetingEndsAt", mt.status AS "meetingStatus", m.deleted_at AS "deletedAt", r.deleted_at AS "replyDeletedAt",
+  m.sender_staff_id AS "staffId", COALESCE(sp.role::text = 'super_admin', false) AS "fromAdmin"
   FROM chat_messages m LEFT JOIN chat_messages r ON r.id = m.reply_to_id
-  LEFT JOIN chat_meetings mt ON mt.id = m.meeting_id`;
+  LEFT JOIN chat_meetings mt ON mt.id = m.meeting_id
+  LEFT JOIN staff_profiles sp ON sp.id = m.sender_staff_id`;
 
 export function meetingWindow(startsAt: Date, endsAt: Date) {
   return {
@@ -85,7 +91,13 @@ const deletedMessage = (m: MessageRow) => ({
   createdAt: m.createdAt.toISOString(),
 });
 
-const toMessage = (m: MessageRow) => (m.deletedAt ? deletedMessage(m) : visibleMessage(m));
+function toMessage(m: MessageRow, viewer: MessageViewer = 'patient') {
+  const message = m.deletedAt ? deletedMessage(m) : visibleMessage(m);
+  if (viewer === 'patient') return message;
+  const fromAdmin = Boolean(m.fromAdmin);
+  if (viewer === 'doctor') return { ...message, fromAdmin };
+  return { ...message, fromAdmin, mine: m.staffId === viewer.adminId };
+}
 
 const visibleMessage = (m: MessageRow) => ({
   id: m.id,
@@ -126,7 +138,12 @@ export interface ChatOrganizeInput {
   unread?: boolean;
 }
 
-async function messages(conversationId: string, before?: string, after?: Date | null) {
+async function messages(
+  conversationId: string,
+  before?: string,
+  after?: Date | null,
+  viewer: MessageViewer = 'patient',
+) {
   const params: unknown[] = [conversationId];
   let where = 'm.conversation_id = $1';
   if (after) {
@@ -142,7 +159,10 @@ async function messages(conversationId: string, before?: string, after?: Date | 
     params,
   )) as MessageRow[];
   return {
-    items: rows.slice(0, PAGE_SIZE).reverse().map(toMessage),
+    items: rows
+      .slice(0, PAGE_SIZE)
+      .reverse()
+      .map((m) => toMessage(m, viewer)),
     hasMore: rows.length > PAGE_SIZE,
   };
 }
@@ -399,7 +419,7 @@ export const patientChat = {
         ORDER BY m.created_at DESC LIMIT 200`,
       [patientId, doctorId],
     )) as MessageRow[];
-    return rows.map(toMessage);
+    return rows.map((m) => toMessage(m));
   },
 
   async savePushToken(patientId: string, sessionId: string, token: string, platform: string | null) {
@@ -547,7 +567,7 @@ export const doctorChat = {
         [conversation.id],
       );
     }
-    return messages(conversation.id, before, conversation.clearedAt);
+    return messages(conversation.id, before, conversation.clearedAt, 'doctor');
   },
 
   async send(
@@ -636,6 +656,7 @@ export interface AdminChatQuery {
   pageSize: number;
   search?: string;
   doctorId?: string;
+  tag?: string;
   status: 'all' | 'awaiting_reply';
 }
 
@@ -657,6 +678,12 @@ interface AdminConversationRow {
 }
 
 const AWAITING_REPLY = `c.last_message_sender = 'patient'`;
+
+const tagNameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+const TAGGED_PATIENT = (param: string) => `EXISTS (
+  SELECT 1 FROM appointment_tag_links tl JOIN appointment_tags t ON t.id = tl.tag_id AND t.deleted_at IS NULL
+   WHERE tl.patient_id = c.patient_id AND tl.deleted_at IS NULL AND t.name_key = ${param})`;
 
 async function adminConversation(conversationId: string) {
   const [row] = (await AppDataSource.query(
@@ -693,11 +720,22 @@ export const adminChat = {
       conversations: number;
       awaitingReply: number;
     }[];
+    const tags = (await AppDataSource.query(
+      `SELECT t.name_key AS key, MIN(t.name) AS name, MIN(t.color) AS color,
+              COUNT(DISTINCT c.id)::int AS conversations
+         FROM chat_conversations c JOIN patients p ON p.id = c.patient_id AND p.deleted_at IS NULL
+         JOIN appointment_tag_links tl ON tl.patient_id = c.patient_id AND tl.deleted_at IS NULL
+         JOIN appointment_tags t ON t.id = tl.tag_id AND t.deleted_at IS NULL
+        WHERE c.last_message_at IS NOT NULL
+        GROUP BY t.name_key
+        ORDER BY MIN(t.name)`,
+    )) as { key: string; name: string; color: string; conversations: number }[];
     return {
       conversations: totals?.conversations ?? 0,
       awaitingReply: totals?.awaitingReply ?? 0,
       patients: totals?.patients ?? 0,
       doctors,
+      tags,
     };
   },
 
@@ -709,6 +747,10 @@ export const adminChat = {
       where.push(`c.doctor_id = $${params.length}`);
     }
     if (query.status === 'awaiting_reply') where.push(AWAITING_REPLY);
+    if (query.tag) {
+      params.push(tagNameKey(query.tag));
+      where.push(TAGGED_PATIENT(`$${params.length}`));
+    }
     const term = query.search?.trim();
     if (term) {
       params.push(`%${escapeLike(term)}%`);
@@ -759,7 +801,42 @@ export const adminChat = {
         entity: 'chat_conversation',
         entityId: conversation.id,
       });
-    return messages(conversation.id, before);
+    return messages(conversation.id, before, null, { adminId: actor.userId });
+  },
+
+  async send(
+    actor: Actor,
+    conversationId: string,
+    body: string | null,
+    file?: Express.Multer.File,
+    replyToId: string | null = null,
+    durationMs: number | null = null,
+  ) {
+    const [conversation] = (await AppDataSource.query(
+      `SELECT c.id, c.patient_id AS "patientId", c.doctor_id AS "doctorId", d.branch_id AS "branchId"
+         FROM chat_conversations c JOIN doctors d ON d.id = c.doctor_id WHERE c.id = $1`,
+      [conversationId],
+    )) as { id: string; patientId: string; doctorId: string; branchId: string | null }[];
+    if (!conversation) throw AppError.notFound('Conversation');
+    const message = await send(conversation.id, 'doctor', actor.userId, body, file, replyToId, durationMs);
+    await auditService.record({
+      actor,
+      branchId: conversation.branchId,
+      action: 'create',
+      entity: 'chat_message',
+      entityId: message.id,
+      after: { conversationId: conversation.id, body: message.body, fileName: message.file?.name ?? null },
+    });
+    await realtime.publish('patient', conversation.patientId, 'message', { doctorId: conversation.doctorId });
+    await realtime.publish('doctor', conversation.doctorId, 'message', { conversationId: conversation.id });
+    await notifyPatient(
+      conversation.patientId,
+      conversation.doctorId,
+      file?.mimetype.startsWith('audio/')
+        ? 'Sent you a voice message.'
+        : 'You have a new message from your doctor.',
+    );
+    return { ...message, fromAdmin: true, mine: true };
   },
 
   async fileUrl(conversationId: string, messageId: string) {
