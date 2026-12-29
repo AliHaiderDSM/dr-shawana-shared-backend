@@ -27,6 +27,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 - Migration `AskDoctorRequests`: request category `ask_doctor`, and `branches.doctor_questions` (one branch at most, partial unique index); the migration turns it on for the branch with code `DRS`. `PATCH /admin/branches/:id` `doctorQuestions: true` moves it to that branch (409 for a non-clinic branch).
 - `POST /patient/requests` with `category: ask_doctor` goes to that branch (422 when none is set), not the patient's home branch. Staff see an `ask_doctor` request only in that branch or as Super Admin, also when they work across branches (list, detail, update; others get 404). Test: `patient-app.test.ts`.
 
+## Audit log page (2026-12-29)
+
+- `GET /admin/audit-logs` (Super Admin): every audit_logs entry with the staff member, role, branch, IP, saved before/after values and a `label` (number or name of the record). Filters: `tab` (all, chats, appointments, clinical, sales, inventory, finance, people, other), `entity`, `action`, `actorId`, `branchId`, `from`/`to` (Pakistan dates), `search` (record id, number or name); sort `createdAt`.
+- `GET /admin/audit-logs/filters`: the records, actions and staff found in the log.
+- New platform permission module `auditLogs` (Super Admin only). Test: `audit.test.ts`.
+
 ## Appointments report across branches for Accountant and Payments & Sales (2026-12-29)
 
 - `GET /branch/reports/appointments`: Accountant and Payments & Sales see every branch by default and may pass `?branchId=` (as Super Admin). Branch Admin stays on their branch. Test: `reports.test.ts`.
