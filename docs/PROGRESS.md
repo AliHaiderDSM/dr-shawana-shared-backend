@@ -22,10 +22,18 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## posSoft previous prescriptions import (2026-12-29)
+
+- `npm run import:possoft-previous-prescriptions -- --file <dump.sql> [--dry-run]` (`import-previous-prescriptions.ts`): brings across posSoft's old "Previous Prescription" form (`prescriptions_previous`, about 540 active rows from Oct 2025 to Jan 2026), which the earlier imports never read. Rows become prescriptions with `templateVersion: previous` and items per ticked checkbox. Insert only, one transaction, idempotent; doctors and patients are matched, never created. Details in `docs/POSSOFT_IMPORT.md`. Test: `possoft-previous-prescriptions.test.ts`.
+
 ## Ask Dr. Shawana requests (2026-12-28)
 
 - Migration `AskDoctorRequests`: request category `ask_doctor`, and `branches.doctor_questions` (one branch at most, partial unique index); the migration turns it on for the branch with code `DRS`. `PATCH /admin/branches/:id` `doctorQuestions: true` moves it to that branch (409 for a non-clinic branch).
 - `POST /patient/requests` with `category: ask_doctor` goes to that branch (422 when none is set), not the patient's home branch. Staff see an `ask_doctor` request only in that branch or as Super Admin, also when they work across branches (list, detail, update; others get 404). Test: `patient-app.test.ts`.
+
+## Follow-ups: treatment filter takes Referred to specialist (2026-12-29)
+
+- `GET /branch/prescriptions/follow-ups?treatment=referred_to_specialist` (Super Admin): patients whose latest Clinical Remarks tick Referred to specialist. Other "Other" plan items are still refused. Test: `prescriptions.test.ts`.
 
 ## Appointment report Entered By; follow-ups by last visit type (2026-12-29)
 

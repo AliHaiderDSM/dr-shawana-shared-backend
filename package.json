@@ -48,6 +48,7 @@
     "record:sale-doctors": "ts-node scripts/record-sale-doctors.ts",
     "fix:doctor-branches": "ts-node scripts/fix-doctor-branches.ts",
     "import:possoft-clinical-extra": "ts-node scripts/import-possoft-clinical-extra.ts",
+    "import:possoft-previous-prescriptions": "ts-node scripts/import-possoft-previous-prescriptions.ts",
     "import:possoft-history": "ts-node scripts/import-possoft-history.ts",
     "fix:clinical-branches": "ts-node scripts/fix-clinical-branches.ts",
     "fix:duplicate-doctors": "ts-node scripts/fix-duplicate-doctors.ts",
