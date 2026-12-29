@@ -10473,6 +10473,13 @@
                     "null"
                   ]
                 },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The patient message (when sent) or the reply given with this update"
+                },
                 "byPatient": {
                   "type": "boolean"
                 },
@@ -10486,6 +10493,7 @@
               "required": [
                 "status",
                 "note",
+                "message",
                 "byPatient",
                 "at"
               ]

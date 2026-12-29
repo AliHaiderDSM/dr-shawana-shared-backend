@@ -143,6 +143,10 @@ const appAccessSchema = registry.register(
 const historyEntry = z.object({
   status: z.enum(PATIENT_REQUEST_STATUSES),
   note: z.string().nullable(),
+  message: z
+    .string()
+    .nullable()
+    .openapi({ description: 'The patient message (when sent) or the reply given with this update' }),
   byPatient: z.boolean(),
   by: z.string().optional(),
   at: z.string(),

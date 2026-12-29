@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Patient requests: reply push and message history (2026-12-29)
+
+- Migration `RequestEventMessage`: `patient_request_events.message` (text). Backfilled with the patient message on `submitted` steps and the current reply on the step that saved it.
+- Each history step returns `message`. A new reply pushes the patient app (`type: request`, `requestId`); for `ask_doctor` it comes from Dr. Shawana Mufti. Test: `patient-app.test.ts`.
+
 ## posSoft previous prescriptions import (2026-12-29)
 
 - `npm run import:possoft-previous-prescriptions -- --file <dump.sql> [--dry-run]` (`import-previous-prescriptions.ts`): brings across posSoft's old "Previous Prescription" form (`prescriptions_previous`, about 540 active rows from Oct 2025 to Jan 2026), which the earlier imports never read. Rows become prescriptions with `templateVersion: previous` and items per ticked checkbox. Insert only, one transaction, idempotent; doctors and patients are matched, never created. Details in `docs/POSSOFT_IMPORT.md`. Test: `possoft-previous-prescriptions.test.ts`.

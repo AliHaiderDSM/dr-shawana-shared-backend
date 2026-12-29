@@ -580,9 +580,11 @@ describe('patient app', () => {
 
     const seen = await asPatient('get', `/patient/requests/${id}`);
     expect(seen.body.data).toMatchObject({ status: 'resolved', reply: 'Moved to Friday 11am.' });
-    expect(seen.body.data.history.map((h: { status: string }) => h.status)).toEqual([
-      'submitted',
-      'resolved',
+    expect(
+      seen.body.data.history.map((h: { status: string; message: string | null }) => [h.status, h.message]),
+    ).toEqual([
+      ['submitted', 'Please move my next visit to Friday.'],
+      ['resolved', 'Moved to Friday 11am.'],
     ]);
 
     const invalid = await asPatient('post', '/patient/requests').send({
@@ -661,17 +663,50 @@ describe('patient app', () => {
     expect((await staff('get', `/branch/patient-requests?branchId=${drsId}`, booker)).body.data).toEqual([]);
     expect((await staff('get', '/branch/badges', drsAdmin)).body.data.patientRequests).toBe(1);
 
-    const replied = await staff('patch', `/branch/patient-requests/${id}`, drsAdmin).send({
-      status: 'resolved',
-      reply: 'Yes, at night is fine.',
-    });
-    expect(replied.status).toBe(200);
+    await AppDataSource.query(
+      `INSERT INTO patient_push_tokens (patient_id, token, platform) VALUES ($1, 'ExponentPushToken[ask]', 'android')`,
+      [patientId],
+    );
+    const pushed = jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(async () => new Response('{}', { status: 200 }));
+    try {
+      const progress = await staff('patch', `/branch/patient-requests/${id}`, drsAdmin).send({
+        status: 'in_progress',
+      });
+      expect(progress.status).toBe(200);
+      expect(pushed).not.toHaveBeenCalled();
+      const replied = await staff('patch', `/branch/patient-requests/${id}`, drsAdmin).send({
+        status: 'resolved',
+        reply: 'Yes, at night is fine.',
+      });
+      expect(replied.status).toBe(200);
+      expect(pushed).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(pushed.mock.calls[0]![1]?.body))[0]).toMatchObject({
+        to: 'ExponentPushToken[ask]',
+        title: 'Dr. Shawana Mufti',
+        body: 'Replied to your concern.',
+        data: { type: 'request', requestId: id },
+      });
+    } finally {
+      pushed.mockRestore();
+    }
     const byOwner = await staff('patch', `/branch/patient-requests/${id}?branchId=`, superAdmin).send({
       status: 'resolved',
       reply: 'Dr. Shawana will see you on Monday.',
     });
     expect(byOwner.status).toBe(200);
     expect(byOwner.body.data).toMatchObject({ reply: 'Dr. Shawana will see you on Monday.' });
+    const trail = (await asPatient('get', `/patient/requests/${id}`)).body.data.history as {
+      status: string;
+      message: string | null;
+    }[];
+    expect(trail.map((h) => [h.status, h.message])).toEqual([
+      ['submitted', 'Can I take my HRT patch at night instead of morning?'],
+      ['in_progress', null],
+      ['resolved', 'Yes, at night is fine.'],
+      ['resolved', 'Dr. Shawana will see you on Monday.'],
+    ]);
     expect((await staff('get', `/branch/patient-requests/${id}?branchId=`, superAdmin)).status).toBe(200);
     expect(
       (await staff('patch', `/branch/patient-requests/${id}`, booker).send({ status: 'closed' })).status,

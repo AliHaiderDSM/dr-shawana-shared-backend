@@ -2,6 +2,7 @@ import { AppDataSource } from '../../database/data-source';
 import { withTransaction } from '../../database/transaction';
 import { type Actor } from '../../lib/actor';
 import { AppError } from '../../lib/errors';
+import { sendExpoPush } from '../../lib/push';
 import { auditService } from '../audit/audit.service';
 import { nextSequence } from '../sequences/sequences';
 
@@ -56,6 +57,7 @@ interface Row {
 interface EventRow {
   status: PatientRequestStatus;
   note: string | null;
+  message: string | null;
   byPatient: boolean;
   actorName: string | null;
   createdAt: Date;
@@ -75,7 +77,7 @@ const SELECT = `
 
 async function eventsOf(requestId: string) {
   return (await AppDataSource.query(
-    `SELECT e.status, e.note, e.by_patient AS "byPatient",
+    `SELECT e.status, e.note, e.message, e.by_patient AS "byPatient",
             NULLIF(TRIM(CONCAT(s.first_name, ' ', s.last_name)), '') AS "actorName", e.created_at AS "createdAt"
        FROM patient_request_events e
        LEFT JOIN staff_profiles s ON s.id = e.actor_id AND e.by_patient = false
@@ -103,6 +105,7 @@ function toPatientDto(r: Row, events?: EventRow[]) {
           history: events.map((e) => ({
             status: e.status,
             note: e.byPatient ? null : e.note,
+            message: e.message,
             byPatient: e.byPatient,
             at: e.createdAt.toISOString(),
           })),
@@ -131,6 +134,7 @@ function toStaffDto(r: Row, events?: EventRow[]) {
           history: events.map((e) => ({
             status: e.status,
             note: e.note,
+            message: e.message,
             byPatient: e.byPatient,
             by: e.byPatient ? 'Patient' : (e.actorName ?? 'Staff'),
             at: e.createdAt.toISOString(),
@@ -152,6 +156,23 @@ async function homeBranchOf(patientId: string) {
   if (!row?.branchId)
     throw AppError.badRequest('Your clinic branch could not be found. Please call the clinic.');
   return row.branchId;
+}
+
+async function notifyReply(patientId: string, requestId: string, category: PatientRequestCategory) {
+  const tokens = (await AppDataSource.query(`SELECT token FROM patient_push_tokens WHERE patient_id = $1`, [
+    patientId,
+  ])) as { token: string }[];
+  const askDoctor = category === 'ask_doctor';
+  const gone = await sendExpoPush(
+    tokens.map((t) => t.token),
+    {
+      title: askDoctor ? 'Dr. Shawana Mufti' : 'DSM Clinic',
+      body: askDoctor ? 'Replied to your concern.' : 'Replied to your request.',
+      data: { type: 'request', requestId },
+    },
+  );
+  if (gone.length)
+    await AppDataSource.query(`DELETE FROM patient_push_tokens WHERE token = ANY($1::text[])`, [gone]);
 }
 
 export interface RequestViewer {
@@ -214,8 +235,8 @@ export const patientRequestsService = {
         [branchId, patientId, requestNo, input.category, input.subject, input.message],
       )) as { id: string }[];
       await em.query(
-        `INSERT INTO patient_request_events (request_id, status, by_patient) VALUES ($1, 'submitted', true)`,
-        [created!.id],
+        `INSERT INTO patient_request_events (request_id, status, message, by_patient) VALUES ($1, 'submitted', $2, true)`,
+        [created!.id, input.message],
       );
       return created!.id;
     });
@@ -320,9 +341,15 @@ export const patientRequestsService = {
         replyChanged ? [id, status, actor.userId, input.reply ?? null] : [id, status, actor.userId],
       );
       await em.query(
-        `INSERT INTO patient_request_events (request_id, status, note, by_patient, actor_id)
-         VALUES ($1, $2, $3, false, $4)`,
-        [id, status, input.note ?? (replyChanged ? 'Management replied' : null), actor.userId],
+        `INSERT INTO patient_request_events (request_id, status, note, message, by_patient, actor_id)
+         VALUES ($1, $2, $3, $4, false, $5)`,
+        [
+          id,
+          status,
+          input.note ?? (replyChanged ? 'Management replied' : null),
+          replyChanged ? (input.reply ?? null) : null,
+          actor.userId,
+        ],
       );
       await auditService.record(
         {
@@ -337,6 +364,7 @@ export const patientRequestsService = {
         em,
       );
     });
+    if (replyChanged && input.reply) await notifyReply(before.patient.id, id, before.category);
     return this.get(viewer, branchId, id);
   },
 
