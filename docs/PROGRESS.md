@@ -29,7 +29,7 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ## Patient Requests category filter (2026-12-28)
 
-- `GET /branch/patient-requests` takes `category` (one request category, `ask_doctor` too; 400 for an unknown one). An empty `branchId=` is accepted and means every branch the viewer may see (the dashboard sends it so the selected branch is not added). Test in `patient-app.test.ts`.
+- `GET /branch/patient-requests` takes `category` (one request category, `ask_doctor` too; 400 for an unknown one). An empty `branchId=` is accepted and means every branch the viewer may see (the dashboard sends it so the selected branch is not added). The Super Admin opens and replies to Ask Dr. Shawana requests with it. Test in `patient-app.test.ts`.
 
 ## Follow-up Patients: All patients by appointment date (2026-12-28)
 

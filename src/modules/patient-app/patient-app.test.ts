@@ -666,6 +666,13 @@ describe('patient app', () => {
       reply: 'Yes, at night is fine.',
     });
     expect(replied.status).toBe(200);
+    const byOwner = await staff('patch', `/branch/patient-requests/${id}?branchId=`, superAdmin).send({
+      status: 'resolved',
+      reply: 'Dr. Shawana will see you on Monday.',
+    });
+    expect(byOwner.status).toBe(200);
+    expect(byOwner.body.data).toMatchObject({ reply: 'Dr. Shawana will see you on Monday.' });
+    expect((await staff('get', `/branch/patient-requests/${id}?branchId=`, superAdmin)).status).toBe(200);
     expect(
       (await staff('patch', `/branch/patient-requests/${id}`, booker).send({ status: 'closed' })).status,
     ).toBe(404);
