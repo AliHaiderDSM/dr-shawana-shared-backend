@@ -47721,12 +47721,13 @@
                 "continue_glp1",
                 "continue_bhrt",
                 "stop_therapy",
-                "change_formulation"
+                "change_formulation",
+                "referred_to_specialist"
               ],
-              "description": "Super admin only: treatment plan (therapies only) in the latest Clinical Remarks of the patient in the branch"
+              "description": "Super admin only: treatment plan (therapies, or referred to specialist) in the latest Clinical Remarks of the patient in the branch"
             },
             "required": false,
-            "description": "Super admin only: treatment plan (therapies only) in the latest Clinical Remarks of the patient in the branch",
+            "description": "Super admin only: treatment plan (therapies, or referred to specialist) in the latest Clinical Remarks of the patient in the branch",
             "name": "treatment",
             "in": "query"
           },

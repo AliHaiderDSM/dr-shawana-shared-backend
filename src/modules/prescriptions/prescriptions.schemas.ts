@@ -192,7 +192,10 @@ export const followUpListQuerySchema = listQuerySchema(
   complaint: clinicalFilter(COMPLAINTS, 'complaint'),
   adherence: clinicalFilter(TREATMENT_ADHERENCE, 'treatment adherence'),
   progress: clinicalFilter(CLINICAL_PROGRESS, 'clinical progress'),
-  treatment: clinicalFilter(THERAPY_PLAN, 'treatment plan (therapies only)'),
+  treatment: clinicalFilter(
+    [...THERAPY_PLAN, 'referred_to_specialist'],
+    'treatment plan (therapies, or referred to specialist)',
+  ),
   followup: z.enum(FOLLOW_UP_DATE_FILTERS).default('with_date').openapi({
     description:
       'with_date (default): only patients whose latest prescription has a follow up date; no_date: only those without one; all: both. Patients without a prescription are not affected by with_date',

@@ -454,7 +454,7 @@ describe('prescriptions', () => {
             diagnoses: ['pcos'],
             complaints: ['gsm', 'mood'],
             clinicalStatus: ['fully_adherent', 'improved'],
-            treatmentPlan: ['start_ert', 'labs_ordered'],
+            treatmentPlan: ['start_ert', 'labs_ordered', 'referred_to_specialist'],
           }),
         ],
       );
@@ -486,6 +486,7 @@ describe('prescriptions', () => {
       expect(await followUps(superAdmin, `${lahore}&menopauseStage=other_diagnoses`)).toHaveLength(0);
       expect(await followUps(superAdmin, `${lahore}&progress=deteriorated`)).toHaveLength(0);
       expect(await followUps(superAdmin, '?complaint=gsm')).toHaveLength(1);
+      expect(await followUps(superAdmin, `${lahore}&treatment=referred_to_specialist`)).toHaveLength(1);
       expect(
         (await api('get', `/branch/prescriptions/follow-ups${lahore}&treatment=labs_ordered`, superAdmin))
           .status,
