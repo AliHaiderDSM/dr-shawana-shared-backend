@@ -176,6 +176,26 @@ async function getCatalogItem(branchId: string, id: string, manager?: EntityMana
   return item;
 }
 
+type SavedItem = Pick<PrescriptionItemInput, 'catalogItemId' | 'dose' | 'instructions'>;
+
+function doctorItems(
+  actor: Actor,
+  inputs: PrescriptionItemInput[],
+  saved: SavedItem[],
+): PrescriptionItemInput[] {
+  if (actor.role !== 'doctor') return inputs;
+  const savedOf = new Map(saved.filter((i) => i.catalogItemId).map((i) => [i.catalogItemId, i]));
+  return inputs.map((input) => {
+    if (!input.catalogItemId) return input;
+    const kept = savedOf.get(input.catalogItemId);
+    return {
+      catalogItemId: input.catalogItemId,
+      optional: input.optional,
+      ...(kept ? { dose: kept.dose ?? null, instructions: kept.instructions ?? null } : {}),
+    };
+  });
+}
+
 async function resolveItems(branchId: string, inputs: PrescriptionItemInput[], manager: EntityManager) {
   const ids = inputs.map((i) => i.catalogItemId).filter((id): id is string => Boolean(id));
   const found = await catalog.findByIds(branchId, ids, manager);
@@ -709,7 +729,7 @@ export const prescriptionsService = {
         },
         em,
       );
-      await insertItems(em, actor, viewer.branchId, rx.id, input.items);
+      await insertItems(em, actor, viewer.branchId, rx.id, doctorItems(actor, input.items, []));
       const dto = toPrescriptionDto(await getPrescription(viewer, rx.id, em));
       await auditService.record(
         {
@@ -741,8 +761,13 @@ export const prescriptionsService = {
         assertFollowupAfter(fields.date ?? rx.date, fields.followupDate ?? rx.followupDate);
       }
       if (newItems) {
+        const saved = (rx.items ?? []).map((i) => ({
+          catalogItemId: i.catalogItemId ?? undefined,
+          dose: i.dose,
+          instructions: i.instructions,
+        }));
         for (const old of rx.items ?? []) await items.softDelete(old, actor.userId, em);
-        await insertItems(em, actor, viewer.branchId, id, newItems);
+        await insertItems(em, actor, viewer.branchId, id, doctorItems(actor, newItems, saved));
       }
       const followupMoved = fields.followupDate !== undefined && fields.followupDate !== rx.followupDate;
       Object.assign(rx, fields, { updatedBy: actor.userId });

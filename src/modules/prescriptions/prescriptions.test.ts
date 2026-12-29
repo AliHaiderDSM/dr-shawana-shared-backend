@@ -132,7 +132,7 @@ describe('prescriptions', () => {
   });
 
   describe('writing prescriptions', () => {
-    it('copies catalog items and allows overrides and custom items', async () => {
+    it('copies catalog items, keeps the catalog dose for doctors and allows custom items', async () => {
       const res = await api('post', '/branch/prescriptions', doctorUser).send({
         consultationId,
         date: '2026-09-01',
@@ -164,9 +164,34 @@ describe('prescriptions', () => {
         'Sunscreen SPF 50',
       ]);
       expect(res.body.data.items[0].optional).toBe(true);
-      expect(res.body.data.items[1].dose).toBe('Elemental 120mg at bedtime');
+      expect(res.body.data.items[1].dose).toBe(item('pres_magnesium').defaultDose ?? null);
+      expect(res.body.data.items[1].dose).not.toBe('Elemental 120mg at bedtime');
       expect(res.body.data.items[2].instructions).toContain('mid-thigh');
       expect(res.body.data.items[3]).toMatchObject({ catalogItemId: null, groupName: 'Other' });
+
+      const byAdmin = await api('post', '/branch/prescriptions', admin).send({
+        consultationId,
+        diagnosis: 'Admin override',
+        followupDate: '2026-10-01',
+        items: [{ catalogItemId: item('pres_magnesium').id, dose: 'Elemental 120mg at bedtime' }],
+      });
+      expect(byAdmin.status).toBe(201);
+      expect(byAdmin.body.data.items[0].dose).toBe('Elemental 120mg at bedtime');
+      const doctorEdit = await api('patch', `/branch/prescriptions/${byAdmin.body.data.id}`, doctorUser).send(
+        {
+          items: [
+            {
+              catalogItemId: item('pres_magnesium').id,
+              dose: 'Changed by doctor',
+              instructions: 'Changed too',
+            },
+          ],
+        },
+      );
+      expect(doctorEdit.status).toBe(200);
+      expect(doctorEdit.body.data.items[0]).toMatchObject({ dose: 'Elemental 120mg at bedtime' });
+      expect(doctorEdit.body.data.items[0].instructions).not.toBe('Changed too');
+      await api('delete', `/branch/prescriptions/${byAdmin.body.data.id}`, admin);
     });
 
     it('dates a prescription of a consultation on the visit day when no date is sent', async () => {
