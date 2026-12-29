@@ -129,6 +129,14 @@ mount(
   doctorSalesQuerySchema,
   reportsService.doctorSales,
 );
+reportsRouter.get(
+  '/branch/reports/doctor-sales/filters',
+  ...scoped,
+  requireRole('branch_admin', 'accountant', 'doctor'),
+  async (req, res) => {
+    sendOk(res, await reportsService.doctorSaleFilters(req.branchId ?? null));
+  },
+);
 mount(
   'patient-history',
   requirePermission('consultations.view'),

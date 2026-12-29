@@ -19,7 +19,7 @@ describe('accounts, expenses, reports and dashboard', () => {
       .set(bearer(owner));
   const catalog = (path: string, body: object) => owned('post', path).send(body);
   let accountant: { id: string };
-  let frontDesk: { id: string };
+  let frontDesk: { id: string; firstName: string; lastName: string };
   let doctorUser: { id: string };
   let islamabadAdmin: { id: string };
   let superAdmin: { id: string };
@@ -470,7 +470,18 @@ describe('accounts, expenses, reports and dashboard', () => {
         total: '2000.00',
         commissionPercent: '4.00',
         commission: '80.00',
+        enteredBy: `${frontDesk.firstName} ${frontDesk.lastName}`,
       });
+      const byEntry = await report('doctor-sales', doctorUser, `createdBy=${frontDesk.id}`);
+      expect(byEntry.body.data.rows).toHaveLength(doctorSales.body.data.rows.length);
+      const byOther = await report('doctor-sales', doctorUser, `createdBy=${doctorUser.id}`);
+      expect(byOther.body.data.rows).toHaveLength(0);
+      const entryFilters = await api('get', '/branch/reports/doctor-sales/filters', doctorUser);
+      expect(entryFilters.status).toBe(200);
+      expect(entryFilters.body.data.staff).toEqual([
+        { id: frontDesk.id, name: `${frontDesk.firstName} ${frontDesk.lastName}` },
+      ]);
+      expect((await api('get', '/branch/reports/doctor-sales/filters', frontDesk)).status).toBe(403);
       expect((await report('doctor-sales', frontDesk)).status).toBe(403);
 
       const history = await report('patient-history', admin);

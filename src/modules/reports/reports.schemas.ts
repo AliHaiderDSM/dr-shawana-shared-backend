@@ -78,6 +78,7 @@ export const doctorSalesQuerySchema = z.object({
     .openapi({ description: '`none` lists the sales that count for no doctor' }),
   productId: z.uuid().optional(),
   saleType: z.enum(SALE_TYPES).optional(),
+  createdBy: z.uuid().optional().openapi({ description: 'Staff who entered the sale' }),
 });
 
 export const patientHistoryQuerySchema = z.object({
@@ -298,6 +299,26 @@ registry.registerPath({
               staff: z.array(filterOptionSchema),
             }),
           ),
+        ),
+      ),
+    },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/reports/doctor-sales/filters',
+  summary:
+    'Staff who entered sales, to filter the doctor sale report by (Branch Admin, Accountant, Doctor and Super Admin). Without branchId: every branch.',
+  request: { query: z.object({ branchId: z.uuid().optional() }) },
+  responses: {
+    200: {
+      description: 'Filter values',
+      ...jsonContent(
+        dataEnvelope(
+          registry.register('DoctorSaleFilters', z.object({ staff: z.array(filterOptionSchema) })),
         ),
       ),
     },

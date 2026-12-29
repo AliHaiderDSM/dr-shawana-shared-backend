@@ -603,6 +603,17 @@ export const reportsService = {
     return { products, accounts: accounts.map((a) => ({ id: a.id, name: a.accountName })), staff };
   },
 
+  async doctorSaleFilters(branchId: string | null) {
+    const staff = await query(
+      `SELECT sp.id, trim(concat_ws(' ', sp.first_name, sp.last_name)) AS name FROM staff_profiles sp
+        WHERE EXISTS (SELECT 1 FROM sales s WHERE s.created_by = sp.id AND s.deleted_at IS NULL
+                        AND ($1::uuid IS NULL OR s.branch_id = $1::uuid))
+        ORDER BY 2`,
+      [branchId],
+    );
+    return { staff };
+  },
+
   async appointmentPaymentFilters(branchId: string | null) {
     const [doctors, accounts] = await Promise.all([
       query(
@@ -1016,7 +1027,8 @@ export const reportsService = {
       .period('s.date', q)
       .when(scope.doctorId, 'd.id = ?', scope.doctorId)
       .when(!none && q.doctorId, 'd.id = ?', q.doctorId)
-      .when(q.saleType, 's.sale_type = ?', q.saleType);
+      .when(q.saleType, 's.sale_type = ?', q.saleType)
+      .when(q.createdBy, 's.created_by = ?', q.createdBy);
     if (none) f.add('d.id IS NULL');
     const productParam = f.params.length + 1;
     const rows = await query(
@@ -1026,7 +1038,8 @@ export const reportsService = {
               s.invoice_no AS "invoiceNo", to_char(s.date, 'YYYY-MM-DD') AS date, p.name AS patient, p.phone,
               s.sale_type::text AS "saleType",
               SUM(si.qty)::numeric(12,3)::text AS qty, s.discount_amount::text AS discount, s.total::text AS total,
-              COALESCE(ROUND((s.total - s.delivery_charge) * ${DOCTOR_COMMISSION} / 100, 2), 0)::numeric(12,2)::text AS commission
+              COALESCE(ROUND((s.total - s.delivery_charge) * ${DOCTOR_COMMISSION} / 100, 2), 0)::numeric(12,2)::text AS commission,
+              NULLIF(trim(concat_ws(' ', sp.first_name, sp.last_name)), '') AS "enteredBy"
          FROM sales s
          ${none ? 'LEFT JOIN' : 'JOIN'} doctors d
            ON d.deleted_at IS NULL AND ${soldByDoctor('s', 'd')}
@@ -1034,8 +1047,9 @@ export const reportsService = {
          JOIN sale_items si ON si.sale_id = s.id AND si.deleted_at IS NULL
           AND ($${productParam}::uuid IS NULL OR si.product_id IN (${productFamily(`$${productParam}`)}))
          JOIN branches b ON b.id = s.branch_id
+         LEFT JOIN staff_profiles sp ON sp.id = s.created_by
         ${f.where}
-        GROUP BY b.code, d.id, s.id, p.id
+        GROUP BY b.code, d.id, s.id, p.id, sp.id
         ORDER BY s.date DESC, s.invoice_seq DESC, d.display_name`,
       [...f.params, q.productId ?? null],
     );
@@ -1056,6 +1070,7 @@ export const reportsService = {
         { key: 'total', label: 'Total' },
         { key: 'commissionPercent', label: 'Commission %' },
         { key: 'commission', label: 'Commission' },
+        { key: 'enteredBy', label: 'Entered By' },
       ],
       rows,
       ['total', 'commission'],
