@@ -24,9 +24,11 @@ const activityAppointmentSchema = z.object({
   status: z.string(),
   visitType: z.string(),
   mode: z.string(),
+  branchId: z.uuid(),
   branchName: z.string(),
   branchCode: z.string(),
   doctor: z.string().nullable(),
+  received: z.string().openapi({ description: 'Money received for the appointment (sum of its payments)' }),
   consultationId: z.uuid().nullable(),
   category: z.enum(STORED_CONSULTATION_CATEGORIES).nullable(),
 });

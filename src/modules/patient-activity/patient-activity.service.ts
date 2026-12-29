@@ -15,9 +15,11 @@ interface AppointmentRow {
   status: string;
   visitType: string;
   mode: string;
+  branchId: string;
   branchName: string;
   branchCode: string;
   doctor: string | null;
+  received: string;
   consultationId: string | null;
   category: StoredConsultationCategory | null;
 }
@@ -69,7 +71,9 @@ export const patientActivityService = {
         `SELECT a.id, a.appointment_no AS "appointmentNo", a.repeat_no AS "repeatNo",
                 to_char(a.date, 'YYYY-MM-DD') AS date, a.time_from::text AS "timeFrom",
                 a.status::text AS status, a.visit_type::text AS "visitType", a.mode::text AS mode,
-                b.name AS "branchName", b.code AS "branchCode", d.display_name AS doctor,
+                a.branch_id AS "branchId", b.name AS "branchName", b.code AS "branchCode", d.display_name AS doctor,
+                (SELECT COALESCE(SUM(ap.amount), 0) FROM appointment_payments ap
+                  WHERE ap.appointment_id = a.id AND ap.deleted_at IS NULL)::numeric(12,2)::text AS received,
                 c.id AS "consultationId", c.category
            FROM appointments a
            JOIN branches b ON b.id = a.branch_id

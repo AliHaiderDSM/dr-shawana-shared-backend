@@ -16118,6 +16118,10 @@
                 "mode": {
                   "type": "string"
                 },
+                "branchId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
                 "branchName": {
                   "type": "string"
                 },
@@ -16129,6 +16133,10 @@
                     "string",
                     "null"
                   ]
+                },
+                "received": {
+                  "type": "string",
+                  "description": "Money received for the appointment (sum of its payments)"
                 },
                 "consultationId": {
                   "type": [
@@ -16168,9 +16176,11 @@
                 "status",
                 "visitType",
                 "mode",
+                "branchId",
                 "branchName",
                 "branchCode",
                 "doctor",
+                "received",
                 "consultationId",
                 "category"
               ]

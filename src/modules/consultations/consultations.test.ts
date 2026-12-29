@@ -531,6 +531,14 @@ describe('consultations and clinical records', () => {
         ),
       ).toBe(true);
       expect(activity.body.data.summary.categoryCounts.medical_professional).toBeGreaterThanOrEqual(1);
+      const [paid] = await AppDataSource.query(
+        `SELECT COALESCE(SUM(amount), 0)::numeric(12,2)::text AS received FROM appointment_payments
+          WHERE appointment_id = $1 AND deleted_at IS NULL`,
+        [newAppointmentId],
+      );
+      expect(
+        activity.body.data.appointments.find((a: { id: string }) => a.id === newAppointmentId),
+      ).toMatchObject({ branchId: lahoreId, received: paid.received });
 
       await AppDataSource.query(`UPDATE consultations SET category = 'serious' WHERE id = $1`, [
         consultationId,
