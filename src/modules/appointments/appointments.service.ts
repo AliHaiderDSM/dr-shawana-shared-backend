@@ -51,6 +51,7 @@ import {
   type UpdateAppointmentInput,
 } from './appointments.schemas';
 import { phoneLike } from '../patients/phone';
+import { ENTRY_KEY_SQL, ENTRY_NAME_SQL, entryKey, rawEntryKey } from './entry-names';
 
 export interface AppointmentFiles {
   medicalRecordFiles?: Express.Multer.File[];
@@ -94,22 +95,6 @@ function balanceOf(
     paymentStatus: status as 'paid' | 'partial' | 'unpaid',
   };
 }
-
-const ENTRY_NAME_SQL = `COALESCE(NULLIF(trim((SELECT sp.first_name || ' ' || sp.last_name FROM staff_profiles sp WHERE sp.id = a.created_by)), ''), a.entered_by_name)`;
-const SAME_PERSON: Record<string, string> = {
-  'amna rafiq': 'amna rafique',
-  ayesha: 'ayesha malik',
-};
-const RAW_ENTRY_KEY_SQL = `trim(regexp_replace(lower(${ENTRY_NAME_SQL}), '[^a-z0-9]+', ' ', 'g'))`;
-const ENTRY_KEY_SQL = `CASE ${RAW_ENTRY_KEY_SQL} ${Object.entries(SAME_PERSON)
-  .map(([alias, key]) => `WHEN '${alias}' THEN '${key}'`)
-  .join(' ')} ELSE ${RAW_ENTRY_KEY_SQL} END`;
-const rawEntryKey = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-const entryKey = (name: string) => SAME_PERSON[rawEntryKey(name)] ?? rawEntryKey(name);
 
 interface EntryName {
   name: string;

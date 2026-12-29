@@ -12,6 +12,7 @@ import { hasAllBranchAppointmentAccess } from '../../middleware/requireAllBranch
 import { requirePermission } from '../../middleware/requirePermission';
 import { requireRole } from '../../middleware/requireRole';
 import { validate, validQuery } from '../../middleware/validate';
+import { appointmentsService } from '../appointments/appointments.service';
 import { doctorsService } from '../doctors/doctors.service';
 import { dashboardService } from './dashboard.service';
 import {
@@ -124,6 +125,14 @@ mount(
   appointmentsReportQuerySchema,
   reportsService.appointments,
   scopedAllBranchAppointmentReport,
+);
+reportsRouter.get(
+  '/branch/reports/appointments/filters',
+  ...scopedAllBranchAppointmentReport,
+  requirePermission('appointments.view'),
+  async (req, res) => {
+    sendOk(res, { enteredBy: await appointmentsService.entryNames(req.branchId ?? null, false) });
+  },
 );
 mount(
   'appointment-payments',

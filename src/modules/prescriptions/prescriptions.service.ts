@@ -489,6 +489,7 @@ export const prescriptionsService = {
       where.push(`COALESCE(lv.date, l.date) >= ${add(query.visitFrom)}::date`);
     if (query.visitTo && !byAppointment)
       where.push(`COALESCE(lv.date, l.date) <= ${add(query.visitTo)}::date`);
+    if (query.lastVisitType) where.push(`lv.visit_type::text = ${add(query.lastVisitType)}`);
     if (query.appointmentFrom) where.push(`n.date >= ${add(query.appointmentFrom)}::date`);
     if (query.appointmentTo) where.push(`n.date <= ${add(query.appointmentTo)}::date`);
     if (query.appointment === 'booked') where.push("n.id IS NOT NULL AND n.status <> 'completed'");
@@ -527,9 +528,10 @@ export const prescriptionsService = {
                           WHERE a.patient_id = l.patient_id AND a.branch_id = l.branch_id AND a.deleted_at IS NULL
                             AND a.status <> 'cancelled' AND a.date > l.date
                           ORDER BY a.date, a.time_from LIMIT 1) n ON true
-      LEFT JOIN LATERAL (SELECT MAX(a.date) AS date FROM appointments a
+      LEFT JOIN LATERAL (SELECT a.date, a.visit_type FROM appointments a
                           WHERE a.patient_id = l.patient_id AND a.branch_id = l.branch_id AND a.deleted_at IS NULL
-                            AND a.status = 'completed' ${doctor ? `AND a.doctor_id = ${doctor}` : ''}) lv ON true
+                            AND a.status = 'completed' ${doctor ? `AND a.doctor_id = ${doctor}` : ''}
+                          ORDER BY a.date DESC, a.time_from DESC LIMIT 1) lv ON true
       ${
         byAppointment
           ? `LEFT JOIN LATERAL (SELECT a.id, a.date, a.time_from, a.status FROM appointments a

@@ -52,7 +52,7 @@ export const branchStockQuerySchema = z.object({
     .openapi({ description: 'A Super Admin Stock product matches the branch products made from it' }),
 });
 
-export const appointmentsReportQuerySchema = z.object({
+const appointmentFiltersSchema = z.object({
   ...base,
   status: z.enum(APPOINTMENT_STATUSES).optional(),
   patientId: z.uuid().optional(),
@@ -64,7 +64,19 @@ export const appointmentsReportQuerySchema = z.object({
   method: z.enum(PAYMENT_METHODS).optional(),
 });
 
-export const appointmentPaymentsReportQuerySchema = appointmentsReportQuerySchema.extend({
+export const appointmentsReportQuerySchema = appointmentFiltersSchema.extend({
+  enteredBy: z
+    .string()
+    .trim()
+    .min(1)
+    .max(150)
+    .optional()
+    .openapi({
+      description: 'Name of who entered the appointment (staff or posSoft), as listed by the filters',
+    }),
+});
+
+export const appointmentPaymentsReportQuerySchema = appointmentFiltersSchema.extend({
   accountSheetId: z.uuid().optional(),
 });
 
@@ -319,6 +331,26 @@ registry.registerPath({
       ...jsonContent(
         dataEnvelope(
           registry.register('DoctorSaleFilters', z.object({ staff: z.array(filterOptionSchema) })),
+        ),
+      ),
+    },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  ...docs,
+  method: 'get',
+  path: '/branch/reports/appointments/filters',
+  summary:
+    'Names of who entered appointments (staff and posSoft), to filter the appointment report by. Accountant, Payments & Sales and Super Admin without branchId: every branch.',
+  request: { query: z.object({ branchId: z.uuid().optional() }) },
+  responses: {
+    200: {
+      description: 'Filter values',
+      ...jsonContent(
+        dataEnvelope(
+          registry.register('AppointmentReportFilters', z.object({ enteredBy: z.array(z.string()) })),
         ),
       ),
     },

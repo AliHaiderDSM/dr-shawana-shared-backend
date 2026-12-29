@@ -23598,6 +23598,20 @@
           "staff"
         ]
       },
+      "AppointmentReportFilters": {
+        "type": "object",
+        "properties": {
+          "enteredBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "enteredBy"
+        ]
+      },
       "AppointmentPaymentFilters": {
         "type": "object",
         "properties": {
@@ -47779,6 +47793,20 @@
             "required": false,
             "description": "Husband's occupation, any case",
             "name": "husbandOccupation",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "followup"
+              ],
+              "description": "Type of the last visit (latest completed appointment): new or followup. Patients without one are left out"
+            },
+            "required": false,
+            "description": "Type of the last visit (latest completed appointment): new or followup. Patients without one are left out",
+            "name": "lastVisitType",
             "in": "query"
           },
           {
@@ -78100,6 +78128,18 @@
             "required": false,
             "name": "method",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150,
+              "description": "Name of who entered the appointment (staff or posSoft), as listed by the filters"
+            },
+            "required": false,
+            "description": "Name of who entered the appointment (staff or posSoft), as listed by the filters",
+            "name": "enteredBy",
+            "in": "query"
           }
         ],
         "responses": {
@@ -79383,6 +79423,100 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/DoctorSaleFilters"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/branch/reports/appointments/filters": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Names of who entered appointments (staff and posSoft), to filter the appointment report by. Accountant, Payments & Sales and Super Admin without branchId: every branch.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filter values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppointmentReportFilters"
                     }
                   },
                   "required": [

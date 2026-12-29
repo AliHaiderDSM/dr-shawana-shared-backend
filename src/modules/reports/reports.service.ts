@@ -23,6 +23,7 @@ import {
   type BranchStockQuery,
 } from './reports.schemas';
 import { accountSheetsRepository } from '../accounts/accounts.repository';
+import { ENTRY_KEY_SQL, ENTRY_NAME_SQL, entryKey } from '../appointments/entry-names';
 import { lastVisitDoctorId, soldByDoctor } from '../doctors/doctor-visits';
 import { phoneLike } from '../patients/phone';
 import { productFamily } from '../products/product-family';
@@ -916,6 +917,7 @@ export const reportsService = {
       .when(q.mode, 'a.mode = ?', q.mode)
       .when(q.visitType, 'a.visit_type = ?', q.visitType)
       .when(q.bhrtStatus, 'p.bhrt_status = ?', q.bhrtStatus)
+      .when(q.enteredBy, `${ENTRY_KEY_SQL} = ?`, entryKey(q.enteredBy ?? ''))
       .when(
         q.method,
         'EXISTS (SELECT 1 FROM appointment_payments y WHERE y.appointment_id = a.id AND y.deleted_at IS NULL AND y.method = ?)',
@@ -934,7 +936,8 @@ export const reportsService = {
                            AND ($${methodParam}::text IS NULL OR y.method::text = $${methodParam})), 0)::numeric(12,2)::text AS amount,
               COALESCE((SELECT string_agg(DISTINCT s.account_name, ', ') FROM appointment_payments y
                          JOIN account_sheets s ON s.id = y.account_sheet_id
-                        WHERE y.appointment_id = a.id AND y.deleted_at IS NULL), '') AS account
+                        WHERE y.appointment_id = a.id AND y.deleted_at IS NULL), '') AS account,
+              ${ENTRY_NAME_SQL} AS "enteredBy"
          FROM appointments a
          JOIN patients p ON p.id = a.patient_id
          JOIN doctors d ON d.id = a.doctor_id
@@ -961,6 +964,7 @@ export const reportsService = {
         { key: 'account', label: 'Account' },
         { key: 'issues', label: 'Issues' },
         { key: 'status', label: 'Status' },
+        { key: 'enteredBy', label: 'Entered By' },
       ],
       rows,
       ['amount'],

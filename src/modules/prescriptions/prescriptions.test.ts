@@ -513,6 +513,18 @@ describe('prescriptions', () => {
         await followUps(doctorUser, `?visitFrom=${visitedRow.date}&visitTo=${visitedRow.date}`),
       ).toHaveLength(0);
       expect(await followUps(doctorUser, '?visitFrom=2099-01-01')).toHaveLength(0);
+      const [lastVisit] = (await AppDataSource.query(
+        `SELECT visit_type::text AS type FROM appointments
+          WHERE patient_id = $1 AND status = 'completed' AND deleted_at IS NULL
+          ORDER BY date DESC, time_from DESC LIMIT 1`,
+        [visitedRow.patient.id],
+      )) as { type: 'new' | 'followup' }[];
+      const otherType = lastVisit!.type === 'new' ? 'followup' : 'new';
+      expect(await followUps(doctorUser, `?lastVisitType=${lastVisit!.type}`)).toHaveLength(1);
+      expect(await followUps(doctorUser, `?lastVisitType=${otherType}`)).toHaveLength(0);
+      expect((await api('get', '/branch/prescriptions/follow-ups?lastVisitType=x', doctorUser)).status).toBe(
+        400,
+      );
       expect(await followUps(doctorUser, '?appointment=booked')).toHaveLength(0);
       expect(await followUps(doctorUser, '?appointment=not_booked')).toHaveLength(0);
 

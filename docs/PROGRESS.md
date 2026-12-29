@@ -27,6 +27,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 - Migration `AskDoctorRequests`: request category `ask_doctor`, and `branches.doctor_questions` (one branch at most, partial unique index); the migration turns it on for the branch with code `DRS`. `PATCH /admin/branches/:id` `doctorQuestions: true` moves it to that branch (409 for a non-clinic branch).
 - `POST /patient/requests` with `category: ask_doctor` goes to that branch (422 when none is set), not the patient's home branch. Staff see an `ask_doctor` request only in that branch or as Super Admin, also when they work across branches (list, detail, update; others get 404). Test: `patient-app.test.ts`.
 
+## Appointment report Entered By; follow-ups by last visit type (2026-12-29)
+
+- `GET /branch/reports/appointments`: Entered By column (staff name, or the posSoft entry name) and `enteredBy` filter (same name matching as the appointment list). `GET /branch/reports/appointments/filters` lists the names (every branch for Accountant, Payments & Sales and Super Admin without branchId). The entry-name SQL now lives in `appointments/entry-names.ts`.
+- `GET /branch/prescriptions/follow-ups?lastVisitType=new|followup`: type of the latest completed appointment (the Last visit). Tests: `reports.test.ts`, `prescriptions.test.ts`.
+
 ## Audit log page (2026-12-29)
 
 - `GET /admin/audit-logs` (Super Admin): every audit_logs entry with the staff member, role, branch, IP, saved before/after values and a `label` (number or name of the record). Filters: `tab` (all, chats, appointments, clinical, sales, inventory, finance, people, other), `entity`, `action`, `actorId`, `branchId`, `from`/`to` (Pakistan dates), `search` (record id, number or name); sort `createdAt`.

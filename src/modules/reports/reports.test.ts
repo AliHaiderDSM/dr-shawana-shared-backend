@@ -471,6 +471,20 @@ describe('accounts, expenses, reports and dashboard', () => {
       }
       const isbAdminView = await report('appointments', islamabadAdmin, 'month=2026-09');
       expect(isbAdminView.body.data.rows).toHaveLength(0);
+      const enteredBy = appointments.body.data.rows[0].enteredBy as string;
+      expect(enteredBy).toBeTruthy();
+      const appointmentsByEntry = await report(
+        'appointments',
+        frontDesk,
+        `month=2026-09&enteredBy=${encodeURIComponent(enteredBy)}`,
+      );
+      expect(appointmentsByEntry.body.data.rows).toHaveLength(appointments.body.data.rows.length);
+      expect(
+        (await report('appointments', frontDesk, 'month=2026-09&enteredBy=Nobody')).body.data.rows,
+      ).toHaveLength(0);
+      const appointmentEntryFilters = await api('get', '/branch/reports/appointments/filters', frontDesk);
+      expect(appointmentEntryFilters.status).toBe(200);
+      expect(appointmentEntryFilters.body.data.enteredBy).toContain(enteredBy);
       const cashOnly = await report('appointments', frontDesk, 'month=2026-09&method=cash');
       expect(cashOnly.body.data.totals.amount).toBe('3000.00');
       const payments = await report('appointment-payments', frontDesk, `accountSheetId=${bankSheet}`);

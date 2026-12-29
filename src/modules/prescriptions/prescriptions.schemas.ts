@@ -7,6 +7,7 @@ import {
   jsonContent,
   pageEnvelope,
 } from '../../lib/http';
+import { VISIT_TYPES } from '../appointments/appointment.entity';
 import { registry } from '../../lib/openapi';
 import { securedDocs } from '../../lib/openapi-crud';
 import { listQuerySchema } from '../../lib/pagination';
@@ -208,6 +209,10 @@ export const followUpListQuerySchema = listQuerySchema(
     .max(150)
     .optional()
     .openapi({ description: "Husband's occupation, any case" }),
+  lastVisitType: z.enum(VISIT_TYPES).optional().openapi({
+    description:
+      'Type of the last visit (latest completed appointment): new or followup. Patients without one are left out',
+  }),
   visitFrom: dateInput.optional().openapi({
     description:
       'Last visit (lastVisit: the latest completed appointment) on or after this date. With patients=all it is the appointment date instead: every patient with an appointment of any status, cancelled too, in the range',
