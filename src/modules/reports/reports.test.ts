@@ -460,6 +460,17 @@ describe('accounts, expenses, reports and dashboard', () => {
         amount: '5000.00',
         methods: 'cash, online',
       });
+      const [isb] = await AppDataSource.query(`SELECT id FROM branches WHERE code = 'ISB'`);
+      for (const role of ['accountant', 'payment_approver'] as const) {
+        const elsewhere = await createStaff(fake, { role, branchId: isb.id });
+        const every = await report('appointments', elsewhere, 'month=2026-09');
+        expect(every.status).toBe(200);
+        expect(every.body.data.rows).toHaveLength(appointments.body.data.rows.length);
+        const lahoreOnly = await report('appointments', elsewhere, `month=2026-09&branchId=${lahoreId}`);
+        expect(lahoreOnly.body.data.rows).toHaveLength(appointments.body.data.rows.length);
+      }
+      const isbAdminView = await report('appointments', islamabadAdmin, 'month=2026-09');
+      expect(isbAdminView.body.data.rows).toHaveLength(0);
       const cashOnly = await report('appointments', frontDesk, 'month=2026-09&method=cash');
       expect(cashOnly.body.data.totals.amount).toBe('3000.00');
       const payments = await report('appointment-payments', frontDesk, `accountSheetId=${bankSheet}`);

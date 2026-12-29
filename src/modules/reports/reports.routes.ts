@@ -46,6 +46,14 @@ const scopedAllBranchAppointments = [
   branchScope({ allowAllForSuperAdmin: true, allowAllFor: hasAllBranchAppointmentAccess }),
 ];
 
+const scopedAllBranchAppointmentReport = [
+  authenticate,
+  branchScope({
+    allowAllForSuperAdmin: true,
+    allowAllFor: (auth) => auth.role === 'accountant' || auth.role === 'payment_approver',
+  }),
+];
+
 const scopedAllBranchSales = [
   authenticate,
   branchScope({ allowAllForSuperAdmin: true, allowAllFor: (auth) => auth.role === 'payment_approver' }),
@@ -115,6 +123,7 @@ mount(
   requirePermission('appointments.view'),
   appointmentsReportQuerySchema,
   reportsService.appointments,
+  scopedAllBranchAppointmentReport,
 );
 mount(
   'appointment-payments',

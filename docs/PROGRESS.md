@@ -27,6 +27,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 - Migration `AskDoctorRequests`: request category `ask_doctor`, and `branches.doctor_questions` (one branch at most, partial unique index); the migration turns it on for the branch with code `DRS`. `PATCH /admin/branches/:id` `doctorQuestions: true` moves it to that branch (409 for a non-clinic branch).
 - `POST /patient/requests` with `category: ask_doctor` goes to that branch (422 when none is set), not the patient's home branch. Staff see an `ask_doctor` request only in that branch or as Super Admin, also when they work across branches (list, detail, update; others get 404). Test: `patient-app.test.ts`.
 
+## Appointments report across branches for Accountant and Payments & Sales (2026-12-29)
+
+- `GET /branch/reports/appointments`: Accountant and Payments & Sales see every branch by default and may pass `?branchId=` (as Super Admin). Branch Admin stays on their branch. Test: `reports.test.ts`.
+
 ## Patient activity: appointment payment and branch (2026-12-29)
 
 - `GET /admin/patient-activity/{patientId}` and `/branch/patient-activity/{patientId}`: each appointment has `branchId` and `received` (sum of its payments). Test: `consultations.test.ts`.
