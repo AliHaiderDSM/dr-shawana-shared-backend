@@ -25,11 +25,13 @@ const enteredToday = (alias: string) =>
 const enteredYesterday = (alias: string) =>
   `${alias}.created_at >= ${startOfDay('$2::date - 1')} AND ${alias}.created_at < ${startOfDay('$2::date')}`;
 
+const SALE_OF_ROW = `(CASE WHEN br.kind::text = 'dispatch' THEN s.sale_type = 'online'
+  ELSE s.branch_id = br.id AND s.sale_type <> 'online' END)`;
 const saleMoney = (entered: string) => `(
   (SELECT COALESCE(SUM(y.amount), 0) FROM sale_payments y JOIN sales s ON s.id = y.sale_id
-    WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND s.branch_id = br.id AND ${entered})
+    WHERE s.deleted_at IS NULL AND y.deleted_at IS NULL AND ${SALE_OF_ROW} AND ${entered})
   - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM sale_returns r JOIN sales s ON s.id = r.sale_id
-    WHERE s.deleted_at IS NULL AND r.deleted_at IS NULL AND s.branch_id = br.id AND ${entered}))`;
+    WHERE s.deleted_at IS NULL AND r.deleted_at IS NULL AND ${SALE_OF_ROW} AND ${entered}))`;
 const appointmentMoney = (entered: string) => `(
   SELECT COALESCE(SUM(y.amount), 0) FROM appointment_payments y JOIN appointments a ON a.id = y.appointment_id
    WHERE a.deleted_at IS NULL AND y.deleted_at IS NULL AND a.branch_id = br.id AND ${entered})`;
@@ -85,15 +87,16 @@ export const dashboardService = {
     const rows = await many(
       `SELECT br.code AS branch, br.name,
               (SELECT COUNT(*) FROM sales s
-                WHERE s.deleted_at IS NULL AND s.branch_id = br.id AND ${enteredToday('s')})::int AS "salesCount",
+                WHERE s.deleted_at IS NULL AND ${SALE_OF_ROW} AND ${enteredToday('s')})::int AS "salesCount",
               ${saleMoney(enteredToday('s'))}::numeric(12,2)::text AS "salesAmount",
               (SELECT COUNT(*) FROM appointments a
                 WHERE a.deleted_at IS NULL AND a.branch_id = br.id AND ${enteredToday('a')})::int AS "appointmentsCount",
               ${appointmentMoney(enteredToday('a'))}::numeric(12,2)::text AS "appointmentsAmount",
               (${saleMoney(enteredYesterday('s'))} + ${appointmentMoney(enteredYesterday('a'))})::numeric(12,2)::text AS "yesterdayAmount"
          FROM branches br
-        WHERE br.deleted_at IS NULL AND (br.id = $1::uuid OR ($1::uuid IS NULL AND br.kind = 'branch'))
-        ORDER BY br.code`,
+        WHERE br.deleted_at IS NULL
+          AND (br.id = $1::uuid OR ($1::uuid IS NULL AND br.kind::text IN ('branch', 'dispatch')))
+        ORDER BY br.kind::text = 'dispatch', br.code`,
       [branchId, date],
     );
     const sum = (key: string) =>

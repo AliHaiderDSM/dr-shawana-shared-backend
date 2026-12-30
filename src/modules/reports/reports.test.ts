@@ -793,6 +793,23 @@ describe('accounts, expenses, reports and dashboard', () => {
         yesterdayAmount: '0.00',
       });
       expect((await booked(superAdmin, '?date=2999-01-01')).body.data.date).toBe(all.body.data.date);
+
+      const [dispatch] = (await AppDataSource.query(
+        `SELECT id FROM branches WHERE kind::text = 'dispatch' AND deleted_at IS NULL LIMIT 1`,
+      )) as { id: string }[];
+      if (!dispatch)
+        await AppDataSource.query(
+          `INSERT INTO branches (name, code, city, kind, status) VALUES ('Al-Latif Center', 'ALC', 'Lahore', 'dispatch', 'active')`,
+        );
+      await AppDataSource.query(`UPDATE sales SET sale_type = 'online', delivery_status = 'pending'`);
+      const online = await booked();
+      await AppDataSource.query(`UPDATE sales SET sale_type = 'office', delivery_status = NULL`);
+      const row = (code: string) =>
+        online.body.data.branches.find((b: { branch: string }) => b.branch === code);
+      expect(row('LHR')).toMatchObject({ salesCount: 0, salesAmount: '0.00', appointmentsAmount: '5000.00' });
+      const alc = online.body.data.branches.at(-1);
+      expect(alc).toMatchObject({ salesCount: 1, salesAmount: '2000.00', appointmentsAmount: '0.00' });
+      expect(online.body.data.salesAmount).toBe('2000.00');
       expect((await booked(superAdmin, '?date=19-12-2026')).status).toBe(400);
       expect(moved.body.data).toMatchObject({ salesAmount: '0.00', yesterdayAmount: '2000.00' });
       expect((await booked(admin)).status).toBe(403);

@@ -65,15 +65,9 @@ const appointmentFiltersSchema = z.object({
 });
 
 export const appointmentsReportQuerySchema = appointmentFiltersSchema.extend({
-  enteredBy: z
-    .string()
-    .trim()
-    .min(1)
-    .max(150)
-    .optional()
-    .openapi({
-      description: 'Name of who entered the appointment (staff or posSoft), as listed by the filters',
-    }),
+  enteredBy: z.string().trim().min(1).max(150).optional().openapi({
+    description: 'Name of who entered the appointment (staff or posSoft), as listed by the filters',
+  }),
 });
 
 export const appointmentPaymentsReportQuerySchema = appointmentFiltersSchema.extend({

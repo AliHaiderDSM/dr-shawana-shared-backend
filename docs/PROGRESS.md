@@ -22,6 +22,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Booked today: online sales under the dispatch branch (2026-12-30)
+
+- `GET /branch/dashboard/booked-today`: online sales count under the dispatch branch (Al-Latif Center), which is now a row of the all-branches view (listed last); clinic branch rows count only their office sales. Test: `reports.test.ts`.
+
 ## Prescription catalog dose locked for every role (2026-12-30)
 
 - `POST/PATCH /branch/prescriptions`: the catalog dose and instructions lock now applies to every role, not only doctors (`catalogLockedItems`). Custom items are unchanged. Test: `prescriptions.test.ts`.
