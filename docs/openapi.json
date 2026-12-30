@@ -78227,6 +78227,20 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "main",
+                "repeat"
+              ],
+              "description": "`main` is the first visit of an appointment number, `repeat` its repeat visits (APP#n.1, APP#n.2, …)"
+            },
+            "required": false,
+            "description": "`main` is the first visit of an appointment number, `repeat` its repeat visits (APP#n.1, APP#n.2, …)",
+            "name": "appointmentType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 150,
               "description": "Name of who entered the appointment (staff or posSoft), as listed by the filters"
@@ -78467,6 +78481,20 @@
             },
             "required": false,
             "name": "method",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "main",
+                "repeat"
+              ],
+              "description": "`main` is the first visit of an appointment number, `repeat` its repeat visits (APP#n.1, APP#n.2, …)"
+            },
+            "required": false,
+            "description": "`main` is the first visit of an appointment number, `repeat` its repeat visits (APP#n.1, APP#n.2, …)",
+            "name": "appointmentType",
             "in": "query"
           },
           {
@@ -79684,7 +79712,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Doctors and accounts to filter the appointment payments report by (Payments & Sales and Super Admin). Without branchId: the doctors of every branch, with the branch code after the name.",
+        "summary": "Doctors and accounts to filter the appointment payments report by (Payments & Sales, Accountant and Super Admin). Without branchId: the doctors of every branch, with the branch code after the name.",
         "parameters": [
           {
             "schema": {

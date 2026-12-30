@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Appointment type filter; Accountant gets the appointment payment filters (2026-12-30)
+
+- `GET /branch/reports/appointments` and `GET /branch/reports/appointment-payments` take `appointmentType=main|repeat`. `main` is `repeat_no IS NULL`, `repeat` is a repeat visit (APP#n.1, …).
+- `GET /branch/reports/appointment-payments/filters` now allows Accountant as well as Payments & Sales, so the Doctor and Account filters list every branch for them.
+- Tests in `reports.test.ts`.
+
 ## Booked today: online sales under the dispatch branch (2026-12-30)
 
 - `GET /branch/dashboard/booked-today`: online sales count under the dispatch branch (Al-Latif Center), which is now a row of the all-branches view (listed last); clinic branch rows count only their office sales. Test: `reports.test.ts`.

@@ -111,7 +111,7 @@ reportsRouter.get(
 reportsRouter.get(
   '/branch/reports/appointment-payments/filters',
   ...scopedAllBranchAppointments,
-  requireRole('payment_approver'),
+  requireRole('payment_approver', 'accountant'),
   async (req, res) => {
     sendOk(res, await reportsService.appointmentPaymentFilters(req.branchId ?? null));
   },

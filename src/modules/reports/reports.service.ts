@@ -917,6 +917,8 @@ export const reportsService = {
       .when(q.mode, 'a.mode = ?', q.mode)
       .when(q.visitType, 'a.visit_type = ?', q.visitType)
       .when(q.bhrtStatus, 'p.bhrt_status = ?', q.bhrtStatus)
+      .when(q.appointmentType === 'main', 'a.repeat_no IS NULL')
+      .when(q.appointmentType === 'repeat', 'a.repeat_no IS NOT NULL')
       .when(q.enteredBy, `${ENTRY_KEY_SQL} = ?`, entryKey(q.enteredBy ?? ''))
       .when(
         q.method,
@@ -984,6 +986,8 @@ export const reportsService = {
       .when(q.mode, 'a.mode = ?', q.mode)
       .when(q.visitType, 'a.visit_type = ?', q.visitType)
       .when(q.bhrtStatus, 'p.bhrt_status = ?', q.bhrtStatus)
+      .when(q.appointmentType === 'main', 'a.repeat_no IS NULL')
+      .when(q.appointmentType === 'repeat', 'a.repeat_no IS NOT NULL')
       .when(q.method, 'y.method = ?', q.method)
       .when(q.accountSheetId, 'y.account_sheet_id = ?', q.accountSheetId);
     const rows = await query(

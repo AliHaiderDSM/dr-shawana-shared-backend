@@ -382,6 +382,35 @@ describe('accounts, expenses, reports and dashboard', () => {
       expect(await rowsFor(`doctorId=${isbDoctor.body.data.id}`)).toHaveLength(0);
       expect(await rowsFor(`accountSheetId=${cashSheet}`)).toHaveLength(1);
       expect((await report('appointment-payments/filters', frontDesk)).status).toBe(403);
+
+      const accountant = await createStaff(fake, { role: 'accountant', branchId: lahoreId });
+      const forAccountant = await report('appointment-payments/filters', accountant);
+      expect(forAccountant.status).toBe(200);
+      expect(forAccountant.body.data.doctors).toHaveLength(2);
+
+      const appointmentRows = async (type: string) => ({
+        payments: (await report('appointment-payments', accountant, `month=2026-09&appointmentType=${type}`))
+          .body.data.rows,
+        appointments: (await report('appointments', accountant, `month=2026-09&appointmentType=${type}`)).body
+          .data.rows,
+      });
+      const mainBefore = await appointmentRows('main');
+      expect(mainBefore.payments).toHaveLength(1);
+      expect(mainBefore.appointments.length).toBeGreaterThan(0);
+      expect((await appointmentRows('repeat')).payments).toHaveLength(0);
+      const paid = mainBefore.payments[0].id as string;
+      await AppDataSource.query(`UPDATE appointments SET repeat_no = 1, repeat_of_id = id WHERE id = $1`, [
+        paid,
+      ]);
+      const repeat = await appointmentRows('repeat');
+      expect(repeat.payments.map((r: { id: string }) => r.id)).toEqual([paid]);
+      expect(repeat.appointments.map((r: { id: string }) => r.id)).toEqual([paid]);
+      expect((await appointmentRows('main')).payments).toHaveLength(0);
+      await AppDataSource.query(
+        `UPDATE appointments SET repeat_no = NULL, repeat_of_id = NULL WHERE id = $1`,
+        [paid],
+      );
+      expect((await report('appointments', accountant, 'appointmentType=other')).status).toBe(400);
     });
 
     it('builds the sale, purchase and stock reports', async () => {

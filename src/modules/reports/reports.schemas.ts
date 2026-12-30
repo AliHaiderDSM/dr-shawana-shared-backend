@@ -52,6 +52,8 @@ export const branchStockQuerySchema = z.object({
     .openapi({ description: 'A Super Admin Stock product matches the branch products made from it' }),
 });
 
+export const APPOINTMENT_TYPES = ['main', 'repeat'] as const;
+
 const appointmentFiltersSchema = z.object({
   ...base,
   status: z.enum(APPOINTMENT_STATUSES).optional(),
@@ -62,6 +64,10 @@ const appointmentFiltersSchema = z.object({
   visitType: z.enum(VISIT_TYPES).optional(),
   bhrtStatus: z.enum(BHRT_STATUSES).optional(),
   method: z.enum(PAYMENT_METHODS).optional(),
+  appointmentType: z.enum(APPOINTMENT_TYPES).optional().openapi({
+    description:
+      '`main` is the first visit of an appointment number, `repeat` its repeat visits (APP#n.1, APP#n.2, …)',
+  }),
 });
 
 export const appointmentsReportQuerySchema = appointmentFiltersSchema.extend({
@@ -357,7 +363,7 @@ registry.registerPath({
   method: 'get',
   path: '/branch/reports/appointment-payments/filters',
   summary:
-    'Doctors and accounts to filter the appointment payments report by (Payments & Sales and Super Admin). Without branchId: the doctors of every branch, with the branch code after the name.',
+    'Doctors and accounts to filter the appointment payments report by (Payments & Sales, Accountant and Super Admin). Without branchId: the doctors of every branch, with the branch code after the name.',
   request: { query: z.object({ branchId: z.uuid().optional() }) },
   responses: {
     200: {
