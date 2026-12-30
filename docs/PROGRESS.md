@@ -22,6 +22,10 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Prescription catalog dose locked for every role (2026-12-30)
+
+- `POST/PATCH /branch/prescriptions`: the catalog dose and instructions lock now applies to every role, not only doctors (`catalogLockedItems`). Custom items are unchanged. Test: `prescriptions.test.ts`.
+
 ## Plans of treatment: imaging, and plan medicines in the patient medicines list (2026-12-30)
 
 - A plan item can be imaging (catalog category `imaging`, item `kind: imaging`). `GET /doctor/plan-options` returns `imaging`; `POST /doctor/patients/:id/plans` and `PUT /doctor/plans/:id` accept imaging ids. The patient (`GET /patient/treatment-plans`) and the dashboard (`GET /branch/patients/:id/treatment-plans`) get `imaging[]`. Push and chat note "Added imaging to your plan." / "Updated your imaging.".

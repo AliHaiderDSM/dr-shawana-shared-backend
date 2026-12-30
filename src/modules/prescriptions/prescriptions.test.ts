@@ -132,7 +132,7 @@ describe('prescriptions', () => {
   });
 
   describe('writing prescriptions', () => {
-    it('copies catalog items, keeps the catalog dose for doctors and allows custom items', async () => {
+    it('copies catalog items, keeps the catalog dose for every role and allows custom items', async () => {
       const res = await api('post', '/branch/prescriptions', doctorUser).send({
         consultationId,
         date: '2026-09-01',
@@ -176,7 +176,16 @@ describe('prescriptions', () => {
         items: [{ catalogItemId: item('pres_magnesium').id, dose: 'Elemental 120mg at bedtime' }],
       });
       expect(byAdmin.status).toBe(201);
-      expect(byAdmin.body.data.items[0].dose).toBe('Elemental 120mg at bedtime');
+      expect(byAdmin.body.data.items[0].dose).toBe(item('pres_magnesium').defaultDose ?? null);
+      await AppDataSource.query(
+        `UPDATE prescription_items SET dose = 'Elemental 120mg at bedtime' WHERE prescription_id = $1`,
+        [byAdmin.body.data.id],
+      );
+      const adminEdit = await api('patch', `/branch/prescriptions/${byAdmin.body.data.id}`, admin).send({
+        items: [{ catalogItemId: item('pres_magnesium').id, dose: 'Changed by admin' }],
+      });
+      expect(adminEdit.status).toBe(200);
+      expect(adminEdit.body.data.items[0]).toMatchObject({ dose: 'Elemental 120mg at bedtime' });
       const doctorEdit = await api('patch', `/branch/prescriptions/${byAdmin.body.data.id}`, doctorUser).send(
         {
           items: [
