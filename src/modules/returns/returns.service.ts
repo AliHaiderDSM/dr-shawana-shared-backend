@@ -597,7 +597,12 @@ export const returnsService = {
     };
   },
 
-  async create(actor: Actor, branchId: string, input: CreateReturnInput) {
+  async create(
+    actor: Actor,
+    branchId: string,
+    input: Omit<CreateReturnInput, 'reason'> & { reason: ReturnReason },
+    manager?: EntityManager,
+  ) {
     return withTransaction(async (em) => {
       const sale = await lockSale(em, branchId, input.saleId);
       assertDispatched(sale);
@@ -660,7 +665,7 @@ export const returnsService = {
         refund,
       );
       return toReturnDto(saved);
-    });
+    }, manager);
   },
 
   async createForReturnedDelivery(manager: EntityManager, actor: Actor, sale: Sale) {

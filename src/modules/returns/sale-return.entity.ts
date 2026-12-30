@@ -14,6 +14,7 @@ export const RETURN_REASONS = [
   'customer_refused',
   'not_delivered',
   'other',
+  'exchange',
 ] as const;
 export type ReturnReason = (typeof RETURN_REASONS)[number];
 export const NEW_RETURN_REASONS = [

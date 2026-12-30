@@ -1017,7 +1017,37 @@ export const salesService = {
     };
   },
 
-  async create(actor: Actor, branchId: string, input: CreateSaleInput, proofs: Express.Multer.File[] = []) {
+  async priceProducts(
+    branchId: string,
+    items: { productId: string; qty: string }[],
+    manager: EntityManager,
+  ) {
+    const fulfiller = region.directOnlineSales ? null : await dispatchDepartment(manager);
+    const lines = await resolveLines(
+      branchId,
+      items.map((i) => ({ productId: i.productId, qty: i.qty })),
+      manager,
+      fulfiller?.id ?? branchId,
+    );
+    return lines.map((l) => ({ productId: l.productId, qty: l.qty, unitPrice: l.unitPrice }));
+  },
+
+  async assertPaymentAccount(
+    branchId: string,
+    accountSheetId: string,
+    method: 'cash' | 'online',
+    manager: EntityManager,
+  ) {
+    await assertAccountSheet(branchId, accountSheetId, manager, method);
+  },
+
+  async create(
+    actor: Actor,
+    branchId: string,
+    input: CreateSaleInput,
+    proofs: Express.Multer.File[] = [],
+    options: { manager?: EntityManager; preApprovedPayments?: number[] } = {},
+  ) {
     assertProofIndexes(input.payments, proofs.length);
     const online = input.saleType === 'online';
     const booked = online && !region.directOnlineSales;
@@ -1102,9 +1132,18 @@ export const salesService = {
           discountPercent: totals.discountPercent,
           discountRequestId: input.discountRequestId,
         });
-        for (const payment of input.payments) {
-          const proofs = proofIndexesOf(payment).flatMap((index) => uploaded[index] ?? []);
-          await insertPayment(em, actor, sale, payment, proofs);
+        for (const [index, payment] of input.payments.entries()) {
+          const proofs = proofIndexesOf(payment).flatMap((i) => uploaded[i] ?? []);
+          const saved = await insertPayment(em, actor, sale, payment, proofs);
+          if (options.preApprovedPayments?.includes(index) && !saved.approvedAt) {
+            await repo(SalePayment, em).update(
+              { id: saved.id },
+              { approvedAt: new Date(), approvedBy: actor.userId },
+            );
+          }
+        }
+        if (options.preApprovedPayments?.length) {
+          await recompute(em, sale, { discountPercent: sale.discountPercent });
         }
         const wanted = soldByProduct(lines);
         if (booked && sale.fulfillmentBranchId) {
@@ -1118,7 +1157,7 @@ export const salesService = {
         const dto = toSaleDto(await getSale(branchId, sale.id, em));
         await audit(actor, sale, 'create', em, null, dto);
         return dto;
-      }),
+      }, options.manager),
     );
   },
 

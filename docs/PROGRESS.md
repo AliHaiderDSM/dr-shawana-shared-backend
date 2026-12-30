@@ -22,6 +22,15 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Exchanges of online orders (2026-12-30)
+
+- Tables `sale_exchanges` and `sale_exchange_items` (direction `returned` / `given`), migration `1797003400000-SaleExchanges`; `sale_return_reason` gains `exchange`.
+- `exchangesService` (src/modules/returns/exchanges.service.ts): only dispatched online orders (not cancelled, not in a direct-online region). Returned pieces are valued at the price paid (`returnable.unitPrice`), new products at their current price (`salesService.priceProducts`). Labelled pieces sent back need their labels (from the labels sold on the sale).
+- Money: transfer = min(returned, given); extra = given - returned (the patient pays, `extraPayment` required); cash back = returned - given when `refundDifference`. Approval makes the return (refund = transfer + cash back, from `accountSheetId`) and the new sale (payments transfer, approved at once, + extra, waiting for the payment approver). If the price of the new products changed since the request, approval asks to make it again.
+- `salesService.create` and `returnsService.create` accept a manager so the approval runs in one transaction; `salesService.create` takes `preApprovedPayments`.
+- Badge `exchanges`: waiting exchanges (every branch for the Super Admin, the branch's own for staff).
+- Tests in `exchanges.test.ts`.
+
 ## Appointment type filter; Accountant gets the appointment payment filters (2026-12-30)
 
 - `GET /branch/reports/appointments` and `GET /branch/reports/appointment-payments` take `appointmentType=main|repeat`. `main` is `repeat_no IS NULL`, `repeat` is a repeat visit (APP#n.1, …).

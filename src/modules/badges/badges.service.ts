@@ -20,6 +20,7 @@ export interface BadgeCounts {
   discountRequests: number;
   returns: number;
   replacements: number;
+  exchanges: number;
   stockReceipts: number;
   patientRequests: number;
   patientMessages: number;
@@ -28,6 +29,8 @@ export interface BadgeCounts {
 }
 
 const PENDING_APPROVAL = `SELECT COUNT(*)::int AS n FROM sale_replacements WHERE status = 'pending_approval' AND deleted_at IS NULL`;
+
+const EXCHANGES_PENDING = `SELECT COUNT(*)::int AS n FROM sale_exchanges WHERE status = 'pending_approval' AND deleted_at IS NULL AND ($1::uuid IS NULL OR branch_id = $1)`;
 
 const TO_SEND = `SELECT COUNT(*)::int AS n FROM sale_replacements rp JOIN sales s ON s.id = rp.sale_id
   WHERE rp.status = 'approved' AND rp.deleted_at IS NULL AND COALESCE(rp.sender_branch_id, s.fulfillment_branch_id, s.branch_id) = $1`;
@@ -81,6 +84,7 @@ export async function badgeCounts(viewer: BadgeViewer): Promise<BadgeCounts> {
       discountRequests,
       returns,
       replacements: await one(PENDING_APPROVAL, []),
+      exchanges: await one(EXCHANGES_PENDING, [null]),
       stockReceipts: (await pendingReceipts(null)) + (await pendingGrnEdits()),
       patientRequests: await patientRequestsService.openCount(null),
       labReturns: await one(AT_LAB, []),
@@ -115,6 +119,7 @@ export async function badgeCounts(viewer: BadgeViewer): Promise<BadgeCounts> {
       discountRequests: 0,
       returns: 0,
       replacements: 0,
+      exchanges: 0,
       stockReceipts: await pendingReceipts(branchId),
       patientRequests: 0,
       labReturns: viewer.role === 'lab_officer' ? await one(AT_LAB, []) : 0,
@@ -165,6 +170,7 @@ export async function badgeCounts(viewer: BadgeViewer): Promise<BadgeCounts> {
     discountRequests,
     returns,
     replacements: await one(TO_SEND, [branchId]),
+    exchanges: await one(EXCHANGES_PENDING, [branchId]),
     stockReceipts: 0,
     patientRequests: await patientRequestsService.openCount(branchId),
     labReturns: 0,

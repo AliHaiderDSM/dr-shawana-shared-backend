@@ -20,6 +20,7 @@ const countsSchema = registry.register(
     observations: z.number().int(),
     discountRequests: z.number().int(),
     replacements: z.number().int(),
+    exchanges: z.number().int(),
     returns: z.number().int(),
     stockReceipts: z.number().int(),
     patientRequests: z.number().int(),

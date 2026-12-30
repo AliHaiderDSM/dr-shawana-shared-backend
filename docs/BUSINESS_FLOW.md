@@ -179,7 +179,13 @@ Online Sale: Pending --> Delivered / Returned
   |                       --> damaged on arrival: free replacement (<invoice>.1) of the same products
   |
   +--> Replacement without a return (from the sale, reason + optional photo)
-         --> Super Admin approves or rejects every replacement --> stock branch sends it (stock leaves)
+  |      --> Super Admin approves or rejects every replacement --> stock branch sends it (stock leaves)
+  |
+  +--> Exchange (online order already dispatched): products sent back for other products
+         --> value sent back = price paid; value of the new products = their price now
+         --> dearer: the patient pays the difference; cheaper: refund the difference or keep it (chosen each time)
+         --> Super Admin approves --> a return (reason exchange) with the refund, and a new online sale
+             of the new products paid by that refund from the same account (no money moves) + the difference
   |
   v
 Delivery slips printed (Delivery Print role)
