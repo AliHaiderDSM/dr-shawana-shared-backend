@@ -36,7 +36,7 @@ export const createReturnSchema = registry.register(
       date: dateInput.optional(),
       reason: z.enum(NEW_RETURN_REASONS).openapi({
         description:
-          'Why the customer returned it. damaged: it reached the customer damaged; send a replacement from the return. expired is kept only on old returns.',
+          'Why the customer returned it. damaged: it reached the customer damaged; send a replacement from the return. expired: it expired with the customer.',
       }),
       note: requiredText(1, 5000),
       items: z
@@ -254,6 +254,10 @@ export const returnableSchema = registry.register(
         replaced: quantityOutput.openapi({ description: 'Replacement pieces sent for this product' }),
         returned: quantityOutput,
         returnable: quantityOutput.openapi({ description: 'sold + replaced - returned' }),
+        unlabelled: quantityOutput.openapi({
+          description:
+            'How many can come back without a label: pieces sold before labels were recorded (all of it for a product without labels)',
+        }),
         unitPrice: moneyOutput.openapi({
           description:
             'What one unit really cost the customer: its line total after the product discount, less its share of the overall discount (shared by price)',

@@ -22,6 +22,13 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Returns: labelled products sold without a label, and the expired reason (2026-12-30)
+
+- `GET /branch/returns/sale/:saleId/returnable` gives `unlabelled` per product: how many can come back without a label (returnable minus the labels still sold on the sale; everything for a product without labels). Old sales whose labelled products were sold without labels (posSoft imports) can now be returned by quantity; a return line may mix labelled pieces and an unlabelled remainder.
+- The same rule applies to exchanges (`exchangeable.unlabelled`).
+- Return reason `expired` is offered again for new returns (the product expired with the patient). Direct replacements still do not take it.
+- Test in `exchanges.test.ts`.
+
 ## Exchanges of online orders (2026-12-30)
 
 - Tables `sale_exchanges` and `sale_exchange_items` (direction `returned` / `given`), migration `1797003400000-SaleExchanges`; `sale_return_reason` gains `exchange`.

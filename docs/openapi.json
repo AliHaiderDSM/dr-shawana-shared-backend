@@ -18776,12 +18776,13 @@
             "type": "string",
             "enum": [
               "damaged",
+              "expired",
               "wrong_item",
               "customer_refused",
               "not_delivered",
               "other"
             ],
-            "description": "Why the customer returned it. damaged: it reached the customer damaged; send a replacement from the return. expired is kept only on old returns."
+            "description": "Why the customer returned it. damaged: it reached the customer damaged; send a replacement from the return. expired: it expired with the customer."
           },
           "note": {
             "type": "string",
@@ -19550,6 +19551,11 @@
                   "example": "10.000",
                   "description": "sold + replaced - returned"
                 },
+                "unlabelled": {
+                  "type": "string",
+                  "example": "10.000",
+                  "description": "How many can come back without a label: pieces sold before labels were recorded (all of it for a product without labels)"
+                },
                 "unitPrice": {
                   "type": "string",
                   "example": "1250.50",
@@ -19573,6 +19579,7 @@
                 "replaced",
                 "returned",
                 "returnable",
+                "unlabelled",
                 "unitPrice",
                 "trackSerials",
                 "serials"
@@ -23380,6 +23387,11 @@
                 "trackSerials": {
                   "type": "boolean"
                 },
+                "unlabelled": {
+                  "type": "string",
+                  "example": "10.000",
+                  "description": "How many can be sent back without a label"
+                },
                 "serials": {
                   "type": "array",
                   "items": {
@@ -23394,6 +23406,7 @@
                 "exchangeable",
                 "unitPrice",
                 "trackSerials",
+                "unlabelled",
                 "serials"
               ]
             }

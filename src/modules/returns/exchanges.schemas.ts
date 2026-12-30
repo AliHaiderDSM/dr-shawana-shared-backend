@@ -138,6 +138,7 @@ export const exchangeableSchema = registry.register(
         exchangeable: quantityOutput,
         unitPrice: moneyOutput.openapi({ description: 'Price paid per piece after the sale discount' }),
         trackSerials: z.boolean(),
+        unlabelled: quantityOutput.openapi({ description: 'How many can be sent back without a label' }),
         serials: z.array(z.string()),
       }),
     ),

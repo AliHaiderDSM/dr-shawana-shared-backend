@@ -250,6 +250,52 @@ describe('Exchanges of an online order for other products', () => {
     expect((await api('delete', `/branch/exchanges/${again.body.data.id}`)).status).toBe(204);
   });
 
+  it('returns labelled products sold without a label by quantity, and takes the expired reason', async () => {
+    const sale = await api('post', '/branch/sales', teamManager).send({
+      patientId,
+      saleType: 'office',
+      items: [{ productId: serum, qty: '1' }],
+      serials: [serials[1]],
+      payments: [{ method: 'cash', amount: '1000', accountSheetId: cashSheet }],
+    });
+    expect(sale.status).toBe(201);
+    const id = sale.body.data.id as string;
+    const body = {
+      saleId: id,
+      reason: 'expired',
+      note: 'Expired with the patient',
+      items: [{ productId: serum, qty: '1' }],
+    };
+    const labelled = await api('get', `/branch/returns/sale/${id}/returnable`);
+    expect(labelled.body.data.items[0]).toMatchObject({ trackSerials: true, unlabelled: '0.000' });
+    expect((await api('post', '/branch/returns', teamManager).send(body)).status).toBe(422);
+
+    await AppDataSource.query(
+      `UPDATE inventory_items SET status = 'in_stock', sale_id = NULL WHERE serial = $1`,
+      [serials[1]],
+    );
+    const unlabelled = await api('get', `/branch/returns/sale/${id}/returnable`);
+    expect(unlabelled.body.data.items[0]).toMatchObject({
+      trackSerials: true,
+      unlabelled: '1.000',
+      serials: [],
+    });
+    expect(
+      (
+        await api('post', '/branch/returns', teamManager).send({
+          ...body,
+          items: [{ productId: serum, qty: '2' }],
+        })
+      ).status,
+    ).toBe(422);
+    const created = await api('post', '/branch/returns', teamManager).send(body);
+    expect(created.status).toBe(201);
+    expect(created.body.data.reason).toBe('expired');
+    expect(created.body.data.items).toEqual([
+      expect.objectContaining({ productId: serum, qty: '1.000', disposition: 'pending' }),
+    ]);
+  });
+
   it('does not exchange office sales', async () => {
     const office = await api('post', '/branch/sales', teamManager).send({
       patientId,

@@ -192,6 +192,7 @@ async function exchangeableLines(manager: EntityManager, sale: Sale) {
     unitPrice: new Decimal(i.unitPrice),
     trackSerials: i.trackSerials,
     serials: i.serials,
+    unlabelled: new Decimal(i.unlabelled),
   }));
 }
 
@@ -236,6 +237,7 @@ async function priceExchange(manager: EntityManager, sale: Sale, input: Exchange
       total: toMoney(qty.times(line.unitPrice)),
       trackSerials: line.trackSerials,
       soldSerials: line.serials,
+      unlabelled: line.unlabelled,
     };
   });
   const given = priced.map((p) => ({
@@ -287,7 +289,14 @@ async function nextSeq(manager: EntityManager, saleId: string) {
 }
 
 function assertSerials(
-  returned: { productId: string; name: string; qty: Decimal; trackSerials: boolean; soldSerials: string[] }[],
+  returned: {
+    productId: string;
+    name: string;
+    qty: Decimal;
+    trackSerials: boolean;
+    soldSerials: string[];
+    unlabelled: Decimal;
+  }[],
   input: CreateExchangeInput['returned'],
 ) {
   for (const line of returned) {
@@ -296,7 +305,7 @@ function assertSerials(
       if (serials.length) throw AppError.badRequest(`${line.name} is not tracked by label`);
       continue;
     }
-    if (!line.qty.equals(serials.length)) {
+    if (line.qty.lessThan(serials.length) || line.qty.minus(serials.length).greaterThan(line.unlabelled)) {
       throw AppError.unprocessable(`Pick the label of every ${line.name} sent back`, {
         items: [
           { productId: line.productId, required: line.qty.toFixed(0), scanned: String(serials.length) },
@@ -348,6 +357,7 @@ export const exchangesService = {
         unitPrice: toMoney(l.unitPrice),
         trackSerials: l.trackSerials,
         serials: l.serials,
+        unlabelled: toQuantity(l.unlabelled),
       })),
     };
   },

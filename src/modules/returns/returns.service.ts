@@ -294,20 +294,21 @@ async function insertReturn(
     false,
   );
   for (const item of items) {
-    if (!item.serials?.length) {
+    const unlabelled = item.qty.minus(item.serials?.length ?? 0);
+    if (unlabelled.greaterThan(0)) {
       await returnItems.create(
         sale.branchId,
         actor.userId,
         {
           saleReturnId: created.id,
           productId: item.productId,
-          qty: toQuantity(item.qty),
+          qty: toQuantity(unlabelled),
           disposition: 'pending',
         },
         manager,
       );
-      continue;
     }
+    if (!item.serials?.length) continue;
     const pieces = await inventoryItemsService.take(manager, actor, {
       branchId: stockBranchOf(sale),
       serials: item.serials,
@@ -385,6 +386,15 @@ async function undoReturnedDelivery(manager: EntityManager, actor: Actor, saleId
     },
     manager,
   );
+}
+
+async function soldLabelCounts(manager: EntityManager, sale: Sale) {
+  const counts = new Map<string, number>();
+  const sold = (await inventoryItemsService.itemsOf(manager, { saleId: sale.id })).filter(
+    (i) => i.status === 'sold',
+  );
+  for (const piece of sold) counts.set(piece.productId, (counts.get(piece.productId) ?? 0) + 1);
+  return counts;
 }
 
 function assertDispatched(sale: Sale) {
@@ -590,6 +600,14 @@ export const returnsService = {
         replaced: toQuantity(l.replaced),
         returned: toQuantity(l.returned),
         returnable: toQuantity(Decimal.max(returnableOf(l), 0)),
+        unlabelled: toQuantity(
+          tracked.has(l.productId)
+            ? Decimal.max(
+                returnableOf(l).minus(sold.filter((i) => i.productId === stockIdOf(l.productId)).length),
+                0,
+              )
+            : Decimal.max(returnableOf(l), 0),
+        ),
         unitPrice: toMoney(l.sold.gt(0) ? l.lineTotal.div(l.sold).times(kept) : 0),
         trackSerials: tracked.has(l.productId),
         serials: sold.filter((i) => i.productId === stockIdOf(l.productId)).map((i) => i.serial),
@@ -636,9 +654,21 @@ export const returnsService = {
       const tracked = new Set(
         input.items.map((i) => i.productId).filter((id) => stockTracked.has(stockMap.get(id) ?? id)),
       );
-      const unscanned = input.items.filter(
-        (i) => tracked.has(i.productId) && !new Decimal(i.qty).equals(i.serials?.length ?? 0),
-      );
+      const soldLabels = await soldLabelCounts(em, sale);
+      const unscanned = input.items.filter((i) => {
+        if (!tracked.has(i.productId)) return false;
+        const scanned = i.serials?.length ?? 0;
+        const line = lines.get(i.productId);
+        const withoutLabel = line
+          ? Decimal.max(
+              returnableOf(line).minus(soldLabels.get(stockMap.get(i.productId) ?? i.productId) ?? 0),
+              0,
+            )
+          : new Decimal(0);
+        return (
+          new Decimal(i.qty).lessThan(scanned) || new Decimal(i.qty).minus(scanned).greaterThan(withoutLabel)
+        );
+      });
       if (unscanned.length > 0) {
         throw AppError.unprocessable('Scan or pick the label of every returned piece', {
           items: unscanned.map((i) => ({
