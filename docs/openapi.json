@@ -9205,6 +9205,10 @@
               "lastMessageAt"
             ]
           },
+          "labResultsUploaded": {
+            "type": "boolean",
+            "description": "The latest Clinical Remarks have Labs ordered and a medical record was uploaded after that visit was saved"
+          },
           "followUpDone": {
             "type": "boolean",
             "description": "The next appointment after the prescription is completed"
@@ -9314,6 +9318,7 @@
           "followupDate",
           "followupChange",
           "patient",
+          "labResultsUploaded",
           "followUpDone",
           "doctor",
           "branch",

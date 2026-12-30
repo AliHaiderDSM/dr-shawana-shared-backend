@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Follow-ups: lab results uploaded (2026-12-30)
+
+- `GET /branch/prescriptions/follow-ups` rows carry `labResultsUploaded`: the latest Clinical Remarks (`clinical_assessment` of the latest consultation in that branch) have Labs ordered in the Treatment plan and the patient has a medical record (type `medical_record`, not imaging, any branch, by the patient or staff) created after that consultation was saved.
+- Test in `prescriptions.test.ts`.
+
 ## Returns: labelled products sold without a label, and the expired reason (2026-12-30)
 
 - `GET /branch/returns/sale/:saleId/returnable` gives `unlabelled` per product: how many can come back without a label (returnable minus the labels still sold on the sale; everything for a product without labels). Old sales whose labelled products were sold without labels (posSoft imports) can now be returned by quantity; a return line may mix labelled pieces and an unlabelled remainder.

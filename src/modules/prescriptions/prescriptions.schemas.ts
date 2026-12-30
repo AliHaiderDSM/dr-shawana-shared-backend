@@ -293,6 +293,10 @@ export const followUpSchema = registry.register(
         .nullable()
         .openapi({ description: 'When the patient last wrote in chat to any doctor; null if never' }),
     }),
+    labResultsUploaded: z.boolean().openapi({
+      description:
+        'The latest Clinical Remarks have Labs ordered and a medical record was uploaded after that visit was saved',
+    }),
     followUpDone: z
       .boolean()
       .openapi({ description: 'The next appointment after the prescription is completed' }),

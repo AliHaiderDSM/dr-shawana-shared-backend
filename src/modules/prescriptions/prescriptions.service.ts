@@ -406,6 +406,19 @@ const LATEST_CLINICAL_REMARKS = `
    ORDER BY c.created_at DESC
    LIMIT 1`;
 
+const LAB_RESULTS_UPLOADED = `
+  EXISTS (SELECT 1
+            FROM (SELECT cs.data, c.created_at
+                    FROM consultation_sections cs
+                    JOIN consultations c ON c.id = cs.consultation_id AND c.deleted_at IS NULL
+                   WHERE c.patient_id = l.patient_id AND c.branch_id = l.branch_id AND cs.deleted_at IS NULL
+                     AND cs.section_key = 'clinical_assessment'
+                   ORDER BY c.created_at DESC
+                   LIMIT 1) lab
+            JOIN medical_records mr ON mr.patient_id = l.patient_id AND mr.deleted_at IS NULL
+                                   AND mr.type = 'medical_record' AND mr.created_at >= lab.created_at
+           WHERE lab.data->'treatmentPlan' @> '["labs_ordered"]'::jsonb)`;
+
 const CLINICAL_FILTER_FIELDS: Record<(typeof CLINICAL_FILTER_KEYS)[number], string> = {
   menopauseStage: 'menopauseStage',
   menopauseType: 'menopauseType',
@@ -564,7 +577,7 @@ export const prescriptionsService = {
               acc.last_login_at AS "lastLoginAt", lm.at AS "lastMessageAt",
               COALESCE(fl.loyal_patient, false) AS "loyalPatient", fl.affordability,
               fl.unaffordable_item AS "unaffordableItem", fl.financial_assistance AS "financialAssistance",
-              fl.category::text AS category,
+              fl.category::text AS category, ${LAB_RESULTS_UPLOADED} AS "labResultsUploaded",
               ${
                 byAppointment
                   ? `ra.id AS "rangeId", to_char(ra.date, 'YYYY-MM-DD') AS "rangeDate",
@@ -613,6 +626,7 @@ export const prescriptionsService = {
           },
           lastMessageAt: r.lastMessageAt ? new Date(r.lastMessageAt).toISOString() : null,
         },
+        labResultsUploaded: Boolean(r.labResultsUploaded),
         followUpDone: r.nextStatus === 'completed',
         doctor: { id: String(r.doctorId), name: String(r.doctorName) },
         branch: { id: String(r.branchId), code: String(r.branchCode), name: String(r.branchName) },

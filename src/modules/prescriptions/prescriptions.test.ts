@@ -498,6 +498,22 @@ describe('prescriptions', () => {
       expect(await followUps(superAdmin, `${lahore}&treatment=referred_to_specialist`)).toHaveLength(1);
       expect(await followUps(superAdmin, `${lahore}&treatment=labs_ordered`)).toHaveLength(1);
       expect(await followUps(superAdmin, `${lahore}&treatment=imaging_ordered`)).toHaveLength(0);
+      const labsBefore = await followUps(superAdmin, `${lahore}&treatment=labs_ordered`);
+      expect(labsBefore[0]).toMatchObject({ labResultsUploaded: false });
+      const addRecord = (type: string) =>
+        AppDataSource.query(
+          `INSERT INTO medical_records (branch_id, patient_id, type, date, uploaded_by_patient)
+           SELECT branch_id, patient_id, $2, CURRENT_DATE, true FROM consultations WHERE id = $1`,
+          [consultationId, type],
+        );
+      await addRecord('imaging');
+      expect((await followUps(superAdmin, `${lahore}&treatment=labs_ordered`))[0]).toMatchObject({
+        labResultsUploaded: false,
+      });
+      await addRecord('medical_record');
+      expect((await followUps(superAdmin, `${lahore}&treatment=labs_ordered`))[0]).toMatchObject({
+        labResultsUploaded: true,
+      });
       expect(
         (await api('get', `/branch/prescriptions/follow-ups${lahore}&treatment=nope`, superAdmin)).status,
       ).toBe(400);
