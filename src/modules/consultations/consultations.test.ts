@@ -505,6 +505,17 @@ describe('consultations and clinical records', () => {
     });
 
     it('sets a visit category and shows it in the super admin patient activity', async () => {
+      for (const category of ['bitter', 'overseas']) {
+        const flagged = await api(
+          'post',
+          `/branch/consultations/${consultationId}/category`,
+          doctorUser,
+        ).send({
+          category,
+        });
+        expect(flagged.status).toBe(200);
+        expect(flagged.body.data.category).toBe(category);
+      }
       const set = await api('post', `/branch/consultations/${consultationId}/category`, doctorUser).send({
         category: 'medical_professional',
       });

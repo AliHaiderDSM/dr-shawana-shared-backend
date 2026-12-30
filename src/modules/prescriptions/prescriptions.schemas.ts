@@ -21,7 +21,7 @@ import {
   MENOPAUSE_STAGES,
   MENOPAUSE_TYPES,
   DIAGNOSES,
-  THERAPY_PLAN,
+  TREATMENT_PLAN,
   TREATMENT_ADHERENCE,
 } from '../consultations/section-schemas';
 import {
@@ -193,8 +193,8 @@ export const followUpListQuerySchema = listQuerySchema(
   adherence: clinicalFilter(TREATMENT_ADHERENCE, 'treatment adherence'),
   progress: clinicalFilter(CLINICAL_PROGRESS, 'clinical progress'),
   treatment: clinicalFilter(
-    [...THERAPY_PLAN, 'referred_to_specialist'],
-    'treatment plan (therapies, or referred to specialist)',
+    TREATMENT_PLAN,
+    'treatment plan (therapies, or an Other item: labs ordered, imaging ordered, lifestyle counseling, referred to specialist)',
   ),
   followup: z.enum(FOLLOW_UP_DATE_FILTERS).default('with_date').openapi({
     description:
@@ -239,7 +239,7 @@ export const followUpListQuerySchema = listQuerySchema(
   }),
   flag: z.enum(FOLLOW_UP_FLAGS).optional().openapi({
     description:
-      'Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>, category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging>',
+      'Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>, category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging, bitter, overseas>',
   }),
   lastMessage: z.enum(LAST_MESSAGE_WINDOWS).optional().openapi({
     description:

@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Patient flags Bitter and Overseas; follow-ups treatment filter takes every Other item (2026-12-30)
+
+- Migration `BitterOverseasFlags`: consultation category accepts `bitter` and `overseas` (`POST /branch/consultations/:id/category`), and Follow-up Patients `flag=category:bitter` / `category:overseas`.
+- Follow-ups `treatment` also takes `labs_ordered`, `imaging_ordered` and `lifestyle_counseling` (every Treatment plan item). Tests: `consultations.test.ts`, `prescriptions.test.ts`.
+
 ## Patient requests: reply push and message history (2026-12-29)
 
 - Migration `RequestEventMessage`: `patient_request_events.message` (text). Backfilled with the patient message on `submitted` steps and the current reply on the step that saved it.

@@ -9164,6 +9164,8 @@
                       "vip",
                       "complex_case",
                       "challenging",
+                      "bitter",
+                      "overseas",
                       "serious",
                       "moderate",
                       "mild",
@@ -12220,6 +12222,8 @@
               "vip",
               "complex_case",
               "challenging",
+              "bitter",
+              "overseas",
               null
             ]
           }
@@ -12362,6 +12366,8 @@
               "vip",
               "complex_case",
               "challenging",
+              "bitter",
+              "overseas",
               "serious",
               "moderate",
               "mild",
@@ -15740,6 +15746,8 @@
               "vip",
               "complex_case",
               "challenging",
+              "bitter",
+              "overseas",
               "serious",
               "moderate",
               "mild",
@@ -16322,6 +16330,8 @@
                     "vip",
                     "complex_case",
                     "challenging",
+                    "bitter",
+                    "overseas",
                     "serious",
                     "moderate",
                     "mild",
@@ -16438,6 +16448,12 @@
                     "type": "integer"
                   },
                   "challenging": {
+                    "type": "integer"
+                  },
+                  "bitter": {
+                    "type": "integer"
+                  },
+                  "overseas": {
                     "type": "integer"
                   },
                   "serious": {
@@ -47730,12 +47746,15 @@
                 "continue_bhrt",
                 "stop_therapy",
                 "change_formulation",
+                "labs_ordered",
+                "imaging_ordered",
+                "lifestyle_counseling",
                 "referred_to_specialist"
               ],
-              "description": "Super admin only: treatment plan (therapies, or referred to specialist) in the latest Clinical Remarks of the patient in the branch"
+              "description": "Super admin only: treatment plan (therapies, or an Other item: labs ordered, imaging ordered, lifestyle counseling, referred to specialist) in the latest Clinical Remarks of the patient in the branch"
             },
             "required": false,
-            "description": "Super admin only: treatment plan (therapies, or referred to specialist) in the latest Clinical Remarks of the patient in the branch",
+            "description": "Super admin only: treatment plan (therapies, or an Other item: labs ordered, imaging ordered, lifestyle counseling, referred to specialist) in the latest Clinical Remarks of the patient in the branch",
             "name": "treatment",
             "in": "query"
           },
@@ -47920,12 +47939,14 @@
                 "category:medical_professional",
                 "category:vip",
                 "category:complex_case",
-                "category:challenging"
+                "category:challenging",
+                "category:bitter",
+                "category:overseas"
               ],
-              "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>, category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging>"
+              "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>, category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging, bitter, overseas>"
             },
             "required": false,
-            "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>, category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging>",
+            "description": "Patient flag from the latest consultation: loyal_patient, financial_assistance (any level) or financial_assistance:<off_25, off_50, complimentary>, affordability:<no_budget_constraints, limited_budget, unable_to_afford>, unaffordable:<medication, follow_up_appointment, skincare, supplements>, category:<celebrity, male_patient, transgender, cancer_survivor, medical_professional, vip, complex_case, challenging, bitter, overseas>",
             "name": "flag",
             "in": "query"
           },
@@ -58807,6 +58828,8 @@
                               "vip",
                               "complex_case",
                               "challenging",
+                              "bitter",
+                              "overseas",
                               "serious",
                               "moderate",
                               "mild",
@@ -60872,6 +60895,8 @@
                 "vip",
                 "complex_case",
                 "challenging",
+                "bitter",
+                "overseas",
                 "serious",
                 "moderate",
                 "mild",
@@ -60988,6 +61013,8 @@
                 "vip",
                 "complex_case",
                 "challenging",
+                "bitter",
+                "overseas",
                 "serious",
                 "moderate",
                 "mild",

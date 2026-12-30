@@ -17,6 +17,8 @@ export const CONSULTATION_CATEGORIES = [
   'vip',
   'complex_case',
   'challenging',
+  'bitter',
+  'overseas',
 ] as const;
 export const OLD_CONSULTATION_CATEGORIES = ['serious', 'moderate', 'mild', 'follow_up'] as const;
 export const STORED_CONSULTATION_CATEGORIES = [
@@ -36,7 +38,7 @@ export type StoredConsultationCategory = (typeof STORED_CONSULTATION_CATEGORIES)
 @Index('UQ_consultations_appointment', ['appointmentId'], { unique: true, where: `"deleted_at" IS NULL` })
 @Check(
   'CHK_consultations_category',
-  `"category" IS NULL OR "category" IN ('celebrity', 'male_patient', 'transgender', 'cancer_survivor', 'medical_professional', 'vip', 'complex_case', 'challenging', 'serious', 'moderate', 'mild', 'follow_up')`,
+  `"category" IS NULL OR "category" IN ('celebrity', 'male_patient', 'transgender', 'cancer_survivor', 'medical_professional', 'vip', 'complex_case', 'challenging', 'serious', 'moderate', 'mild', 'follow_up', 'bitter', 'overseas')`,
 )
 @Check(
   'CHK_consultations_affordability',

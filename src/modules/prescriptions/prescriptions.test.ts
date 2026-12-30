@@ -487,9 +487,10 @@ describe('prescriptions', () => {
       expect(await followUps(superAdmin, `${lahore}&progress=deteriorated`)).toHaveLength(0);
       expect(await followUps(superAdmin, '?complaint=gsm')).toHaveLength(1);
       expect(await followUps(superAdmin, `${lahore}&treatment=referred_to_specialist`)).toHaveLength(1);
+      expect(await followUps(superAdmin, `${lahore}&treatment=labs_ordered`)).toHaveLength(1);
+      expect(await followUps(superAdmin, `${lahore}&treatment=imaging_ordered`)).toHaveLength(0);
       expect(
-        (await api('get', `/branch/prescriptions/follow-ups${lahore}&treatment=labs_ordered`, superAdmin))
-          .status,
+        (await api('get', `/branch/prescriptions/follow-ups${lahore}&treatment=nope`, superAdmin)).status,
       ).toBe(400);
       expect((await api('get', '/branch/prescriptions/follow-ups?complaint=gsm', doctorUser)).status).toBe(
         403,
@@ -600,6 +601,8 @@ describe('prescriptions', () => {
         'affordability:limited_budget',
         'unaffordable:medication',
         'category:celebrity',
+        'category:bitter',
+        'category:overseas',
       ])
         expect(await followUps(doctorUser, `?flag=${flag}`)).toHaveLength(0);
       expect((await api('get', '/branch/prescriptions/follow-ups?flag=vip', doctorUser)).status).toBe(400);
