@@ -5,10 +5,24 @@ import { Patient } from '../patients/patient.entity';
 
 export const PLAN_MEDICINE_CATEGORIES = ['supplement', 'medicine', 'glp', 'bhrt'] as const;
 export const PLAN_BLOOD_WORK_CATEGORIES = ['lab'] as const;
+export const PLAN_IMAGING_CATEGORIES = ['imaging'] as const;
+export const PLAN_CATEGORIES = [
+  ...PLAN_MEDICINE_CATEGORIES,
+  ...PLAN_BLOOD_WORK_CATEGORIES,
+  ...PLAN_IMAGING_CATEGORIES,
+] as const;
+
+export type PlanItemKind = 'medicine' | 'blood_work' | 'imaging';
+
+export function planKindOf(category: string): PlanItemKind {
+  if ((PLAN_BLOOD_WORK_CATEGORIES as readonly string[]).includes(category)) return 'blood_work';
+  if ((PLAN_IMAGING_CATEGORIES as readonly string[]).includes(category)) return 'imaging';
+  return 'medicine';
+}
 
 export interface TreatmentPlanItem {
   catalogItemId: string;
-  kind: 'medicine' | 'blood_work';
+  kind: PlanItemKind;
   category: string;
   groupName: string;
   name: string;

@@ -11881,7 +11881,7 @@
               "format": "uuid"
             },
             "maxItems": 200,
-            "description": "Ticked medicines and blood tests from GET /doctor/plan-options; the whole list is replaced"
+            "description": "Ticked medicines, blood tests and imaging from GET /doctor/plan-options; the whole list is replaced"
           }
         },
         "required": [
@@ -11959,11 +11959,46 @@
                 "dose"
               ]
             }
+          },
+          "imaging": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "dose": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "category",
+                "groupName",
+                "name",
+                "dose"
+              ]
+            }
           }
         },
         "required": [
           "medicines",
-          "bloodWork"
+          "bloodWork",
+          "imaging"
         ]
       },
       "DoctorRemarks": {
@@ -17680,6 +17715,29 @@
                 "groupName"
               ]
             }
+          },
+          "imaging": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "name",
+                "groupName"
+              ]
+            }
           }
         },
         "required": [
@@ -17691,7 +17749,8 @@
           "createdAt",
           "updatedAt",
           "medicines",
-          "bloodWork"
+          "bloodWork",
+          "imaging"
         ]
       },
       "LabReportSummary": {
@@ -57632,7 +57691,7 @@
         "summary": "Active medicines (supplements, medicines, GLP, BHRT) and blood tests of the doctor’s branch that can be ticked on a plan of treatment",
         "responses": {
           "200": {
-            "description": "Medicines and blood tests",
+            "description": "Medicines, blood tests and imaging",
             "content": {
               "application/json": {
                 "schema": {

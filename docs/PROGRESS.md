@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Plans of treatment: imaging, and plan medicines in the patient medicines list (2026-12-30)
+
+- A plan item can be imaging (catalog category `imaging`, item `kind: imaging`). `GET /doctor/plan-options` returns `imaging`; `POST /doctor/patients/:id/plans` and `PUT /doctor/plans/:id` accept imaging ids. The patient (`GET /patient/treatment-plans`) and the dashboard (`GET /branch/patients/:id/treatment-plans`) get `imaging[]`. Push and chat note "Added imaging to your plan." / "Updated your imaging.".
+- `GET /patient/medicines` (and the doctor app patient medicines) also list the medicines of each plan of treatment: entries carry `key`, `source` (`prescription` or `plan`), `planId`; plan entries have `prescriptionId`/`prescriptionNo` null and the BHRT how-to-use as item `instructions`. Test: `doctor-app.test.ts`.
+
 ## Patient flags Bitter and Overseas; follow-ups treatment filter takes every Other item (2026-12-30)
 
 - Migration `BitterOverseasFlags`: consultation category accepts `bitter` and `overseas` (`POST /branch/consultations/:id/category`), and Follow-up Patients `flag=category:bitter` / `category:overseas`.

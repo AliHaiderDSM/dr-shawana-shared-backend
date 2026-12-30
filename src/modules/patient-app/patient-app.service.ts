@@ -361,6 +361,9 @@ export const patientAppService = {
       bloodWork: r.items
         .filter((i) => i.kind === 'blood_work')
         .map((i) => ({ name: i.name, groupName: i.groupName })),
+      imaging: r.items
+        .filter((i) => i.kind === 'imaging')
+        .map((i) => ({ name: i.name, groupName: i.groupName })),
     }));
   },
 

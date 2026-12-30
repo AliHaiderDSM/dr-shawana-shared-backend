@@ -51,6 +51,9 @@ export const treatmentPlansService = {
       bloodWork: r.items
         .filter((i) => i.kind === 'blood_work')
         .map((i) => ({ catalogItemId: i.catalogItemId, name: i.name, groupName: i.groupName })),
+      imaging: r.items
+        .filter((i) => i.kind === 'imaging')
+        .map((i) => ({ catalogItemId: i.catalogItemId, name: i.name, groupName: i.groupName })),
     }));
   },
 };

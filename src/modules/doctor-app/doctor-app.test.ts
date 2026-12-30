@@ -426,6 +426,43 @@ describe('doctor app', () => {
     }
   });
 
+  it('adds imaging to a plan and lists plan medicines with the patient medicines', async () => {
+    const options = (await staff('get', '/doctor/plan-options', doctorUser)).body.data;
+    expect(options.imaging.length).toBeGreaterThan(0);
+    expect(options.imaging.every((o: { category: string }) => o.category === 'imaging')).toBe(true);
+    const scan = options.imaging[0];
+    const medicine = options.medicines[0];
+    const created = await staff('post', `/doctor/patients/${patientId}/plans`, doctorUser).send({
+      plan: null,
+      catalogItemIds: [scan.id, medicine.id],
+    });
+    expect(created.status).toBe(201);
+    const planId = created.body.data.id;
+
+    const plans = await request(app)
+      .get('/api/v1/patient/treatment-plans')
+      .set({ Authorization: `Bearer ${patientToken}` });
+    expect(plans.body.data.find((p: { id: string }) => p.id === planId)).toMatchObject({
+      imaging: [{ name: scan.name, groupName: scan.groupName }],
+      medicines: [expect.objectContaining({ name: medicine.name })],
+      bloodWork: [],
+    });
+
+    const medicines = await request(app)
+      .get('/api/v1/patient/medicines')
+      .set({ Authorization: `Bearer ${patientToken}` });
+    expect(medicines.status).toBe(200);
+    const fromPlan = medicines.body.data.find((v: { planId: string | null }) => v.planId === planId);
+    expect(fromPlan).toMatchObject({
+      key: `plan-${planId}`,
+      source: 'plan',
+      prescriptionId: null,
+      doctor: 'Dr. Shawana',
+      items: [expect.objectContaining({ name: medicine.name, category: medicine.category })],
+    });
+    expect(fromPlan.items.some((i: { name: string }) => i.name === scan.name)).toBe(false);
+  });
+
   it('shows the plans on the dashboard for the branch only', async () => {
     const res = await staff('get', `/branch/patients/${patientId}/treatment-plans`, admin);
     expect(res.status).toBe(200);
@@ -652,15 +689,15 @@ describe('doctor app', () => {
 
     const medicines = await staff('get', `/doctor/patients/${patientId}/medicines`, doctorUser);
     expect(medicines.status).toBe(200);
-    expect(medicines.body.data).toHaveLength(1);
-    expect(medicines.body.data[0]).toMatchObject({
+    const fromPrescriptions = (medicines.body.data as { source: string; items: { name: string }[] }[]).filter(
+      (v) => v.source === 'prescription',
+    );
+    expect(fromPrescriptions).toHaveLength(1);
+    expect(fromPrescriptions[0]).toMatchObject({
       prescriptionId: prescription.body.data.id,
       doctor: 'Dr. Shawana',
     });
-    expect((medicines.body.data[0].items as { name: string }[]).map((i) => i.name).sort()).toEqual([
-      'Metformin',
-      'Vitamin D',
-    ]);
+    expect(fromPrescriptions[0]!.items.map((i) => i.name).sort()).toEqual(['Metformin', 'Vitamin D']);
     expect((await staff('get', `/doctor/patients/${patientId}/medicines`, otherDoctorUser)).status).toBe(404);
     expect((await staff('get', `/doctor/patients/${strangerId}/medicines`, doctorUser)).status).toBe(404);
     expect((await staff('get', `/doctor/patients/${patientId}/medicines`, frontDesk)).status).toBe(403);

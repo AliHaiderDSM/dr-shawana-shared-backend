@@ -7,6 +7,8 @@ import { consultationsService } from '../consultations/consultations.service';
 import { mergeIntake, PUBLIC_SECTIONS, type PublicSectionKey } from '../patient-links/patient-links.service';
 import { Patient } from '../patients/patient.entity';
 import { Prescription } from '../prescriptions/prescription.entity';
+import type { TreatmentPlanItem } from '../treatment-plans/treatment-plan.entity';
+import { planHowToUse } from '../treatment-plans/treatment-plans.service';
 
 export const MEDICINE_CATEGORIES = ['medicine', 'supplement'] as const;
 
@@ -162,9 +164,13 @@ export const patientIntakeService = {
       .orderBy('rx.date', 'DESC')
       .addOrderBy('rx.createdAt', 'DESC')
       .getMany();
-    return rows
+    const fromPrescriptions = rows
       .map((rx) => ({
-        prescriptionId: rx.id,
+        key: `prescription-${rx.id}`,
+        source: 'prescription' as const,
+        planId: null,
+        createdAt: rx.createdAt.toISOString(),
+        prescriptionId: rx.id as string | null,
         prescriptionNo: rx.prescriptionNo,
         date: rx.date,
         doctor: rx.doctor?.displayName ?? null,
@@ -183,8 +189,47 @@ export const patientIntakeService = {
           })),
       }))
       .filter((rx) => rx.items.length > 0);
+    const fromPlans = await planMedicines(patientId);
+    return [...fromPrescriptions, ...fromPlans]
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+      .map(({ createdAt: _createdAt, ...visit }) => visit);
   },
 };
+
+async function planMedicines(patientId: string) {
+  const plans = (await AppDataSource.query(
+    `SELECT t.id, t.date::text AS date, t.items, d.display_name AS doctor, t.created_at AS "createdAt"
+       FROM treatment_plans t
+       LEFT JOIN doctors d ON d.id = t.doctor_id
+      WHERE t.patient_id = $1 AND t.deleted_at IS NULL`,
+    [patientId],
+  )) as { id: string; date: string; items: TreatmentPlanItem[]; doctor: string | null; createdAt: Date }[];
+  const howToUse = await planHowToUse(plans.flatMap((p) => p.items));
+  return plans
+    .map((plan) => ({
+      key: `plan-${plan.id}`,
+      source: 'plan' as const,
+      planId: plan.id as string | null,
+      createdAt: plan.createdAt.toISOString(),
+      prescriptionId: null as string | null,
+      prescriptionNo: null as number | null,
+      date: plan.date,
+      doctor: plan.doctor,
+      diagnosis: null as string | null,
+      items: plan.items
+        .filter((i) => i.kind === 'medicine')
+        .map((i) => ({
+          id: `${plan.id}-${i.catalogItemId}`,
+          category: i.category,
+          groupName: i.groupName as string | null,
+          name: i.name,
+          dose: i.dose,
+          instructions: howToUse.get(i.catalogItemId) ?? null,
+          optional: false,
+        })),
+    }))
+    .filter((plan) => plan.items.length > 0);
+}
 
 function emptySections() {
   return Object.fromEntries(PUBLIC_SECTIONS.map((key) => [key, null])) as Record<

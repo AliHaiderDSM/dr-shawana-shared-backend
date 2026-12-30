@@ -22,8 +22,8 @@ import { patientIntakeService } from '../patient-app/patient-intake.service';
 import { prescriptionsService } from '../prescriptions/prescriptions.service';
 import { auditService } from '../audit/audit.service';
 import {
-  PLAN_BLOOD_WORK_CATEGORIES,
-  PLAN_MEDICINE_CATEGORIES,
+  PLAN_CATEGORIES,
+  planKindOf,
   TreatmentPlan,
   type TreatmentPlanItem,
 } from '../treatment-plans/treatment-plan.entity';
@@ -77,7 +77,7 @@ function planText(plan: string | null, items: TreatmentPlanItem[]) {
   const text = plan?.trim() ?? '';
   const written = Boolean(text.replace(/<[^>]*>/g, '').trim());
   if (!written && items.length === 0) {
-    throw AppError.badRequest('Write the plan of treatment or tick a medicine or blood test');
+    throw AppError.badRequest('Write the plan of treatment or tick a medicine, blood test or imaging');
   }
   return written ? text : null;
 }
@@ -90,19 +90,17 @@ async function planItems(branchId: string, ids: string[]): Promise<TreatmentPlan
        FROM prescription_items_catalog
       WHERE branch_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL AND is_active
         AND category::text = ANY($3::text[])`,
-    [branchId, unique, [...PLAN_MEDICINE_CATEGORIES, ...PLAN_BLOOD_WORK_CATEGORIES]],
+    [branchId, unique, [...PLAN_CATEGORIES]],
   )) as { id: string; category: string; groupName: string; name: string; dose: string | null }[];
   if (rows.length !== unique.length) {
-    throw AppError.badRequest('A medicine or blood test is not offered in this branch');
+    throw AppError.badRequest('A medicine, blood test or imaging is not offered in this branch');
   }
   const byId = new Map(rows.map((r) => [r.id, r]));
   return unique.map((id) => {
     const row = byId.get(id)!;
     return {
       catalogItemId: row.id,
-      kind: (PLAN_BLOOD_WORK_CATEGORIES as readonly string[]).includes(row.category)
-        ? 'blood_work'
-        : 'medicine',
+      kind: planKindOf(row.category),
       category: row.category,
       groupName: row.groupName,
       name: row.name,
@@ -111,7 +109,7 @@ async function planItems(branchId: string, ids: string[]): Promise<TreatmentPlan
   });
 }
 
-type PlanPart = 'plan' | 'medicines' | 'blood_work';
+type PlanPart = 'plan' | 'medicines' | 'blood_work' | 'imaging';
 
 const idsOf = (items: TreatmentPlanItem[], kind: TreatmentPlanItem['kind']) =>
   items
@@ -128,6 +126,7 @@ function changedParts(
   if ((before?.plan ?? null) !== after.plan && (before?.plan || after.plan)) parts.push('plan');
   if (idsOf(before?.items ?? [], 'medicine') !== idsOf(after.items, 'medicine')) parts.push('medicines');
   if (idsOf(before?.items ?? [], 'blood_work') !== idsOf(after.items, 'blood_work')) parts.push('blood_work');
+  if (idsOf(before?.items ?? [], 'imaging') !== idsOf(after.items, 'imaging')) parts.push('imaging');
   return parts;
 }
 
@@ -135,12 +134,14 @@ const ADDED: Record<PlanPart, string> = {
   plan: 'Added a new plan of treatment for you.',
   medicines: 'Added medicines to your plan.',
   blood_work: 'Added blood tests to your plan.',
+  imaging: 'Added imaging to your plan.',
 };
 
 const UPDATED: Record<PlanPart, string> = {
   plan: 'Updated your plan of treatment.',
   medicines: 'Updated your medicines.',
   blood_work: 'Updated your blood tests.',
+  imaging: 'Updated your imaging.',
 };
 
 function planMessage(created: boolean, parts: PlanPart[]) {
@@ -199,6 +200,16 @@ function planDetails(before: PlanState | null, after: PlanState, parts: PlanPart
         'Blood tests',
         namesOf(before?.items ?? [], 'blood_work'),
         namesOf(after.items, 'blood_work'),
+        created,
+      ),
+    );
+  }
+  if (parts.includes('imaging')) {
+    lines.push(
+      ...itemLines(
+        'Imaging',
+        namesOf(before?.items ?? [], 'imaging'),
+        namesOf(after.items, 'imaging'),
         created,
       ),
     );
@@ -883,13 +894,10 @@ export const doctorAppService = {
         WHERE branch_id = $1 AND deleted_at IS NULL AND is_active
           AND category::text = ANY($2::text[])
         ORDER BY category, sort_order, name`,
-      [doctor.branchId, [...PLAN_MEDICINE_CATEGORIES, ...PLAN_BLOOD_WORK_CATEGORIES]],
+      [doctor.branchId, [...PLAN_CATEGORIES]],
     )) as { id: string; category: string; groupName: string; name: string; dose: string | null }[];
-    const isBlood = (c: string) => (PLAN_BLOOD_WORK_CATEGORIES as readonly string[]).includes(c);
-    return {
-      medicines: rows.filter((r) => !isBlood(r.category)),
-      bloodWork: rows.filter((r) => isBlood(r.category)),
-    };
+    const of = (kind: string) => rows.filter((r) => planKindOf(r.category) === kind);
+    return { medicines: of('medicine'), bloodWork: of('blood_work'), imaging: of('imaging') };
   },
 
   async addPlan(actor: Actor, staffId: string, patientId: string, input: TreatmentPlanInput) {

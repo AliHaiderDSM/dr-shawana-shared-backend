@@ -239,6 +239,7 @@ const treatmentPlanSchema = registry.register(
       }),
     ),
     bloodWork: z.array(z.object({ catalogItemId: z.uuid(), name: z.string(), groupName: z.string() })),
+    imaging: z.array(z.object({ catalogItemId: z.uuid(), name: z.string(), groupName: z.string() })),
   }),
 );
 registry.registerPath({

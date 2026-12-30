@@ -34,7 +34,7 @@ const treatmentPlanBody = registry.register(
     }),
     catalogItemIds: z.array(z.uuid()).max(200).openapi({
       description:
-        'Ticked medicines and blood tests from GET /doctor/plan-options; the whole list is replaced',
+        'Ticked medicines, blood tests and imaging from GET /doctor/plan-options; the whole list is replaced',
     }),
   }),
 );
@@ -47,7 +47,7 @@ const planOption = z.object({
 });
 const planOptionsSchema = registry.register(
   'DoctorPlanOptions',
-  z.object({ medicines: z.array(planOption), bloodWork: z.array(planOption) }),
+  z.object({ medicines: z.array(planOption), bloodWork: z.array(planOption), imaging: z.array(planOption) }),
 );
 const patientsQuery = z.object({
   search: z.string().trim().max(100).optional(),
@@ -571,7 +571,10 @@ registry.registerPath({
   summary:
     'Active medicines (supplements, medicines, GLP, BHRT) and blood tests of the doctor’s branch that can be ticked on a plan of treatment',
   responses: {
-    200: { description: 'Medicines and blood tests', ...jsonContent(dataEnvelope(planOptionsSchema)) },
+    200: {
+      description: 'Medicines, blood tests and imaging',
+      ...jsonContent(dataEnvelope(planOptionsSchema)),
+    },
     ...errorResponses,
   },
 });
