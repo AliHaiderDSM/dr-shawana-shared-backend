@@ -132,7 +132,20 @@ function toPrescriptionDetail(rx: Prescription, appointmentId: string | null) {
   };
 }
 
-async function notifyDoctorsOfUpload(patientId: string, type: 'medical_record' | 'imaging') {
+async function uploadDoctor(patientId: string, appointmentId: string | null) {
+  const [row] = (await AppDataSource.query(
+    `SELECT a.doctor_id AS "doctorId"
+       FROM appointments a
+       JOIN doctors d ON d.id = a.doctor_id AND d.deleted_at IS NULL
+      WHERE a.patient_id = $1 AND a.deleted_at IS NULL
+      ORDER BY (a.id = $2::uuid) DESC NULLS LAST, (a.status = 'cancelled'), a.date DESC, a.time_from DESC
+      LIMIT 1`,
+    [patientId, appointmentId],
+  )) as { doctorId: string }[];
+  return row?.doctorId ?? null;
+}
+
+async function notifyDoctorOfUpload(patientId: string, doctorId: string, type: 'medical_record' | 'imaging') {
   const [who] = (await AppDataSource.query(`SELECT name FROM patients WHERE id = $1`, [patientId])) as {
     name: string;
   }[];
@@ -140,11 +153,8 @@ async function notifyDoctorsOfUpload(patientId: string, type: 'medical_record' |
     `SELECT DISTINCT t.token
        FROM staff_push_tokens t
        JOIN doctors d ON d.staff_id = t.staff_id AND d.deleted_at IS NULL
-      WHERE EXISTS (
-        SELECT 1 FROM appointments a
-         WHERE a.patient_id = $1 AND a.doctor_id = d.id AND a.deleted_at IS NULL
-      )`,
-    [patientId],
+      WHERE d.id = $1`,
+    [doctorId],
   )) as { token: string }[];
   if (tokens.length === 0) return;
   const gone = await sendExpoPush(
@@ -418,11 +428,15 @@ export const patientAppService = {
       type,
       visit?.id ?? null,
     );
-    await notifyDoctorsOfUpload(patientId, type).catch(() => undefined);
-    await postPatientNotice(
-      patientId,
-      type === 'imaging' ? 'Uploaded new imaging/scans.' : 'Uploaded new medical records.',
-    ).catch(() => undefined);
+    const doctorId = await uploadDoctor(patientId, visit?.id ?? null);
+    if (doctorId) {
+      await notifyDoctorOfUpload(patientId, doctorId, type).catch(() => undefined);
+      await postPatientNotice(
+        patientId,
+        doctorId,
+        type === 'imaging' ? 'Uploaded new imaging/scans.' : 'Uploaded new medical records.',
+      ).catch(() => undefined);
+    }
     return (await documents(patientId)).find((d) => d.id === record.id) ?? null;
   },
 

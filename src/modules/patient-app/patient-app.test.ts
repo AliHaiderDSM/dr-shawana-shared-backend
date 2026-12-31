@@ -800,4 +800,56 @@ describe('patient app', () => {
     expect((await asPatient('get', '/patient/me', phoneB.accessToken)).status).toBe(401);
     expect((await asPatient('get', '/patient/me', phoneA.accessToken)).status).toBe(200);
   });
+
+  it('tells only the doctor of the latest visit about a new upload', async () => {
+    const branchId = (await createBranch({ code: 'LHU' })).id;
+    const admin = await createStaff(fake, { role: 'branch_admin', branchId });
+    const desk = await createStaff(fake, { role: 'front_desk', branchId });
+    const addDoctor = async (displayName: string) => {
+      const user = await createStaff(fake, { role: 'doctor', branchId });
+      return (await staff('post', '/branch/doctors', admin).send({ staffId: user.id, displayName })).body.data
+        .id as string;
+    };
+    const earlierDoctor = await addDoctor('Dr. Earlier');
+    const latestDoctor = await addDoctor('Dr. Latest');
+    const patient = (
+      await staff('post', '/branch/patients', desk).send({
+        name: 'Hina',
+        phone: '923007778899',
+        city: 'Lahore',
+      })
+    ).body.data.id as string;
+    const book = (doctorId: string, date: string) =>
+      staff('post', '/branch/appointments', desk).send({
+        patientId: patient,
+        doctorId,
+        date,
+        timeFrom: '11:00',
+        timeTo: '11:30',
+        mode: 'physical',
+        visitType: 'new',
+      });
+    expect((await book(earlierDoctor, '2026-08-01')).status).toBe(201);
+    expect((await book(latestDoctor, '2026-09-10')).status).toBe(201);
+    const { code } = (await staff('post', `/branch/patients/${patient}/app-access/code`, desk)).body.data;
+    const token = (await loginWith('03007778899', code)).body.data.accessToken as string;
+
+    const upload = await asPatient('post', '/patient/documents', token).attach(
+      'files',
+      Buffer.from('%PDF-1.4'),
+      {
+        filename: 'cbc.pdf',
+        contentType: 'application/pdf',
+      },
+    );
+    expect(upload.status).toBe(201);
+
+    const notices = (await AppDataSource.query(
+      `SELECT c.doctor_id AS "doctorId" FROM chat_messages m
+         JOIN chat_conversations c ON c.id = m.conversation_id
+        WHERE c.patient_id = $1 AND m.kind = 'record_upload'`,
+      [patient],
+    )) as { doctorId: string }[];
+    expect(notices).toEqual([{ doctorId: latestDoctor }]);
+  });
 });

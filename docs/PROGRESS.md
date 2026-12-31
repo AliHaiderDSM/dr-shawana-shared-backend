@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## App uploads notify one doctor (2026-12-31)
+
+- When a patient uploads a medical record or imaging from the app (`POST /patient/documents`), the chat notice ("Uploaded new medical records.") and the doctor push go only to the doctor of the visit the record is linked to (`targetVisit`), else the doctor of the latest non-cancelled appointment. Before, every doctor the patient had chatted with or seen got them.
+- The patient can still chat with each doctor as before.
+- Test in `patient-app.test.ts`.
+
 ## Follow-ups: lab results uploaded (2026-12-30)
 
 - `GET /branch/prescriptions/follow-ups` rows carry `labResultsUploaded`: the latest Clinical Remarks (`clinical_assessment` of the latest consultation in that branch) have Labs ordered in the Treatment plan and the patient has a medical record (type `medical_record`, not imaging, any branch, by the patient or staff) created after that consultation was saved.
