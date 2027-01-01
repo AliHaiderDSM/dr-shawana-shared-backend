@@ -39383,6 +39383,30 @@
             "required": false,
             "name": "branchId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Registered on or after this day (Pakistan time)"
+            },
+            "required": false,
+            "description": "Registered on or after this day (Pakistan time)",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Registered on or before this day (Pakistan time)"
+            },
+            "required": false,
+            "description": "Registered on or before this day (Pakistan time)",
+            "name": "to",
+            "in": "query"
           }
         ],
         "responses": {

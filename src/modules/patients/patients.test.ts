@@ -9,6 +9,8 @@ import {
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
 import { createApp } from '../../app';
 import { normalizePhone } from './phone';
+import { AppDataSource } from '../../database/data-source';
+import { today } from '../../lib/validation';
 
 const fake = installFakeSupabase();
 const app = createApp();
@@ -173,6 +175,24 @@ describe('patients and doctors', () => {
 
       const byId = await api('get', `/branch/patients?patientNo=${secondNo}`, admin);
       expect(byId.body.data.map((p: { id: string }) => p.id)).toEqual([second.body.data.id]);
+    });
+
+    it('filters by the registration date', async () => {
+      const created = await api('post', '/branch/patients', frontDesk).send({
+        name: 'Registered Old',
+        phone: '923009998803',
+        city: 'Lahore',
+      });
+      await AppDataSource.query(`UPDATE patients SET created_at = '2026-03-10 20:30:00+00' WHERE id = $1`, [
+        created.body.data.id,
+      ]);
+      const ids = async (range: string) =>
+        (await api('get', `/branch/patients?pageSize=100&${range}`, admin)).body.data.map(
+          (p: { id: string }) => p.id,
+        );
+      expect(await ids('from=2026-03-11&to=2026-03-11')).toEqual([created.body.data.id]);
+      expect(await ids('from=2026-03-10&to=2026-03-10')).toEqual([]);
+      expect(await ids(`from=${today()}&to=${today()}`)).not.toContain(created.body.data.id);
     });
   });
 

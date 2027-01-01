@@ -1,6 +1,7 @@
 import { Brackets, type EntityManager, type SelectQueryBuilder } from 'typeorm';
 import { repo } from '../../database/transaction';
 import { escapeLike, paginate } from '../../lib/pagination';
+import { CLINIC_TIME_ZONE } from '../../lib/validation';
 import { Patient } from './patient.entity';
 import { digitsOf, last9Of } from './phone';
 import { type PatientListQuery } from './patients.schemas';
@@ -52,6 +53,10 @@ export const patientsRepository = {
     if (query.patientNo) qb.andWhere('p.patientNo = :patientNo', { patientNo: query.patientNo });
     if (query.city) qb.andWhere('p.city ILIKE :city', { city: escapeLike(query.city) });
     if (query.bhrtStatus) qb.andWhere('p.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
+    if (query.from)
+      qb.andWhere(`(p.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date >= :from`, { from: query.from });
+    if (query.to)
+      qb.andWhere(`(p.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date <= :to`, { to: query.to });
     return paginate(
       qb,
       { ...query, search: undefined },

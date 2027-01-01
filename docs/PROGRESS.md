@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Patient list: registration date filter (2027-01-01)
+
+- `GET /branch/patients` takes `from`/`to`: the day the patient was registered (`created_at` in Pakistan time). The dashboard Customers page opens on the current month.
+- Test in `patients.test.ts`.
+
 ## App uploads notify one doctor (2026-12-31)
 
 - When a patient uploads a medical record or imaging from the app (`POST /patient/documents`), the chat notice ("Uploaded new medical records.") and the doctor push go only to the doctor of the visit the record is linked to (`targetVisit`), else the doctor of the latest non-cancelled appointment. Before, every doctor the patient had chatted with or seen got them.

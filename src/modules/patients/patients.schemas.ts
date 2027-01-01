@@ -54,6 +54,8 @@ export const patientListQuerySchema = listQuerySchema(['createdAt', 'name', 'cit
   bhrtStatus: z.enum(BHRT_STATUSES).optional(),
   patientNo: z.coerce.number().int().positive().optional(),
   branchId: z.uuid().optional(),
+  from: dateInput.optional().openapi({ description: 'Registered on or after this day (Pakistan time)' }),
+  to: dateInput.optional().openapi({ description: 'Registered on or before this day (Pakistan time)' }),
 });
 
 export const patientSearchQuerySchema = z.object({
