@@ -117,6 +117,8 @@ describe('staff web push', () => {
       (await api('post', `/admin/discount-requests/${asked.body.data.id}/approve`, owner).send({})).status,
     ).toBe(200);
     expect(await badge()).toBe(0);
+    await staffPush.notifyChanges(sender);
+    expect(sent).toEqual([]);
   });
 
   it('forgets an expired browser and lets the owner unsubscribe', async () => {
