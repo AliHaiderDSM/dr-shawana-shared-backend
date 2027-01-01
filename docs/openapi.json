@@ -66589,6 +66589,20 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "new",
+                "repeat"
+              ],
+              "description": "new: the first sale of the patient (no earlier sale in any branch); repeat: the patient had an earlier sale. Deleted sales and cancelled or returned orders do not count as earlier sales."
+            },
+            "required": false,
+            "description": "new: the first sale of the patient (no earlier sale in any branch); repeat: the patient had an earlier sale. Deleted sales and cancelled or returned orders do not count as earlier sales.",
+            "name": "customerType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "date",
               "example": "2026-09-30"
             },
