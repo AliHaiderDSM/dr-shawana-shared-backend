@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## GRN line whose labelled pieces left the warehouse (2027-01-01)
+
+- Removing a stock-in line (delete, or a GRN edit that changes its qty or batch) now first checks whether its labelled pieces are in another branch. If so it answers 409 with where they are (for example "17 in stock at Al-Latif Center, 1 sold at Al-Latif Center") and changes nothing. Before, it said "Its stock already carries labels", and when only some pieces had left it could reverse the whole line.
+- Unit cost, dates and note of such a line can still be edited.
+- Test in `stock-in-edits.test.ts`.
+
 ## Sales list: new or repeat sale (2027-01-01)
 
 - `GET /branch/sales` takes `customerType`: `new` = the first sale of the patient (no earlier sale in any branch, by sale date then entry time), `repeat` = the patient had an earlier sale. Deleted sales and cancelled or returned orders are not counted as earlier sales.

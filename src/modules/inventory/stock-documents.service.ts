@@ -606,6 +606,19 @@ export function createStockDocumentService<T extends StockDocument>(config: Docu
         assertNotTransferIn(record);
         if (config.kind === 'stock_out') await transfersService.undo(em, actor, record as StockOut);
         if (config.kind === 'stock_in') {
+          const away = (await em.query(
+            `SELECT b.name, i.status::text AS status, COUNT(*)::int AS n
+               FROM inventory_items i JOIN branches b ON b.id = i.branch_id
+              WHERE i.source_type = 'stock_in' AND i.source_id = $1 AND i.branch_id <> $2 AND i.deleted_at IS NULL
+              GROUP BY b.name, i.status ORDER BY b.name, i.status`,
+            [record.id, branchId],
+          )) as { name: string; status: string; n: number }[];
+          if (away.length > 0) {
+            const where = away.map((a) => `${a.n} ${a.status.replace(/_/g, ' ')} at ${a.name}`).join(', ');
+            throw AppError.conflict(
+              `The labelled pieces of this line have already left this stock (${where}), so its quantity or batch cannot change here. Unit cost, dates and note can still be edited.`,
+            );
+          }
           const removed = await inventoryItemsService.removeUntouched(
             em,
             branchId,

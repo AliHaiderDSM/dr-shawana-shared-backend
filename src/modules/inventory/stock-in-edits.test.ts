@@ -2,6 +2,7 @@ import request from 'supertest';
 import { bearer, createBranch, createStaff } from '../../../tests/helpers/fixtures';
 import { installFakeSupabase } from '../../../tests/helpers/supabase-fake';
 import { createApp } from '../../app';
+import { AppDataSource } from '../../database/data-source';
 
 const fake = installFakeSupabase();
 const app = createApp();
@@ -223,5 +224,44 @@ describe('Editing a GRN', () => {
         })
       ).status,
     ).toBe(403);
+  });
+
+  it('explains that a line cannot change once its labelled pieces left for a branch', async () => {
+    const branchId = (await createBranch({ code: 'LHG', name: 'Gulberg' })).id;
+    const entry = await as(lab, 'post', '/branch/stock-ins').send({
+      date: '2026-10-07',
+      items: [
+        {
+          unitCost: '100',
+          productId: serum,
+          qty: '4',
+          batch: 'S-7',
+          expiryDate: '2028-06-30',
+          labels: 'generate',
+        },
+      ],
+    });
+    const grn = entry.body.data[0].grnNo as string;
+    const lineId = entry.body.data[0].id as string;
+    await as(keeper, 'post', `/branch/stock-receipts/${grn}/confirm`)
+      .send({ date: '2026-10-07' })
+      .expect(200);
+    await AppDataSource.query(
+      `UPDATE inventory_items SET branch_id = $1 WHERE source_type = 'stock_in' AND source_id = $2`,
+      [branchId, lineId],
+    );
+    const before = await stockOf('Vitamin C Serum');
+
+    const edited = await as(superAdmin, 'put', `/branch/stock-receipts/${grn}/lines`, warehouseId).send({
+      update: [{ id: lineId, qty: '3' }],
+    });
+    expect(edited.status).toBe(409);
+    expect(edited.body.error.message).toContain('4 in stock at Gulberg');
+    expect(await stockOf('Vitamin C Serum')).toBe(before);
+
+    const costOnly = await as(superAdmin, 'put', `/branch/stock-receipts/${grn}/lines`, warehouseId).send({
+      update: [{ id: lineId, unitCost: '120' }],
+    });
+    expect(costOnly.status).toBe(200);
   });
 });
