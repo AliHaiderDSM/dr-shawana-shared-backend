@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Sidebar discount badge: waiting only (2027-01-01)
+
+- The branch Discount Requests badge in `GET /branch/badges` counts only requests waiting for a decision (`pending`). Approved requests not used yet are no longer counted.
+- Test in `push.test.ts`.
+
 ## Patient list: registration date filter (2027-01-01)
 
 - `GET /branch/patients` takes `from`/`to`: the day the patient was registered (`created_at` in Pakistan time). The dashboard Customers page opens on the current month.

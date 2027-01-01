@@ -144,7 +144,7 @@ export async function badgeCounts(viewer: BadgeViewer): Promise<BadgeCounts> {
     ),
     one(
       `SELECT COUNT(*)::int AS n FROM discount_requests
-        WHERE branch_id = $1 AND status IN ('pending', 'approved') AND deleted_at IS NULL`,
+        WHERE branch_id = $1 AND status = 'pending' AND deleted_at IS NULL`,
       [branchId],
     ),
     one(

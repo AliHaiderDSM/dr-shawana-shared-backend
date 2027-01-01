@@ -110,6 +110,13 @@ describe('staff web push', () => {
     sent.length = 0;
     await staffPush.notifyChanges(sender);
     expect(sent).toEqual([]);
+
+    const badge = async () => (await api('get', '/branch/badges', frontDesk)).body.data.discountRequests;
+    expect(await badge()).toBe(1);
+    expect(
+      (await api('post', `/admin/discount-requests/${asked.body.data.id}/approve`, owner).send({})).status,
+    ).toBe(200);
+    expect(await badge()).toBe(0);
   });
 
   it('forgets an expired browser and lets the owner unsubscribe', async () => {
