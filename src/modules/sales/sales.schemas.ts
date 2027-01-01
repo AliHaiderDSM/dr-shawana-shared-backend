@@ -230,6 +230,10 @@ export const saleListQuerySchema = listQuerySchema(['date', 'createdAt', 'invoic
       .openapi({ description: 'Only sales with money still to receive (unpaid or partly paid)' }),
     method: z.enum(PAYMENT_METHODS).optional(),
     accountSheetId: z.uuid().optional(),
+    customerType: z.enum(['new', 'repeat']).optional().openapi({
+      description:
+        'new: the first sale of the patient (no earlier sale in any branch); repeat: the patient had an earlier sale. Deleted sales and cancelled or returned orders do not count as earlier sales.',
+    }),
     from: dateInput.optional(),
     to: dateInput.optional(),
     enteredFrom: dateInput.optional().openapi({ description: 'Only sales entered on or after this day' }),

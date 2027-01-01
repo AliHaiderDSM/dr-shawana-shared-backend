@@ -687,6 +687,14 @@ function applyFilters(qb: SelectQueryBuilder<Sale>, query: SaleListQuery) {
       "NOT (sale.paymentStatus = 'paid' AND (sale.saleType = 'office' OR sale.deliveryStatus IN ('dispatched', 'delivered')))",
     ).andWhere("(sale.deliveryStatus IS NULL OR sale.deliveryStatus NOT IN ('cancelled', 'returned'))");
   }
+  if (query.customerType) {
+    qb.andWhere(
+      `${query.customerType === 'new' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM sales earlier
+          WHERE earlier.patient_id = sale.patientId AND earlier.id <> sale.id AND earlier.deleted_at IS NULL
+            AND (earlier.delivery_status IS NULL OR earlier.delivery_status NOT IN ('cancelled', 'returned'))
+            AND (earlier.date, earlier.created_at) < (sale.date, sale.createdAt))`,
+    );
+  }
   if (query.from) qb.andWhere('sale.date >= :from', { from: query.from });
   if (query.to) qb.andWhere('sale.date <= :to', { to: query.to });
   if (query.enteredFrom)
@@ -1017,11 +1025,7 @@ export const salesService = {
     };
   },
 
-  async priceProducts(
-    branchId: string,
-    items: { productId: string; qty: string }[],
-    manager: EntityManager,
-  ) {
+  async priceProducts(branchId: string, items: { productId: string; qty: string }[], manager: EntityManager) {
     const fulfiller = region.directOnlineSales ? null : await dispatchDepartment(manager);
     const lines = await resolveLines(
       branchId,

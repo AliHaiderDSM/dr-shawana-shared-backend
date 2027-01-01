@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Sales list: new or repeat sale (2027-01-01)
+
+- `GET /branch/sales` takes `customerType`: `new` = the first sale of the patient (no earlier sale in any branch, by sale date then entry time), `repeat` = the patient had an earlier sale. Deleted sales and cancelled or returned orders are not counted as earlier sales.
+- Test in `sales.test.ts`.
+
 ## Sidebar discount badge: waiting only (2027-01-01)
 
 - The branch Discount Requests badge in `GET /branch/badges` counts only requests waiting for a decision (`pending`). Approved requests not used yet are no longer counted.

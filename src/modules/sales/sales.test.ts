@@ -1045,6 +1045,37 @@ describe('POS sales', () => {
     await api('delete', `/branch/sales/${res.body.data.id}`, admin).expect(204);
   });
 
+  it('tells a first sale of a patient from a repeat sale', async () => {
+    const buyer = (
+      await api('post', '/branch/patients', admin).send({
+        name: 'Repeat Buyer',
+        phone: '923005556677',
+        city: 'Lahore',
+      })
+    ).body.data.id as string;
+    const sell = async (date: string) =>
+      (
+        await api('post', '/branch/sales', admin).send({
+          patientId: buyer,
+          saleType: 'office',
+          items: [{ productId: serum, qty: '1' }],
+          payments: [{ method: 'cash', amount: '1000', date, accountSheetId: cashSheet }],
+        })
+      ).body.data.id as string;
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const first = await sell(yesterday);
+    const second = await sell(new Date().toISOString().slice(0, 10));
+    const ids = async (type: string) =>
+      (await api('get', `/branch/sales?patientId=${buyer}&customerType=${type}`, admin)).body.data.map(
+        (s: { id: string }) => s.id,
+      );
+    expect(await ids('new')).toEqual([first]);
+    expect(await ids('repeat')).toEqual([second]);
+    await api('delete', `/branch/sales/${first}`, admin).expect(204);
+    expect(await ids('new')).toEqual([second]);
+    await api('delete', `/branch/sales/${second}`, admin).expect(204);
+  });
+
   it('gives the Sales role sales, customers and returns but no appointments', async () => {
     const salesUser = await createStaff(fake, { role: 'sales', branchId: ownerBranch });
     const sale = await api('post', '/branch/sales', salesUser).send({
