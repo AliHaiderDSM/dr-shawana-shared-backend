@@ -283,4 +283,77 @@ describe('branch staff', () => {
       expect(res.status).toBe(404);
     });
   });
+
+  describe('privilege and field protection', () => {
+    const send = (method: 'patch' | 'post' | 'get' | 'delete', path: string, who: { id: string }) =>
+      request(app)[method](`/api/v1${path}`).set(bearer(who));
+
+    it('a branch admin cannot raise a role or touch another branch admin', async () => {
+      const desk = (await send('post', '/branch/staff', lahoreAdmin).send(staffBody('front_desk'))).body.data;
+      expect(
+        (await send('patch', `/branch/staff/${desk.id}`, lahoreAdmin).send({ role: 'branch_admin' })).status,
+      ).toBe(403);
+      expect(
+        (await send('patch', `/branch/staff/${desk.id}`, lahoreAdmin).send({ role: 'super_admin' })).status,
+      ).toBe(400);
+      expect(
+        (await send('patch', `/branch/staff/${desk.id}`, lahoreAdmin).send({ canBookAllBranches: true }))
+          .status,
+      ).toBe(403);
+      const peer = await createStaff(fake, { role: 'branch_admin', branchId: lahoreId });
+      expect(
+        (await send('patch', `/branch/staff/${peer.id}`, lahoreAdmin).send({ firstName: 'X' })).status,
+      ).toBe(403);
+      expect((await send('post', `/branch/staff/${peer.id}/deactivate`, lahoreAdmin)).status).toBe(403);
+      expect(
+        (
+          await send('post', `/branch/staff/${peer.id}/reset-password`, lahoreAdmin).send({
+            password: 'Hacked1234',
+          })
+        ).status,
+      ).toBe(403);
+      expect((await send('get', `/branch/staff/${desk.id}`, lahoreAdmin)).body.data.role).toBe('front_desk');
+    });
+
+    it('ignores status, branch and password flags sent in an edit', async () => {
+      const desk = (await send('post', '/branch/staff', lahoreAdmin).send(staffBody('front_desk'))).body.data;
+      await send('patch', `/branch/staff/${desk.id}`, lahoreAdmin).send({
+        designation: 'Cashier',
+        status: 'inactive',
+        branchId: islamabadId,
+        mustChangePassword: false,
+        id: islamabadDesk.id,
+      });
+      const after = (await send('get', `/branch/staff/${desk.id}`, lahoreAdmin)).body.data;
+      expect(after).toMatchObject({
+        designation: 'Cashier',
+        status: 'active',
+        branchId: lahoreId,
+        mustChangePassword: true,
+      });
+      const islamabad = await send('get', `/branch/staff?branchId=${islamabadId}`, superAdmin);
+      expect(islamabad.body.data.find((s: { id: string }) => s.id === islamabadDesk.id).designation).not.toBe(
+        'Cashier',
+      );
+    });
+
+    it('a removed account loses its open session at once', async () => {
+      const gone = await createStaff(fake, { role: 'pharmacy', branchId: lahoreId });
+      expect((await send('get', '/auth/me', gone)).status).toBe(200);
+      expect((await send('delete', `/branch/staff/${gone.id}`, lahoreAdmin)).status).toBe(204);
+      expect((await send('get', '/auth/me', gone)).status).toBe(401);
+    });
+
+    it('the own profile edit cannot change role, branch or status', async () => {
+      await send('patch', '/auth/me', lahoreDesk).send({
+        designation: 'Lead',
+        role: 'branch_admin',
+        status: 'active',
+        branchId: islamabadId,
+      });
+      const me = (await send('get', '/auth/me', lahoreDesk)).body.data;
+      expect(me.role).toBe('front_desk');
+      expect(me.branch.id).toBe(lahoreId);
+    });
+  });
 });

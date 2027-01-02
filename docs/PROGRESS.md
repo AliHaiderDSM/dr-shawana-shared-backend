@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Auth and staff audit, phase 6 (2027-01-02)
+
+- No code change was needed: the checks below passed against the current code.
+- New tests in `staff.test.ts`: a branch admin cannot raise a role to branch admin or super admin, allow booking for every branch, or edit, deactivate or reset the password of another branch admin; `status`, `branchId`, `mustChangePassword` and `id` sent in a staff edit are ignored; a removed account's open session stops at once (401); the own profile edit cannot change role or branch.
+- Left for approval: `mustChangePassword` is enforced only by the dashboard, not the API; a deactivated account with an unexpired access token gets 403 (not 401) for up to 15 minutes, so the apps show an error instead of signing out; anyone who knows a username can lock it for 15 minutes with 10 wrong passwords (usual trade-off).
+
 ## Consultations and clinical records audit, phase 4 (2027-01-02)
 
 - `DELETE /branch/consultations/:id` refuses a consultation with prescriptions or blood work results (409), as their `RESTRICT` foreign keys intend; before, the soft delete left them pointing at a deleted consultation. No screen uses this route today.
