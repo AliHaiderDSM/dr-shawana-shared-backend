@@ -153,6 +153,7 @@ async function notifyDoctorOfUpload(patientId: string, doctorId: string, type: '
     `SELECT DISTINCT t.token
        FROM staff_push_tokens t
        JOIN doctors d ON d.staff_id = t.staff_id AND d.deleted_at IS NULL
+       JOIN staff_profiles sp ON sp.id = t.staff_id AND sp.status = 'active' AND sp.deleted_at IS NULL
       WHERE d.id = $1`,
     [doctorId],
   )) as { token: string }[];

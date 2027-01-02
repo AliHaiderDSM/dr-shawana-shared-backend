@@ -619,3 +619,80 @@ describe('patient and doctor chat', () => {
     expect(doctorTagged.body.data.map((c: { id: string }) => c.id)).toEqual([conversationId]);
   });
 });
+
+describe('chat push to a signed-out doctor account', () => {
+  it('sends no patient push to a doctor whose account is inactive or deleted', async () => {
+    const branchId = (await createBranch({ code: 'PSH' })).id;
+    const admin = await createStaff(fake, { role: 'branch_admin', branchId });
+    const frontDesk = await createStaff(fake, { role: 'front_desk', branchId });
+    const doctorUser = await createStaff(fake, { role: 'doctor', branchId });
+    const staff = (method: 'get' | 'post', path: string, who: { id: string }) =>
+      request(app)[method](`/api/v1${path}`).set(bearer(who));
+    const doctorId = (
+      await staff('post', '/branch/doctors', admin).send({ staffId: doctorUser.id, displayName: 'Dr. Push' })
+    ).body.data.id;
+    const patientId = (
+      await staff('post', '/branch/patients', frontDesk).send({
+        name: 'Sana',
+        phone: '923005550077',
+        city: 'Lahore',
+      })
+    ).body.data.id;
+    await staff('post', '/branch/appointments', frontDesk).send({
+      patientId,
+      doctorId,
+      date: '2026-09-02',
+      timeFrom: '11:00',
+      timeTo: '11:30',
+      mode: 'physical',
+      visitType: 'new',
+    });
+    const { code } = (await staff('post', `/branch/patients/${patientId}/app-access/code`, frontDesk)).body
+      .data;
+    const token = (await request(app).post('/api/v1/patient/auth/login').send({ phone: '03005550077', code }))
+      .body.data.accessToken;
+    await AppDataSource.query(
+      `INSERT INTO staff_push_tokens (staff_id, token, platform) VALUES ($1, 'ExponentPushToken[doctor-push]', 'android')`,
+      [doctorUser.id],
+    );
+    const pushed = jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(async () => new Response('{}', { status: 200 }));
+    const send = (body: string) =>
+      request(app)
+        .post(`/api/v1/patient/chats/${doctorId}/messages`)
+        .set({ Authorization: `Bearer ${token}` })
+        .send({ body });
+    const pushedToDoctor = () =>
+      pushed.mock.calls.filter(([, init]) => String(init?.body).includes('ExponentPushToken[doctor-push]'))
+        .length;
+    try {
+      expect((await send('Salam doctor')).status).toBe(201);
+      expect(pushedToDoctor()).toBe(1);
+
+      await AppDataSource.query(`UPDATE staff_profiles SET status = 'inactive' WHERE id = $1`, [
+        doctorUser.id,
+      ]);
+      expect((await send('Are you there?')).status).toBe(201);
+      expect(pushedToDoctor()).toBe(1);
+
+      await AppDataSource.query(
+        `UPDATE staff_profiles SET status = 'active', deleted_at = now() WHERE id = $1`,
+        [doctorUser.id],
+      );
+      expect((await send('Hello?')).status).toBe(201);
+      expect(pushedToDoctor()).toBe(1);
+
+      await AppDataSource.query(`UPDATE staff_profiles SET deleted_at = NULL WHERE id = $1`, [doctorUser.id]);
+      expect((await send('Thank you')).status).toBe(201);
+      expect(pushedToDoctor()).toBe(2);
+
+      const kept = (await AppDataSource.query(`SELECT token FROM staff_push_tokens WHERE staff_id = $1`, [
+        doctorUser.id,
+      ])) as { token: string }[];
+      expect(kept.map((r) => r.token)).toEqual(['ExponentPushToken[doctor-push]']);
+    } finally {
+      pushed.mockRestore();
+    }
+  });
+});

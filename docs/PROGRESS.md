@@ -22,11 +22,16 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Chat and push audit, phase 7 (2027-01-02)
+
+- A patient message or a patient upload sent an Expo push, with the patient name as title, to every phone token of the doctor even when the doctor staff account was inactive or deleted. The token stayed because the app's sign-out call to forget it needs a live session. Pushes now go only to tokens of an active, not deleted staff account. Tokens are not deleted, so a reactivated doctor gets pushes again. Test: `chat.test.ts`.
+
 ## Auth and staff audit, phase 6 (2027-01-02)
 
 - No code change was needed: the checks below passed against the current code.
 - New tests in `staff.test.ts`: a branch admin cannot raise a role to branch admin or super admin, allow booking for every branch, or edit, deactivate or reset the password of another branch admin; `status`, `branchId`, `mustChangePassword` and `id` sent in a staff edit are ignored; a removed account's open session stops at once (401); the own profile edit cannot change role or branch.
-- Left for approval: `mustChangePassword` is enforced only by the dashboard, not the API; a deactivated account with an unexpired access token gets 403 (not 401) for up to 15 minutes, so the apps show an error instead of signing out; anyone who knows a username can lock it for 15 minutes with 10 wrong passwords (usual trade-off).
+- Fixed after approval: an open session of an inactive account, or of staff whose branch is inactive or deleted, now gets 401 with the same message, so the dashboard and the doctor app sign out instead of showing an error. Login of an inactive account still answers 403 "Your account is inactive". Tests: `auth.test.ts`.
+- Left as is: `mustChangePassword` is enforced only by the dashboard, not the API; anyone who knows a username can lock it for 15 minutes with 10 wrong passwords (usual trade-off).
 
 ## Consultations and clinical records audit, phase 4 (2027-01-02)
 
@@ -1740,7 +1745,7 @@ The field list was confirmed in `docs/CLINICAL_FIELDS.md` (decisions D1–D13 ac
   - `POST /auth/login` accepts a username OR an email (as posSoft did) and returns the Supabase session plus the profile, branch and permissions.
   - Also `POST /auth/refresh`, `GET/PATCH /auth/me` (own profile) and `POST /auth/change-password` (checks the current password).
   - Login attempts are rate limited (20 per 15 minutes).
-  - The `authenticate` middleware loads the staff profile: no profile → 401; inactive staff or inactive/deleted branch → 403.
+  - The `authenticate` middleware loads the staff profile: no profile, inactive staff or inactive/deleted branch → 401 (changed from 403 on 2027-01-02).
 - **Super Admin:**
   - `/admin/branches`: CRUD, options, activate, deactivate. Delete is refused while the branch still has staff.
   - `POST /admin/branches/:id/admin` creates the Branch Admin: Supabase user + profile in one step, and deletes the auth user again if the profile insert fails.

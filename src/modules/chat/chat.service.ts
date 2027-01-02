@@ -381,6 +381,7 @@ export const patientChat = {
     }[];
     const tokens = (await AppDataSource.query(
       `SELECT t.token FROM staff_push_tokens t JOIN doctors d ON d.staff_id = t.staff_id
+         JOIN staff_profiles sp ON sp.id = t.staff_id AND sp.status = 'active' AND sp.deleted_at IS NULL
         WHERE d.id = $1 AND d.deleted_at IS NULL`,
       [doctorId],
     )) as { token: string }[];
