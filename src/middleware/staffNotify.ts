@@ -26,20 +26,21 @@ const WATCHED = [
   /^\/branch\/sales\/[^/]+\/(cancel|dispatch)/,
   /^\/branch\/patient-requests/,
   /^\/patient\/requests/,
-  /^\/patient\/chats/,
-  /^\/branch\/chats/,
 ];
+
+const PUSH_ONLY = [/^\/patient\/chats/, /^\/branch\/chats/];
 
 export const STAFF_TOPIC_ID = 'all';
 
 export const notifyStaffOnChange: RequestHandler = (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
-  if (!WATCHED.some((pattern) => pattern.test(req.path))) return next();
+  const watched = WATCHED.some((pattern) => pattern.test(req.path));
+  if (!watched && !PUSH_ONLY.some((pattern) => pattern.test(req.path))) return next();
   res.on('finish', () => {
     if (res.statusCode >= 400) return;
-    waitUntil(realtime.publish('staff', STAFF_TOPIC_ID, 'badges', {}));
+    if (watched) waitUntil(realtime.publish('staff', STAFF_TOPIC_ID, 'badges', {}));
     waitUntil(
-      staffPush.notifyChanges().catch((err: unknown) => logger.warn({ err }, 'Push notifications failed')),
+      staffPush.queueChanges().catch((err: unknown) => logger.warn({ err }, 'Push notifications failed')),
     );
   });
   next();

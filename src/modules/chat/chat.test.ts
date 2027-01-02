@@ -666,8 +666,12 @@ describe('chat push to a signed-out doctor account', () => {
     const pushedToDoctor = () =>
       pushed.mock.calls.filter(([, init]) => String(init?.body).includes('ExponentPushToken[doctor-push]'))
         .length;
+    const pinged = jest.spyOn(realtime, 'publish');
     try {
       expect((await send('Salam doctor')).status).toBe(201);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(pinged).toHaveBeenCalledWith('doctor', doctorId, 'message', expect.any(Object));
+      expect(pinged.mock.calls.some(([audience]) => audience === 'staff')).toBe(false);
       expect(pushedToDoctor()).toBe(1);
 
       await AppDataSource.query(`UPDATE staff_profiles SET status = 'inactive' WHERE id = $1`, [
@@ -693,6 +697,7 @@ describe('chat push to a signed-out doctor account', () => {
       expect(kept.map((r) => r.token)).toEqual(['ExponentPushToken[doctor-push]']);
     } finally {
       pushed.mockRestore();
+      pinged.mockRestore();
     }
   });
 });

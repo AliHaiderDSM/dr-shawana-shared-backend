@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Fewer staff refreshes (2027-01-02)
+
+- Live `dsm-api` had 305 restarts; pm2 logs show all of them were deploys (`SIGINT`, exit code 0), none were crashes or the 600 MB memory limit.
+- Chat messages (`/patient/chats`, `/branch/chats`) no longer send the `staff` realtime ping to every dashboard; doctors already get their own chat channel. They still trigger web push.
+- Web push badge checks (`staffPush.queueChanges`) run one at a time: changes made during a run cause one more run, not one per change. Tests: `push.test.ts`, `chat.test.ts`.
+
 ## Chat and push audit, phase 7 (2027-01-02)
 
 - A patient message or a patient upload sent an Expo push, with the patient name as title, to every phone token of the doctor even when the doctor staff account was inactive or deleted. The token stayed because the app's sign-out call to forget it needs a live session. Pushes now go only to tokens of an active, not deleted staff account. Tokens are not deleted, so a reactivated doctor gets pushes again. Test: `chat.test.ts`.

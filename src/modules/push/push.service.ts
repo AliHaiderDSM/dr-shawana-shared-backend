@@ -24,7 +24,11 @@ const BADGES: Record<BadgeKey, { label: string; path: string; anyOf: Permission[
     path: '/under-observation',
     anyOf: ['stock.view', 'inventoryReport.view', 'sales.update'],
   },
-  discountRequests: { label: 'Discount requests', path: '/discount-requests', anyOf: ['discountRequests.view'] },
+  discountRequests: {
+    label: 'Discount requests',
+    path: '/discount-requests',
+    anyOf: ['discountRequests.view'],
+  },
   returns: { label: 'Returns', path: '/returns', anyOf: ['returns.view'] },
   replacements: { label: 'Replacements', path: '/replacements', anyOf: ['returns.view'] },
   exchanges: { label: 'Exchanges', path: '/exchanges', anyOf: ['returns.view'] },
@@ -98,6 +102,9 @@ const viewerOf = (row: Pick<Row, 'staffId' | 'role' | 'branchId'>) => ({
   branchId: row.role === 'super_admin' ? null : row.branchId,
 });
 
+let running: Promise<void> | null = null;
+let runAgain = false;
+
 export const staffPush = {
   publicKey() {
     return configured() ? (env.WEB_PUSH_PUBLIC_KEY as string) : null;
@@ -133,6 +140,24 @@ export const staffPush = {
       staffId,
       endpoint,
     ]);
+  },
+
+  queueChanges(): Promise<void> {
+    if (running) {
+      runAgain = true;
+      return running;
+    }
+    running = (async () => {
+      try {
+        do {
+          runAgain = false;
+          await staffPush.notifyChanges();
+        } while (runAgain);
+      } finally {
+        running = null;
+      }
+    })();
+    return running;
   },
 
   async notifyChanges(sender: PushSender | null = null) {

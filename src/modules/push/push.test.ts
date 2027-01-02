@@ -143,4 +143,31 @@ describe('staff web push', () => {
     ).toBe(204);
     expect(await AppDataSource.query(`SELECT 1 FROM staff_push_subscriptions`)).toEqual([]);
   });
+
+  it('runs the badge check once at a time and once more for changes made meanwhile', async () => {
+    let release: () => void = () => undefined;
+    const runs = jest.spyOn(staffPush, 'notifyChanges').mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    });
+    try {
+      const first = staffPush.queueChanges();
+      const second = staffPush.queueChanges();
+      const third = staffPush.queueChanges();
+      expect(runs).toHaveBeenCalledTimes(1);
+      release();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(runs).toHaveBeenCalledTimes(2);
+      release();
+      await Promise.all([first, second, third]);
+      expect(runs).toHaveBeenCalledTimes(2);
+      const later = staffPush.queueChanges();
+      release();
+      await later;
+      expect(runs).toHaveBeenCalledTimes(3);
+    } finally {
+      runs.mockRestore();
+    }
+  });
 });
