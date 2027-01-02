@@ -22,6 +22,11 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Patient app uploads: 5 MB per file (2027-01-02)
+
+- `POST /patient/documents` takes at most 5 MB per file (was 10 MB); a larger file gets 413 "Each file must be 5 MB or smaller". `documentsUpload` takes the size as a third argument; every other route keeps 10 MB.
+- Mobile app: uploads of two or more files build the multipart body from the file bytes, because Expo's `fetch` cannot send `{ uri }` form parts (it failed before sending and showed "Could not reach the clinic server"). The file check names the file and its exact size, and `/app/login` counts as a login call, so a wrong password shows the real message instead of "Your session has ended".
+
 ## Patients module audit, phase 2 (2027-01-02)
 
 - `DELETE /branch/patients/:id` now also refuses a patient with sales (409 "This patient has sales. Remove the sales first."), as the dashboard delete dialog says. Before, only appointments were checked, and deleting the patient left their sales pointing at a deleted patient.

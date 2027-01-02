@@ -271,6 +271,14 @@ describe('patient app', () => {
     });
     expect(bad.status).toBe(400);
 
+    const big = await asPatient('post', '/patient/documents').attach(
+      'files',
+      Buffer.concat([Buffer.from('%PDF-1.4'), Buffer.alloc(5 * 1024 * 1024)]),
+      { filename: 'big.pdf', contentType: 'application/pdf' },
+    );
+    expect(big.status).toBe(413);
+    expect(big.body.error.message).toBe('Each file must be 5 MB or smaller');
+
     const { code } = await issueCode(otherPatientId);
     const other = (await loginWith('03004445566', code)).body.data;
     expect((await asPatient('get', `/patient/documents/files/${fileId}/url`, other.accessToken)).status).toBe(

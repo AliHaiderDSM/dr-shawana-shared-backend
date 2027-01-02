@@ -5,7 +5,7 @@ import { AUDIO_TYPES } from './storage';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const DOCUMENT_TYPES = [...IMAGE_TYPES, 'application/pdf'];
-const MB = 1024 * 1024;
+export const MB = 1024 * 1024;
 
 function upload(allowedTypes: string[], maxBytes: number) {
   return multer({
@@ -57,8 +57,8 @@ const byFieldCount = (fields: { name: string; maxCount: number }[]) => {
 export const imageUpload = (field: string): RequestHandler =>
   wrap(upload(IMAGE_TYPES, 5 * MB).single(field), 5 * MB, () => 1);
 
-export const documentsUpload = (field: string, maxCount = 5): RequestHandler =>
-  wrap(upload(DOCUMENT_TYPES, 10 * MB).array(field, maxCount), 10 * MB, () => maxCount);
+export const documentsUpload = (field: string, maxCount = 5, maxBytes = 10 * MB): RequestHandler =>
+  wrap(upload(DOCUMENT_TYPES, maxBytes).array(field, maxCount), maxBytes, () => maxCount);
 
 export const documentFieldsUpload = (fields: { name: string; maxCount: number }[]): RequestHandler =>
   wrap(upload(DOCUMENT_TYPES, 10 * MB).fields(fields), 10 * MB, byFieldCount(fields));

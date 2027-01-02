@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { actorFrom } from '../../lib/actor';
 import { idParamsSchema, sendCreated, sendNoContent, sendOk } from '../../lib/http';
 import { branchIdOf, idOf } from '../../lib/request';
-import { documentsUpload, uploadedFiles } from '../../lib/upload';
+import { documentsUpload, MB, uploadedFiles } from '../../lib/upload';
 import { authenticate } from '../../middleware/auth';
 import { branchScope } from '../../middleware/branchScope';
 import { requirePermission } from '../../middleware/requirePermission';
@@ -192,7 +192,7 @@ patientAppRouter.get('/patient/documents', async (req, res) => {
 patientAppRouter.post(
   '/patient/documents',
   requestLimiter,
-  documentsUpload('files'),
+  documentsUpload('files', 5, 5 * MB),
   validate({ body: uploadDocumentFieldsSchema }),
   async (req, res) => {
     const { title, type } = validBody(req, uploadDocumentFieldsSchema);
