@@ -252,9 +252,13 @@ describe('patient app', () => {
   it('uploads documents to the medical records and opens only own files', async () => {
     const upload = await asPatient('post', '/patient/documents')
       .field('title', 'Blood test')
-      .attach('files', Buffer.from('%PDF-1.4'), { filename: 'cbc.pdf', contentType: 'application/pdf' });
+      .attach('files', Buffer.from('%PDF-1.4'), {
+        filename: 'Don’t cry cbc.pdf',
+        contentType: 'application/pdf',
+      });
     expect(upload.status).toBe(201);
     expect(upload.body.data).toMatchObject({ title: 'Blood test', uploadedByPatient: true });
+    expect(upload.body.data.files[0].name).toBe('Don’t cry cbc.pdf');
     const fileId = upload.body.data.files[0].id;
     expect((await asPatient('get', `/patient/documents/files/${fileId}/url`)).status).toBe(200);
 

@@ -10,6 +10,7 @@ export const MB = 1024 * 1024;
 function upload(allowedTypes: string[], maxBytes: number) {
   return multer({
     storage: multer.memoryStorage(),
+    defParamCharset: 'utf8',
     limits: { fileSize: maxBytes, files: 10 },
     fileFilter: (_req, file, callback) => {
       if (allowedTypes.includes(file.mimetype)) return callback(null, true);

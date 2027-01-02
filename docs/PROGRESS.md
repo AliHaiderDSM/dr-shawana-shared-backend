@@ -26,6 +26,7 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 - `POST /patient/documents` takes at most 5 MB per file (was 10 MB); a larger file gets 413 "Each file must be 5 MB or smaller". `documentsUpload` takes the size as a third argument; every other route keeps 10 MB.
 - Mobile app: uploads of two or more files build the multipart body from the file bytes, because Expo's `fetch` cannot send `{ uri }` form parts (it failed before sending and showed "Could not reach the clinic server"). The file check names the file and its exact size, and `/app/login` counts as a login call, so a wrong password shows the real message instead of "Your session has ended".
+- Uploaded file names are read as UTF-8 (`defParamCharset: 'utf8'` in `lib/upload.ts`, every upload route), so names like "Don’t cry.pdf" stay as typed; before, multer read them as Latin-1 ("Donât cry.pdf"). Files saved before this keep their old name.
 
 ## Patients module audit, phase 2 (2027-01-02)
 
