@@ -257,6 +257,8 @@ export const appointmentSummaryQuerySchema = z
     repeat: z.enum(['true', 'false']).optional(),
     search: z.string().trim().max(100).optional(),
     enteredBy: z.string().trim().min(1).max(150).optional(),
+    patientNo: z.coerce.number().int().positive().optional(),
+    createdOn: dateInput.optional().openapi({ description: 'Booking date, as on the list' }),
   })
   .refine((v) => !v.from || !v.to || v.to >= v.from, {
     message: '"to" must not be before "from"',

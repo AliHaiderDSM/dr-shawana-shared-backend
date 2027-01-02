@@ -22,6 +22,13 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Appointments module audit, phase 1 (2027-01-01)
+
+- Changing the patient of an appointment now moves the visit's consultation, prescriptions, blood work results and medical records to the new patient, in the same transaction (before, they stayed with the old patient). An appointment with repeat visits keeps its patient (409).
+- `GET /branch/appointments/summary` takes `patientNo` and `createdOn`, so the summary cards match the list with the Patient ID and Booked on filters.
+- `appointmentsService.list` uses the same filter function as the all-branches and other-branches lists (`applyOverviewFilters`), and the three lists look up staff names with one query (`staffNames`) instead of two.
+- Tests: doctors and other-branch staff get 404 on edit, status, payment and delete of an appointment they cannot see; summary filters; patient change moving the visit records; a first appointment with repeats keeps its patient.
+
 ## GRN line whose labelled pieces left the warehouse (2027-01-01)
 
 - Removing a stock-in line (delete, or a GRN edit that changes its qty or batch) now first checks whether its labelled pieces are in another branch. If so it answers 409 with where they are (for example "17 in stock at Al-Latif Center, 1 sold at Al-Latif Center") and changes nothing. Before, it said "Its stock already carries labels", and when only some pieces had left it could reverse the whole line.

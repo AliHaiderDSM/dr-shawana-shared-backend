@@ -247,6 +247,17 @@ describe('appointments and payments', () => {
     const foreign = others.body.data[0].id;
     expect((await api('get', `/branch/appointments/${foreign}`, doctorUser)).status).toBe(404);
     expect(
+      (await api('patch', `/branch/appointments/${foreign}`, doctorUser).send({ timeTo: '23:00' })).status,
+    ).toBe(404);
+    expect(
+      (await api('post', `/branch/appointments/${foreign}/status`, doctorUser).send({ status: 'cancelled' }))
+        .status,
+    ).toBe(404);
+    expect([403, 404]).toContain((await api('delete', `/branch/appointments/${foreign}`, doctorUser)).status);
+    expect((await api('get', `/branch/appointments/${foreign}`, admin)).body.data.status).not.toBe(
+      'cancelled',
+    );
+    expect(
       (await api('get', `/branch/doctors/${otherDoctorId}/slots?date=2026-10-05`, doctorUser)).status,
     ).toBe(404);
 
@@ -505,6 +516,28 @@ describe('appointments and payments', () => {
     expect((await api('get', `/branch/appointments/${appointmentId}/payments`, islamabadAdmin)).status).toBe(
       404,
     );
+    expect(
+      (await api('patch', `/branch/appointments/${appointmentId}`, islamabadAdmin).send({ timeTo: '10:40' }))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await api('post', `/branch/appointments/${appointmentId}/status`, islamabadAdmin).send({
+          status: 'cancelled',
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await api('post', `/branch/appointments/${appointmentId}/payments`, islamabadAdmin).send({
+          method: 'cash',
+          amount: '100',
+          accountSheetId: cashSheetId,
+        })
+      ).status,
+    ).toBe(404);
+    expect((await api('delete', `/branch/appointments/${appointmentId}`, islamabadAdmin)).status).toBe(404);
+    expect((await api('get', `/branch/appointments/${appointmentId}`, admin)).status).toBe(200);
     const foreignDoctor = await api('post', '/branch/appointments', islamabadAdmin).send(booking());
     expect(foreignDoctor.status).toBe(404);
     expect((await api('get', '/branch/appointments', pharmacy)).status).toBe(403);
@@ -571,5 +604,54 @@ describe('appointments and payments', () => {
       fee: '2000',
     });
     expect(kept.body.data.fee).toBe('2000.00');
+  });
+
+  it('counts the summary with the booked-on day and the patient ID, like the list', async () => {
+    const summary = (query: string) => api('get', `/branch/appointments/summary?${query}`, admin);
+    expect((await summary('createdOn=2000-01-01')).body.data).toMatchObject({
+      appointments: 0,
+      patientsSeen: 0,
+    });
+    expect((await summary(`createdOn=${today()}`)).body.data.appointments).toBeGreaterThan(0);
+    const row = (await api('get', '/branch/appointments?pageSize=1', admin)).body.data[0];
+    expect((await summary(`patientNo=${row.patient.patientNo}`)).body.data.patientsSeen).toBe(1);
+    expect((await summary('patientNo=99999999')).body.data.patientsSeen).toBe(0);
+  });
+
+  it('moves the visit records with the patient when the patient changes', async () => {
+    const other = (
+      await api('post', '/branch/patients', frontDesk).send({
+        name: 'Right Patient',
+        phone: '923008887766',
+        city: 'Lahore',
+      })
+    ).body.data.id as string;
+    const visit = await api('post', '/branch/appointments', frontDesk).send(
+      booking({ date: '2026-12-20', timeFrom: '09:00', timeTo: '09:30', medicalRecord: { note: 'CBC' } }),
+    );
+    expect(visit.status).toBe(201);
+    const id = visit.body.data.id as string;
+    const consultationId = (await api('post', `/branch/appointments/${id}/consultation`, doctorUser)).body
+      .data.id as string;
+    const rx = await api('post', '/branch/prescriptions', doctorUser).send({
+      consultationId,
+      date: '2026-12-20',
+      diagnosis: 'Perimenopause',
+      followupDate: '2027-01-20',
+      items: [{ name: 'Vitamin D', category: 'skin_care', dose: '1 daily' }],
+    });
+    expect(rx.status).toBe(201);
+
+    const moved = await api('patch', `/branch/appointments/${id}`, frontDesk).send({ patientId: other });
+    expect(moved.status).toBe(200);
+    expect(moved.body.data.patientId).toBe(other);
+    const owners = (await AppDataSource.query(
+      `SELECT patient_id AS "patientId" FROM consultations WHERE appointment_id = $1
+       UNION ALL SELECT patient_id FROM prescriptions WHERE consultation_id = $2
+       UNION ALL SELECT patient_id FROM medical_records WHERE appointment_id = $1`,
+      [id, consultationId],
+    )) as { patientId: string }[];
+    expect(owners).toHaveLength(3);
+    expect(owners.every((o) => o.patientId === other)).toBe(true);
   });
 });

@@ -151,6 +151,12 @@ describe('repeat visits', () => {
 
     const removeFirst = await api('delete', `/branch/appointments/${firstId}`, frontDesk);
     expect(removeFirst.status).toBe(409);
+
+    const otherPatient = await api('patch', `/branch/appointments/${firstId}`, frontDesk).send({
+      patientId: otherPatientId,
+    });
+    expect(otherPatient.status).toBe(409);
+    expect(otherPatient.body.error.message).toMatch(/repeat visits/);
   });
 
   it('counts main appointments, repeats and new patients, and keeps repeats out of the money report', async () => {

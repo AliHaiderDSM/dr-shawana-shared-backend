@@ -44123,6 +44123,27 @@
             "required": false,
             "name": "enteredBy",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "patientNo",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-30",
+              "description": "Booking date, as on the list"
+            },
+            "required": false,
+            "description": "Booking date, as on the list",
+            "name": "createdOn",
+            "in": "query"
           }
         ],
         "responses": {

@@ -366,6 +366,38 @@ async function moveToBranch(
   );
 }
 
+async function moveVisitToPatient(
+  manager: EntityManager,
+  actor: Actor,
+  appointmentId: string,
+  patientId: string,
+) {
+  const args = [patientId, actor.userId, appointmentId];
+  const visitConsultations = 'SELECT id FROM consultations WHERE appointment_id = $3';
+  const visitRecords = 'SELECT id FROM medical_records WHERE appointment_id = $3';
+  await manager.query(
+    `UPDATE consultations SET patient_id = $1, updated_by = $2, updated_at = now()
+      WHERE appointment_id = $3 AND deleted_at IS NULL`,
+    args,
+  );
+  await manager.query(
+    `UPDATE prescriptions SET patient_id = $1, updated_by = $2, updated_at = now()
+      WHERE deleted_at IS NULL AND consultation_id IN (${visitConsultations})`,
+    args,
+  );
+  await manager.query(
+    `UPDATE blood_work_results SET patient_id = $1, updated_by = $2, updated_at = now()
+      WHERE deleted_at IS NULL
+        AND (consultation_id IN (${visitConsultations}) OR source_record_id IN (${visitRecords}))`,
+    args,
+  );
+  await manager.query(
+    `UPDATE medical_records SET patient_id = $1, updated_by = $2, updated_at = now()
+      WHERE appointment_id = $3 AND deleted_at IS NULL`,
+    args,
+  );
+}
+
 async function saveAttachments(
   manager: EntityManager,
   actor: Actor,
@@ -415,34 +447,22 @@ function applyOverviewFilters(qb: SelectQueryBuilder<Appointment>, query: Appoin
   }
 }
 
+async function staffNames(ids: (string | null | undefined)[]) {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (unique.length === 0) return new Map<string, string>();
+  const rows = (await AppDataSource.query(
+    `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
+    [unique],
+  )) as { id: string; name: string }[];
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
 export const appointmentsService = {
   async list(viewer: Viewer, query: AppointmentListQuery) {
     const qb = appointmentsWithParties(viewer);
     if (query.deleted === 'true') qb.withDeleted().andWhere('a.deletedAt IS NOT NULL');
-    if (query.doctorId) qb.andWhere('a.doctorId = :doctorId', { doctorId: query.doctorId });
-    if (query.patientId) qb.andWhere('a.patientId = :patientId', { patientId: query.patientId });
-    if (query.patientNo) qb.andWhere('patient.patientNo = :patientNo', { patientNo: query.patientNo });
-    if (query.status) qb.andWhere('a.status = :status', { status: query.status });
-    if (query.mode) qb.andWhere('a.mode = :mode', { mode: query.mode });
-    if (query.visitType) qb.andWhere('a.visitType = :visitType', { visitType: query.visitType });
     if (query.createdBy) qb.andWhere('a.createdBy = :createdBy', { createdBy: query.createdBy });
-    if (query.enteredBy)
-      qb.andWhere(`${ENTRY_KEY_SQL} = :enteredBy`, { enteredBy: entryKey(query.enteredBy) });
-    if (query.bhrtStatus) qb.andWhere('patient.bhrtStatus = :bhrt', { bhrt: query.bhrtStatus });
-    if (query.from) qb.andWhere('a.date >= :from', { from: query.from });
-    if (query.to) qb.andWhere('a.date <= :to', { to: query.to });
-    if (query.createdOn)
-      qb.andWhere(`(a.createdAt AT TIME ZONE '${CLINIC_TIME_ZONE}')::date = :createdOn`, {
-        createdOn: query.createdOn,
-      });
-    if (query.repeat === 'true') qb.andWhere('a.repeatNo IS NOT NULL');
-    if (query.repeat === 'false') qb.andWhere('a.repeatNo IS NULL');
-    if (query.search) {
-      qb.andWhere(
-        `(patient.name ILIKE :term OR patient.phone ILIKE :term OR patient.phoneNormalized LIKE :phone OR CONCAT('APP#', a.appointmentNo, CASE WHEN a.repeatNo IS NULL THEN '' ELSE CONCAT('.', a.repeatNo) END) ILIKE :term)`,
-        { term: `%${escapeLike(query.search)}%`, phone: phoneLike(query.search) },
-      );
-    }
+    applyOverviewFilters(qb, { ...query, branchId: undefined });
     applyListQuery(
       qb,
       { ...query, search: undefined },
@@ -461,29 +481,14 @@ export const appointmentsService = {
       viewer.branchId,
       items.map((i) => i.id),
     );
-    const creatorIds = [...new Set(items.flatMap((i) => (i.createdBy ? [i.createdBy] : [])))];
-    const creators: { id: string; name: string }[] = creatorIds.length
-      ? await AppDataSource.query(
-          `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
-          [creatorIds],
-        )
-      : [];
-    const creatorName = new Map(creators.map((c) => [c.id, c.name]));
-    const deleterIds = [...new Set(items.flatMap((i) => (i.deletedBy ? [i.deletedBy] : [])))];
-    const deleters: { id: string; name: string }[] = deleterIds.length
-      ? await AppDataSource.query(
-          `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
-          [deleterIds],
-        )
-      : [];
-    const deleterName = new Map(deleters.map((d) => [d.id, d.name]));
+    const names = await staffNames(items.flatMap((i) => [i.createdBy, i.deletedBy]));
     return {
       items: await withAppAccess(
         items.map((i) => ({
           ...toAppointmentDto(i, paid.get(i.id)),
-          createdByName: (i.createdBy ? creatorName.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
+          createdByName: (i.createdBy ? names.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
           deletedAt: i.deletedAt ? new Date(i.deletedAt).toISOString() : null,
-          deletedByName: (i.deletedBy ? deleterName.get(i.deletedBy) : undefined) ?? null,
+          deletedByName: (i.deletedBy ? names.get(i.deletedBy) : undefined) ?? null,
         })),
       ),
       meta,
@@ -507,22 +512,7 @@ export const appointmentsService = {
     if (query.sort.endsWith('date')) qb.addOrderBy('a.timeFrom', query.sort.startsWith('-') ? 'DESC' : 'ASC');
     const [items, total] = await qb.getManyAndCount();
     const meta = pageMeta(query, total);
-    const creatorIds = [...new Set(items.flatMap((i) => (i.createdBy ? [i.createdBy] : [])))];
-    const creators: { id: string; name: string }[] = creatorIds.length
-      ? await AppDataSource.query(
-          `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
-          [creatorIds],
-        )
-      : [];
-    const creatorName = new Map(creators.map((c) => [c.id, c.name]));
-    const deleterIds = [...new Set(items.flatMap((i) => (i.deletedBy ? [i.deletedBy] : [])))];
-    const deleters: { id: string; name: string }[] = deleterIds.length
-      ? await AppDataSource.query(
-          `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
-          [deleterIds],
-        )
-      : [];
-    const deleterName = new Map(deleters.map((d) => [d.id, d.name]));
+    const names = await staffNames(items.flatMap((i) => [i.createdBy, i.deletedBy]));
     return {
       items: await withAppAccess(
         items.map((a) => {
@@ -540,10 +530,9 @@ export const appointmentsService = {
             fee: toMoney(a.fee),
             discountAmount: toMoney(a.discountAmount ?? 0),
             createdAt: a.createdAt,
-            createdByName:
-              (a.createdBy ? creatorName.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
+            createdByName: (a.createdBy ? names.get(a.createdBy) : undefined) ?? a.enteredByName ?? null,
             deletedAt: a.deletedAt ? new Date(a.deletedAt).toISOString() : null,
-            deletedByName: (a.deletedBy ? deleterName.get(a.deletedBy) : undefined) ?? null,
+            deletedByName: (a.deletedBy ? names.get(a.deletedBy) : undefined) ?? null,
             patient: a.patient
               ? {
                   id: a.patient.id,
@@ -590,22 +579,14 @@ export const appointmentsService = {
         items.filter((i) => i.branchId === branchId).map((i) => i.id),
       ))
         paid.set(id, rows);
-    const creatorIds = [...new Set(items.flatMap((i) => (i.createdBy ? [i.createdBy] : [])))];
-    const creators: { id: string; name: string }[] = creatorIds.length
-      ? await AppDataSource.query(
-          `SELECT id, trim(first_name || ' ' || last_name) AS name FROM staff_profiles WHERE id = ANY($1)`,
-          [creatorIds],
-        )
-      : [];
-    const creatorName = new Map(creators.map((c) => [c.id, c.name]));
+    const names = await staffNames(items.map((i) => i.createdBy));
     return {
       items: await withAppAccess(
         items.map((i) => {
           const branch = (i as Appointment & { branch?: Branch }).branch;
           return {
             ...toAppointmentDto(i, paid.get(i.id)),
-            createdByName:
-              (i.createdBy ? creatorName.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
+            createdByName: (i.createdBy ? names.get(i.createdBy) : undefined) ?? i.enteredByName ?? null,
             bookedByMe: i.createdBy === booker.userId,
             branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
           };
@@ -727,6 +708,8 @@ export const appointmentsService = {
     if (query.visitType) add('a.visit_type = ?', query.visitType);
     if (query.bhrtStatus) add('p.bhrt_status = ?', query.bhrtStatus);
     if (query.enteredBy) add(`${ENTRY_KEY_SQL} = ?`, entryKey(query.enteredBy));
+    if (query.patientNo) add('p.patient_no = ?', query.patientNo);
+    if (query.createdOn) add(`(a.created_at AT TIME ZONE '${CLINIC_TIME_ZONE}')::date = ?`, query.createdOn);
     if (query.repeat === 'true') where.push('a.repeat_no IS NOT NULL');
     if (query.repeat === 'false') where.push('a.repeat_no IS NULL');
     if (query.search) {
@@ -889,8 +872,17 @@ export const appointmentsService = {
         if (fields.fee !== undefined && Number(fields.fee) !== 0)
           throw AppError.badRequest('A repeat visit has no fee');
       }
-      if (fields.patientId && fields.patientId !== current.patientId) {
-        const patient = await patientsService.require(fields.patientId, em);
+      const patientChanged = fields.patientId !== undefined && fields.patientId !== current.patientId;
+      if (patientChanged) {
+        const [repeats] = (await em.query(
+          `SELECT COUNT(*)::int AS count FROM appointments WHERE repeat_of_id = $1 AND deleted_at IS NULL`,
+          [id],
+        )) as { count: number }[];
+        if (repeats && repeats.count > 0)
+          throw AppError.conflict(
+            'This appointment has repeat visits, and they stay with the patient of the first appointment, so its patient cannot change',
+          );
+        const patient = await patientsService.require(fields.patientId as string, em);
         current.patientCity = patient.city;
       }
 
@@ -903,6 +895,7 @@ export const appointmentsService = {
       if (doctorId !== previousDoctorId && current.repeatNo === null && current.visitType !== 'followup')
         current.fee = doctor.consultationFee;
       await appointments.save(current, em);
+      if (patientChanged) await moveVisitToPatient(em, actor, id, current.patientId);
       await applyDiscount(em, actor, current, {
         discountAmount: current.repeatNo !== null ? '0' : discountAmount,
         discountRequestId,
