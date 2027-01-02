@@ -191,6 +191,15 @@ export const doctorsService = {
   async remove(actor: Actor, branchId: string, id: string) {
     await withTransaction(async (em) => {
       const doctor = await getDoctor(branchId, id, em);
+      const [booked] = (await em.query(
+        'SELECT COUNT(*)::int AS count FROM appointments WHERE doctor_id = $1 AND deleted_at IS NULL',
+        [id],
+      )) as { count: number }[];
+      if (booked && booked.count > 0) {
+        throw AppError.conflict(
+          'This doctor has appointments. Set the doctor inactive instead, or remove the appointments first.',
+        );
+      }
       await doctors.softDelete(doctor, actor.userId, em);
       await auditService.record(
         { actor, branchId, action: 'delete', entity: 'doctor', entityId: id, before: toDoctorDto(doctor) },

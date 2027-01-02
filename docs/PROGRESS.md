@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Doctors and visiting doctors audit, phase 3 (2027-01-02)
+
+- `DELETE /branch/doctors/:id` now refuses a doctor with appointments (409 "This doctor has appointments. Set the doctor inactive instead, or remove the appointments first."), as the dashboard delete dialog says. Before, the doctor was deleted and their appointments pointed at a deleted doctor.
+- Tests: delete refused with appointments and allowed without; another branch admin gets 404 on view, edit and delete; a doctor login gets 403 on editing a doctor profile.
+- Left for approval (other modules or business rules): editing any appointment of an inactive doctor (or of a doctor no longer visiting, in another branch) fails, because `appointmentsService.update` always calls `lockBookable`; removing a visiting doctor or changing a stay does not check the appointments already booked in other branches.
+
 ## Patient app uploads: 5 MB per file (2027-01-02)
 
 - `POST /patient/documents` takes at most 5 MB per file (was 10 MB); a larger file gets 413 "Each file must be 5 MB or smaller". `documentsUpload` takes the size as a third argument; every other route keeps 10 MB.

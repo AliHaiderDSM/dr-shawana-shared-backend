@@ -12,7 +12,7 @@ describe('doctors list across branches', () => {
   let lahoreId: string;
   let islamabadId: string;
 
-  const api = (method: 'get' | 'post', path: string, who: { id: string }) =>
+  const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, who: { id: string }) =>
     request(app)[method](`/api/v1${path}`).set(bearer(who));
 
   beforeAll(async () => {
@@ -58,5 +58,60 @@ describe('doctors list across branches', () => {
     expect(res.body.data[0].displayName).toBe('Dr Lahore');
     const other = await api('get', `/branch/doctors?branchId=${islamabadId}`, lahoreAdmin);
     expect(other.status).toBe(403);
+  });
+});
+
+describe('doctor changes and delete', () => {
+  let admin: { id: string };
+  let otherAdmin: { id: string };
+  let doctorLogin: { id: string };
+  let branchId: string;
+  let bookedDoctorId: string;
+  let freeDoctorId: string;
+
+  const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, who: { id: string }) =>
+    request(app)[method](`/api/v1${path}`).set(bearer(who));
+
+  beforeAll(async () => {
+    const branch = await createBranch({ code: 'MUL' });
+    const other = await createBranch({ code: 'KHI' });
+    branchId = branch.id;
+    admin = await createStaff(fake, { role: 'branch_admin', branchId });
+    otherAdmin = await createStaff(fake, { role: 'branch_admin', branchId: other.id });
+    doctorLogin = await createStaff(fake, { role: 'doctor', branchId });
+    const freeLogin = await createStaff(fake, { role: 'doctor', branchId });
+    bookedDoctorId = (
+      await api('post', '/branch/doctors', admin).send({ staffId: doctorLogin.id, displayName: 'Dr Booked' })
+    ).body.data.id;
+    freeDoctorId = (
+      await api('post', '/branch/doctors', admin).send({ staffId: freeLogin.id, displayName: 'Dr Free' })
+    ).body.data.id;
+    const booked = await api('post', '/branch/appointments', admin).send({
+      patient: { name: 'Doctor Delete Patient', phone: '03001239876', city: 'Multan' },
+      doctorId: bookedDoctorId,
+      date: '2027-03-01',
+      timeFrom: '10:00',
+      timeTo: '10:30',
+      mode: 'physical',
+      visitType: 'new',
+    });
+    expect(booked.status).toBe(201);
+  });
+
+  it('refuses to delete a doctor with appointments and deletes one without', async () => {
+    const blocked = await api('delete', `/branch/doctors/${bookedDoctorId}`, admin);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.message).toMatch(/appointments/);
+    expect((await api('get', `/branch/doctors/${bookedDoctorId}`, admin)).status).toBe(200);
+    expect((await api('delete', `/branch/doctors/${freeDoctorId}`, admin)).status).toBe(204);
+  });
+
+  it('keeps other branches and the doctor login away from the profile', async () => {
+    const path = `/branch/doctors/${bookedDoctorId}`;
+    expect((await api('get', path, otherAdmin)).status).toBe(404);
+    expect((await api('patch', path, otherAdmin).send({ consultationFee: '1' })).status).toBe(404);
+    expect((await api('delete', path, otherAdmin)).status).toBe(404);
+    expect((await api('patch', path, doctorLogin).send({ consultationFee: '1' })).status).toBe(403);
+    expect((await api('get', path, admin)).body.data.consultationFee).toBe('0.00');
   });
 });
