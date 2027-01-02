@@ -183,6 +183,13 @@ export const patientsService = {
       if (appointments > 0) {
         throw AppError.conflict('This patient has appointments. Remove the appointments first.');
       }
+      const [sales] = (await em.query(
+        'SELECT COUNT(*)::int AS count FROM sales WHERE patient_id = $1 AND deleted_at IS NULL',
+        [id],
+      )) as { count: number }[];
+      if (sales && sales.count > 0) {
+        throw AppError.conflict('This patient has sales. Remove the sales first.');
+      }
       await patientsRepository.softDelete(patient, actor.userId, em);
       await auditService.record(
         { actor, branchId, action: 'delete', entity: 'patient', entityId: id, before: toPatientDto(patient) },

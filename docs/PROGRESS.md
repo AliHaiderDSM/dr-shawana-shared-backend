@@ -22,6 +22,12 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Patients module audit, phase 2 (2027-01-02)
+
+- `DELETE /branch/patients/:id` now also refuses a patient with sales (409 "This patient has sales. Remove the sales first."), as the dashboard delete dialog says. Before, only appointments were checked, and deleting the patient left their sales pointing at a deleted patient.
+- Tests: the patient options test expects `patientNo`; the sales test checks that a patient with a sale cannot be deleted and can be once the sale is gone.
+- Left for approval (other modules): `GET /patient/prescriptions/:id` gives the patient the prescription `notes` while `patient-app.test` expects none; the `patient-links` test does not expect `patientNo`; `phone_normalized` partial search has no trigram index.
+
 ## Appointments module audit, phase 1 (2027-01-01)
 
 - Changing the patient of an appointment now moves the visit's consultation, prescriptions, blood work results and medical records to the new patient, in the same transaction (before, they stayed with the old patient). An appointment with repeat visits keeps its patient (409).

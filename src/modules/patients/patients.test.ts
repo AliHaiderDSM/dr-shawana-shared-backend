@@ -123,7 +123,13 @@ describe('patients and doctors', () => {
 
       const byName = await api('get', '/branch/patients/options?search=ayesha', islamabadAdmin);
       expect(byName.body.data).toEqual([
-        { id: patientId, name: 'Ayesha Khan', phone: '923001234567', city: 'Lahore' },
+        {
+          id: patientId,
+          patientNo: expect.any(Number),
+          name: 'Ayesha Khan',
+          phone: '923001234567',
+          city: 'Lahore',
+        },
       ]);
     });
 

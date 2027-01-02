@@ -1071,9 +1071,13 @@ describe('POS sales', () => {
       );
     expect(await ids('new')).toEqual([first]);
     expect(await ids('repeat')).toEqual([second]);
+    const blocked = await api('delete', `/branch/patients/${buyer}`, admin);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.message).toMatch(/sales/);
     await api('delete', `/branch/sales/${first}`, admin).expect(204);
     expect(await ids('new')).toEqual([second]);
     await api('delete', `/branch/sales/${second}`, admin).expect(204);
+    expect((await api('delete', `/branch/patients/${buyer}`, admin)).status).toBe(204);
   });
 
   it('gives the Sales role sales, customers and returns but no appointments', async () => {
