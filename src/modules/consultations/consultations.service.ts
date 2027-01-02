@@ -436,6 +436,7 @@ export const consultationsService = {
   async open(actor: Actor | null, viewer: Viewer, appointmentId: string) {
     return withTransaction(async (em) => {
       const appointment = await getAppointmentRecord(viewer, appointmentId, em);
+      await em.query('SELECT 1 FROM appointments WHERE id = $1 FOR UPDATE', [appointmentId]);
       const existing = await consultations.findOneBy(viewer.branchId, { appointmentId }, em);
       if (existing) {
         if (existing.doctorId !== appointment.doctorId)
@@ -488,6 +489,7 @@ export const consultationsService = {
     }
     return withTransaction(async (em) => {
       const consultation = await getConsultation(viewer, id, em);
+      await em.query('SELECT 1 FROM consultations WHERE id = $1 FOR UPDATE', [id]);
       const map = await sectionsOf(viewer.branchId, id, em);
       if (key === 'follow_up' && consultation.appointment?.visitType !== 'followup') {
         throw AppError.unprocessable('The follow up form is only for follow up appointments');
@@ -551,6 +553,7 @@ export const consultationsService = {
   async setStatus(actor: Actor, viewer: Viewer, id: string, status: ConsultationStatus) {
     return withTransaction(async (em) => {
       const consultation = await getConsultation(viewer, id, em);
+      await em.query('SELECT 1 FROM appointments WHERE id = $1 FOR UPDATE', [consultation.appointmentId]);
       const before = consultation.status;
       consultation.status = status;
       consultation.updatedBy = actor.userId;
@@ -657,6 +660,16 @@ export const consultationsService = {
     await withTransaction(async (em) => {
       const before = await toDetail(viewer, id, em);
       const consultation = await getConsultation(viewer, id, em);
+      const [linked] = (await em.query(
+        `SELECT (SELECT COUNT(*) FROM prescriptions WHERE consultation_id = $1 AND deleted_at IS NULL)::int AS prescriptions,
+                (SELECT COUNT(*) FROM blood_work_results WHERE consultation_id = $1 AND deleted_at IS NULL)::int AS "bloodWork"`,
+        [id],
+      )) as { prescriptions: number; bloodWork: number }[];
+      if (linked && (linked.prescriptions > 0 || linked.bloodWork > 0)) {
+        throw AppError.conflict(
+          'This consultation has prescriptions or blood work results. Remove them first, so no clinical record is left without its visit.',
+        );
+      }
       for (const row of Object.values(await sectionsOf(viewer.branchId, id, em))) {
         await sections.softDelete(row, actor.userId, em);
       }

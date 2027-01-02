@@ -22,6 +22,14 @@ Build plan: `../progress/backend.md`. One phase per session; each phase ends wit
 
 ---
 
+## Consultations and clinical records audit, phase 4 (2027-01-02)
+
+- `DELETE /branch/consultations/:id` refuses a consultation with prescriptions or blood work results (409), as their `RESTRICT` foreign keys intend; before, the soft delete left them pointing at a deleted consultation. No screen uses this route today.
+- Saving a consultation section locks the consultation row, so the same section sent twice at once no longer fails with "A record with the same value already exists", and the shared topic fields are not saved over each other.
+- Opening a consultation and changing its status lock the appointment row first (same order as appointment edits), so two people opening the same visit get the same consultation.
+- Tests: three opens at once give one consultation; three saves of a new section at once all succeed; delete refused with a prescription, allowed when empty.
+- Left for approval: a section save replaces the whole section, so a form open for a long time (or the doctor app remarks, which read the section before saving) can overwrite a newer save; `previous` and `history` show a doctor the other doctors' visits of the patient; clinical records (blood work, BHRT, medical records) are not limited to the doctor's own patients on the dashboard.
+
 ## Doctors and visiting doctors audit, phase 3 (2027-01-02)
 
 - `DELETE /branch/doctors/:id` now refuses a doctor with appointments (409 "This doctor has appointments. Set the doctor inactive instead, or remove the appointments first."), as the dashboard delete dialog says. Before, the doctor was deleted and their appointments pointed at a deleted doctor.

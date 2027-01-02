@@ -993,3 +993,86 @@ describe('consultations and clinical records', () => {
     });
   });
 });
+
+describe('consultation races and delete', () => {
+  let admin: { id: string };
+  let doctorUser: { id: string };
+  let patientId: string;
+  let doctorId: string;
+
+  const api = (method: 'get' | 'post' | 'put' | 'delete', path: string, who: { id: string }) =>
+    request(app)[method](`/api/v1${path}`).set(bearer(who));
+  const book = async (date: string) =>
+    (
+      await api('post', '/branch/appointments', admin).send({
+        patientId,
+        doctorId,
+        date,
+        timeFrom: '11:00',
+        timeTo: '11:30',
+        mode: 'physical',
+        visitType: 'new',
+      })
+    ).body.data.id as string;
+
+  beforeAll(async () => {
+    const branchId = (await createBranch({ code: 'FSD' })).id;
+    admin = await createStaff(fake, { role: 'branch_admin', branchId });
+    doctorUser = await createStaff(fake, { role: 'doctor', branchId });
+    doctorId = (await api('post', '/branch/doctors', admin).send({ staffId: doctorUser.id })).body.data.id;
+    patientId = (
+      await api('post', '/branch/patients', admin).send({
+        name: 'Race Patient',
+        phone: '923331112233',
+        city: 'Faisalabad',
+      })
+    ).body.data.id;
+  });
+
+  it('opens one consultation when two people open the visit at the same time', async () => {
+    const appointmentId = await book('2026-11-02');
+    const opened = await Promise.all([
+      api('post', `/branch/appointments/${appointmentId}/consultation`, admin),
+      api('post', `/branch/appointments/${appointmentId}/consultation`, doctorUser),
+      api('post', `/branch/appointments/${appointmentId}/consultation`, admin),
+    ]);
+    expect(opened.map((r) => r.status).sort()).toEqual([200, 200, 201]);
+    expect(new Set(opened.map((r) => r.body.data.id)).size).toBe(1);
+  });
+
+  it('saves a first section sent twice at the same time without a conflict', async () => {
+    const appointmentId = await book('2026-11-03');
+    const id = (await api('post', `/branch/appointments/${appointmentId}/consultation`, doctorUser)).body.data
+      .id;
+    const body = { symptoms: ['hair_loss'], severity: { hair_loss: 1 } };
+    const saved = await Promise.all(
+      [1, 2, 3].map(() =>
+        api('put', `/branch/consultations/${id}/sections/additional_symptoms`, doctorUser).send(body),
+      ),
+    );
+    expect(saved.map((r) => r.status)).toEqual([200, 200, 200]);
+  });
+
+  it('keeps a consultation that has a prescription, and deletes an empty one', async () => {
+    const withRx = (
+      await api('post', `/branch/appointments/${await book('2026-11-04')}/consultation`, doctorUser)
+    ).body.data.id;
+    const rx = await api('post', '/branch/prescriptions', doctorUser).send({
+      consultationId: withRx,
+      date: '2026-11-04',
+      diagnosis: 'Perimenopause',
+      followupDate: '2026-12-04',
+      planTreatment: '<p>Start BHRT</p>',
+      items: [{ name: 'Vitamin D', category: 'skin_care', dose: '1 daily' }],
+    });
+    expect(rx.status).toBe(201);
+    const blocked = await api('delete', `/branch/consultations/${withRx}`, admin);
+    expect(blocked.status).toBe(409);
+    expect((await api('get', `/branch/consultations/${withRx}`, admin)).status).toBe(200);
+
+    const empty = (
+      await api('post', `/branch/appointments/${await book('2026-11-05')}/consultation`, doctorUser)
+    ).body.data.id;
+    expect((await api('delete', `/branch/consultations/${empty}`, admin)).status).toBe(204);
+  });
+});
